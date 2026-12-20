@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import org.polyfrost.keyframe.recording.Highlights;
@@ -23,3 +24,4 @@ abstract class Mixin_ClientPacketListener_Highlights {
 		Highlights.INSTANCE.reset();
 	}
 }
+//?}

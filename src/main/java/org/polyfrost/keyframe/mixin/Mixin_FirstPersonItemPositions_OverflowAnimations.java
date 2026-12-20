@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.bawnorton.mixinsquared.TargetHandler;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.gui.screens.Screen;
@@ -45,3 +46,4 @@ abstract class Mixin_FirstPersonItemPositions_OverflowAnimations {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 }
+//?}

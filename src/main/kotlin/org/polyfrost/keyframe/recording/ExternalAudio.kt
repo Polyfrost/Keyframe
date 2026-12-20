@@ -82,9 +82,9 @@ object ExternalAudio {
 	}
 
 	private class Capture(
-		private val stream: Int,
-		private val track: String,
-		private val read: (ByteArray) -> Boolean,
+		stream: Int,
+		track: String,
+		read: (ByteArray) -> Boolean,
 		private val release: () -> Unit,
 	) {
 		@Volatile

@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 //? if >=26.2 {
 import net.minecraft.client.gui.Hud;
@@ -18,6 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //?} else
 /*@Mixin(Gui.class)*/
 abstract class Mixin_Hud_Puppet {
+	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	private long healthBlinkTime;
 
@@ -40,3 +42,4 @@ abstract class Mixin_Hud_Puppet {
 		this.healthBlinkTime = 0L;
 	}
 }
+//?}

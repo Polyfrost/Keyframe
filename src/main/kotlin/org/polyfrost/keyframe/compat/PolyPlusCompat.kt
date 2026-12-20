@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.gui.screens.Screen
 import org.polyfrost.keyframe.KeyframeMod
 import org.slf4j.LoggerFactory
+import java.lang.reflect.Method
 
 private const val PAUSE_PACKAGE = "org.polyfrost.polyplus.client.gui.pausescreen"
 private const val PAUSE_SCREEN = "$PAUSE_PACKAGE.OneClientPauseScreen"
@@ -19,10 +20,10 @@ object PolyPlusCompat {
 		private set
 
 	private class Stage(type: Class<*>) {
-		val onScreen = type.methods.single { it.name == "onScreen" }
-		val frame = type.getMethod("frame")
-		val animating = type.getMethod("animating")
-		val hidesHud = type.getMethod("hidesHud")
+		val onScreen: Method = type.methods.single { it.name == "onScreen" }
+		val frame: Method = type.getMethod("frame")
+		val animating: Method = type.getMethod("animating")
+		val hidesHud: Method = type.getMethod("hidesHud")
 	}
 
 	private val stage by lazy {

@@ -10,7 +10,19 @@ import net.minecraft.client.renderer.texture.TextureResources
 import net.minecraft.resources.Identifier
 import net.minecraft.util.Util
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.identifier
+//? if <1.21.1
+/*import org.polyfrost.keyframe.compat.DynamicTexture*/
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.swapRedBlue
+*///?}
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.scale
+import org.polyfrost.keyframe.compat.setPixel
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.ByteBuffer

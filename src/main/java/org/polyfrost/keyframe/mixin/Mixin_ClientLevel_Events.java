@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,3 +20,4 @@ abstract class Mixin_ClientLevel_Events {
 		LocalEvents.localBlock(pos, state, flags, ((ClientLevel) (Object) this).getBlockStatePredictionHandler().currentSequence());
 	}
 }
+//?}

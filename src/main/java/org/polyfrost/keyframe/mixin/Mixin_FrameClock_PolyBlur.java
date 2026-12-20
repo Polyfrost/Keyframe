@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import org.polyfrost.keyframe.export.Export;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,3 +22,4 @@ abstract class Mixin_FrameClock_PolyBlur {
 		return Export.nanos();
 	}
 }
+//?}

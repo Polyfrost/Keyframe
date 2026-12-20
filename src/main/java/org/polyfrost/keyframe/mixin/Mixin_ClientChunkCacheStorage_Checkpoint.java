@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.polyfrost.keyframe.playback.WorldCapture;
@@ -21,3 +22,4 @@ abstract class Mixin_ClientChunkCacheStorage_Checkpoint {
 		WorldCapture.INSTANCE.setChunks(chunks);
 	}
 }
+//?}

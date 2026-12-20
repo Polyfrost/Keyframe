@@ -1,5 +1,32 @@
 package org.polyfrost.keyframe.playback
 
+//? if 1.8.9 {
+/*import androidx.compose.ui.geometry.Offset
+import net.minecraft.client.gui.GuiElement
+import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.client.gui.screen.game.inventory.CreativeInventoryScreen
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.gui.screen.game.inventory.SurvivalInventoryScreen
+import net.minecraft.client.gui.screens.PauseScreen
+import net.minecraft.client.gui.widget.ListWidget
+import net.minecraft.client.gui.components.EditBox
+import net.minecraft.client.render.Window
+import com.mojang.renderpearl.api.pipeline.RenderTarget
+import net.minecraft.client.render.platform.GLX
+import com.mojang.blaze3d.platform.GlStateManager
+import com.mojang.blaze3d.platform.Lighting
+import net.minecraft.client.render.vertex.DefaultVertexFormat
+import net.minecraft.client.render.vertex.Tesselator
+import net.minecraft.item.CreativeModeTab
+import org.polyfrost.keyframe.compat.BetterScreensCompat
+import org.polyfrost.keyframe.compat.mainRenderTarget
+import org.lwjgl.BufferUtils
+import org.lwjgl.input.Mouse
+import org.lwjgl.opengl.GL11
+import org.polyfrost.compose.minecraft.platform.McWindow
+import org.polyfrost.compose.minecraft.screen.ComposeScreen
+*///?}
+
 //? if >=1.21.1 {
 import androidx.compose.ui.geometry.Offset
 //? if >=1.21.11
@@ -8,7 +35,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 //? if >=1.21.11 {
 import net.minecraft.client.gui.components.AbstractScrollArea
 //?} else
-/*import net.minecraft.client.gui.components.AbstractSelectionList*/
+//import net.minecraft.client.gui.components.AbstractSelectionList
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.events.ContainerEventHandler
 import net.minecraft.client.gui.components.events.GuiEventListener
@@ -20,7 +47,6 @@ import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
-import net.minecraft.client.player.LocalPlayer
 //? if >=1.21.11
 import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.core.registries.BuiltInRegistries
@@ -28,17 +54,43 @@ import net.minecraft.resources.Identifier
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.scores.DisplaySlot
 import org.polyfrost.compose.minecraft.screen.ComposeScreen
-import org.polyfrost.keyframe.mixin.Mixin_AbstractContainerScreen_ScreenState
-import org.polyfrost.keyframe.mixin.Mixin_ChatComponent_Chat
-import org.polyfrost.keyframe.mixin.Mixin_CreativeModeInventoryScreen_ScreenState
-import org.polyfrost.keyframe.mixin.Mixin_EditBox_ScreenState
 //?}
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import org.polyfrost.keyframe.compat.ChattingCompat
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.PolyPlusCompat
+import org.polyfrost.keyframe.compat.profilerChart
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.LevelLoadingScreen
+import org.polyfrost.keyframe.compat.clientSideCloseContainer
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.debugEntries
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.hud
+import org.polyfrost.keyframe.compat.isHidden
+import org.polyfrost.keyframe.compat.screen
+import org.polyfrost.keyframe.compat.setScreen
+import org.polyfrost.keyframe.compat.toggle
+*///?}
+//? if >=1.21.1 {
+import org.polyfrost.keyframe.compat.BetterScreensCompat
+//?}
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.init
+import org.polyfrost.keyframe.compat.popMatrix
+import org.polyfrost.keyframe.compat.pushMatrix
+import org.polyfrost.keyframe.compat.scale
+import org.polyfrost.keyframe.compat.translate
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.export.PreviewFrame
@@ -73,7 +125,7 @@ class CursorSample(override val time: Double, val x: Float, val y: Float, val gu
 	//? if >=1.21.1 {
 	val mouseY: Int get() = floor(y).toInt()
 	//?} else
-	/*val mouseY: Int get() = kotlin.math.ceil(y).toInt()*/
+	//val mouseY: Int get() = kotlin.math.ceil(y).toInt()
 }
 
 internal fun encodeCursor(partial: Float, x: Float, y: Float, guiScale: Int): ByteArray =
@@ -219,7 +271,7 @@ internal fun construct(type: Class<*>, context: List<Any>): Any? {
 }
 
 abstract class ScreenReplayCore {
-	protected val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
+	protected val logger = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 
 	private var reader: ReplayReader? = null
 	private var track: SampleTrack<CursorSample>? = null
@@ -348,7 +400,7 @@ abstract class ScreenReplayCore {
 			applyToScreen(screen, state)
 			if (!Editor.away) OneConfigPages.show(screen, state.page)
 		} catch (e: RuntimeException) {
-			LOGGER.warn("Could not apply replayed state to {}", state.screen, e)
+			logger.warn("Could not apply replayed state to {}", state.screen, e)
 			this.state = state.copy(screen = "")
 		}
 	}
@@ -395,7 +447,7 @@ abstract class ScreenReplayCore {
 	}
 
 	fun drop(cause: RuntimeException) {
-		LOGGER.warn("Dropping a replayed screen that failed", cause)
+		logger.warn("Dropping a replayed screen that failed", cause)
 		pending = ""
 	}
 
@@ -406,10 +458,10 @@ abstract class ScreenReplayCore {
 			if (!Screen::class.java.isAssignableFrom(type)) return null
 			construct(type, listOfNotNull(current, pauseScreen(), mc.options, player, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle))) as Screen?
 		} catch (e: ReflectiveOperationException) {
-			LOGGER.warn("Could not rebuild screen {}", name, e)
+			logger.warn("Could not rebuild screen {}", name, e)
 			null
 		} catch (e: LinkageError) {
-			LOGGER.warn("Could not rebuild screen {}", name, e)
+			logger.warn("Could not rebuild screen {}", name, e)
 			null
 		}
 	}
@@ -448,10 +500,9 @@ object ScreenReplay : ScreenReplayCore() {
 		}
 		*///?}
 		if (creative != null) {
-			val fields = creative as Mixin_CreativeModeInventoryScreen_ScreenState
-			if (edited) fields.`keyframe$refreshSearchResults`()
-			if (fields.`keyframe$getScrollOffs`() != state.creativeScroll) {
-				fields.`keyframe$setScrollOffs`(state.creativeScroll)
+			if (edited) creative.refreshSearchResults()
+			if (creative.scrollOffs != state.creativeScroll) {
+				creative.scrollOffs = state.creativeScroll
 				creative.menu.scrollTo(state.creativeScroll)
 			}
 		}
@@ -459,43 +510,42 @@ object ScreenReplay : ScreenReplayCore() {
 	}
 
 	private fun applyDrag(screen: AbstractContainerScreen<*>, state: ScreenState) {
-		val fields = screen as Mixin_AbstractContainerScreen_ScreenState
-		val slots = fields.`keyframe$getQuickCraftSlots`()
+		val slots = screen.quickCraftSlots
 		slots.clear()
 		val entries = slotEntries(screen).associateBy(::slotOf)
 		state.dragSlots.mapNotNullTo(slots) { screen.menu.slots.getOrNull(it)?.let(entries::get) }
-		fields.`keyframe$setQuickCrafting`(state.dragMode >= 0)
+		screen.isQuickCrafting = state.dragMode >= 0
 		if (state.dragMode < 0) return
-		fields.`keyframe$setQuickCraftingType`(state.dragMode)
-		fields.`keyframe$recalculateQuickCraftRemaining`()
+		screen.quickCraftingType = state.dragMode
+		screen.recalculateQuickCraftRemaining()
 	}
 
 	private fun dragMode(screen: Screen?): Int {
-		val fields = screen as? Mixin_AbstractContainerScreen_ScreenState ?: return -1
-		return if (fields.`keyframe$isQuickCrafting`()) fields.`keyframe$getQuickCraftingType`() else -1
+		val container = screen as? AbstractContainerScreen<*> ?: return -1
+		return if (container.isQuickCrafting) container.quickCraftingType else -1
 	}
 
 	private fun dragSlots(screen: Screen?): List<Int> {
 		if (dragMode(screen) < 0) return emptyList()
 		val container = screen as AbstractContainerScreen<*>
-		return (container as Mixin_AbstractContainerScreen_ScreenState).`keyframe$getQuickCraftSlots`().map { container.menu.slots.indexOf(slotOf(it)) }
+		return container.quickCraftSlots.map { container.menu.slots.indexOf(slotOf(it)) }
 	}
 
 	//? if >=26.4 {
-	private fun slotEntries(screen: AbstractContainerScreen<*>): List<Any> = widgets(screen).filterIsInstance<SlotWidget>()
+	private fun slotEntries(screen: AbstractContainerScreen<*>): List<SlotWidget> = widgets(screen).filterIsInstance<SlotWidget>()
 
-	private fun slotOf(entry: Any): Slot = (entry as SlotWidget).slot()
+	private fun slotOf(entry: SlotWidget): Slot = entry.slot()
 	//?} else {
-	/*private fun slotEntries(screen: AbstractContainerScreen<*>): List<Any> = screen.menu.slots
+	/*private fun slotEntries(screen: AbstractContainerScreen<*>): List<Slot> = screen.menu.slots
 
-	private fun slotOf(entry: Any): Slot = entry as Slot
+	private fun slotOf(entry: Slot): Slot = entry
 	*///?}
 
 	private fun setText(box: EditBox, text: String) {
-		val responder = (box as Mixin_EditBox_ScreenState).`keyframe$getResponder`()
+		val responder = box.responder
 		box.setResponder {}
 		box.setValue(text)
-		box.setResponder(responder)
+		responder?.let(box::setResponder)
 	}
 
 	private fun widgets(screen: Screen): List<GuiEventListener> =
@@ -516,12 +566,12 @@ object ScreenReplay : ScreenReplayCore() {
 				mc.gui.hud.isHidden,
 				screen?.javaClass?.name.orEmpty(),
 				creative?.let { BuiltInRegistries.CREATIVE_MODE_TAB.getKey(it.getSelectedTab())?.toString() }.orEmpty(),
-				(creative as Mixin_CreativeModeInventoryScreen_ScreenState?)?.`keyframe$getScrollOffs`() ?: 0f,
+				creative?.scrollOffs ?: 0f,
 				widgets.filterIsInstance<EditBox>().map { redactCommand(it.value) },
 				//? if >=1.21.11 {
 				widgets.filterIsInstance<AbstractScrollArea>().map { it.scrollAmount() },
 				//?} else
-				/*widgets.filterIsInstance<AbstractSelectionList<*>>().map { it.scrollAmount },*/
+				//widgets.filterIsInstance<AbstractSelectionList<*>>().map { it.scrollAmount },
 				mc.profilerChart,
 				ChattingCompat.peeking(),
 				chatScroll,
@@ -546,8 +596,10 @@ object ScreenReplay : ScreenReplayCore() {
 	}
 
 	override var chatScroll: Int
-		get() = (Minecraft.getInstance().gui.hud.chat as Mixin_ChatComponent_Chat).`keyframe$getScroll`()
-		set(value) = (Minecraft.getInstance().gui.hud.chat as Mixin_ChatComponent_Chat).`keyframe$setScroll`(value)
+		get() = Minecraft.getInstance().gui.hud.chat.chatScrollbarPos
+		set(value) {
+			Minecraft.getInstance().gui.hud.chat.chatScrollbarPos = value
+		}
 
 	fun previewsChat(): Boolean = previewed is ChatScreen
 
@@ -608,11 +660,11 @@ object ScreenReplay : ScreenReplayCore() {
 			//? if >=26.2 {
 			mc.gui.toastManager().extractRenderState(graphics)
 			//?} elif >=26.1 {
-			/*mc.toastManager.extractRenderState(graphics)*/
-			//?} elif >=1.21.11 {
-			/*mc.toastManager.render(graphics)*/
-			//?} else
-			/*mc.toasts.render(graphics)*/
+			/*mc.toastManager.extractRenderState(graphics)
+			*///?} elif >=1.21.11 {
+			/*mc.toastManager.render(graphics)
+			*///?} else
+			//mc.toasts.render(graphics)
 		}
 		//? if >=1.21.11
 		graphics.nextStratum()
@@ -633,7 +685,7 @@ object ScreenReplay : ScreenReplayCore() {
 		//? if >=1.21.11 {
 		ChatScreen::class.java.name -> ChatScreen("", false)
 		//?} else
-		/*ChatScreen::class.java.name -> ChatScreen("")*/
+		//ChatScreen::class.java.name -> ChatScreen("")
 		"" -> null
 		else -> reflect(name, player, current)
 	}
@@ -649,7 +701,7 @@ object ScreenReplay : ScreenReplayCore() {
 			//? if >=1.21.11 {
 			window.guiScale,
 			//?} else
-			/*window.guiScale.toInt(),*/
+			//window.guiScale.toInt(),
 		)
 	}
 
@@ -674,8 +726,285 @@ object ScreenReplay : ScreenReplayCore() {
 		//? if >=1.21.11 {
 		graphics.blit(GuiPipeline.TEXTURED, image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)
 		//?} else
-		/*graphics.blit(image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)*/
+		//graphics.blit(image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)
 		graphics.pose().popMatrix()
 	}
 }
 //?}
+
+//? if 1.8.9 {
+/*object ScreenReplay : ScreenReplayCore() {
+	@JvmStatic
+	var drawingPreview: Screen? = null
+		private set
+
+	private var detachedTarget: RenderTarget? = null
+
+	private var cursorOverCompose: CursorSample? = null
+
+	private val viewport = BufferUtils.createIntBuffer(16)
+
+	override fun applyToScreen(screen: Screen, state: ScreenState) {
+		val creative = screen as? CreativeInventoryScreen
+		state.creativeTab.toIntOrNull()?.let { CreativeModeTab.ALL.getOrNull(it) }?.let { creative?.setSelectedTab(it) }
+		var edited = false
+		widgets<EditBox>(screen).zip(state.editBoxes).forEach { (box, text) ->
+			if (box.value != text) {
+				box.value = text
+				edited = true
+			}
+		}
+		if (edited) creative?.search()
+		widgets<ListWidget>(screen).zip(state.scrollAreas).forEach { (list, amount) ->
+			list.scrollAmount = amount.toFloat()
+		}
+		if (creative != null && creative.scrollPosition != state.creativeScroll) {
+			creative.scrollPosition = state.creativeScroll
+			(creative.menu as CreativeInventoryScreen.CreativePlayerMenu).scrollItems(state.creativeScroll)
+		}
+		if (screen is AbstractContainerScreen) applyDrag(screen, state)
+	}
+
+	private fun applyDrag(screen: AbstractContainerScreen, state: ScreenState) {
+		val slots = screen.draggedInvSlots
+		slots.clear()
+		state.dragSlots.mapNotNullTo(slots, screen.menu.slots::getOrNull)
+		screen.isDraggingItem = state.dragMode >= 0
+		if (state.dragMode < 0) return
+		screen.clickDragMode = state.dragMode
+		screen.updateDraggedStackRemainder()
+	}
+
+	private fun dragMode(screen: Screen?): Int {
+		val container = screen as? AbstractContainerScreen ?: return -1
+		return if (container.isDraggingItem) container.clickDragMode else -1
+	}
+
+	private fun dragSlots(screen: Screen?): List<Int> {
+		if (dragMode(screen) < 0) return emptyList()
+		val container = screen as AbstractContainerScreen
+		return container.draggedInvSlots.map(container.menu.slots::indexOf)
+	}
+
+	private inline fun <reified T> widgets(screen: Screen): List<T> = screen.`keyframe$getWidgets`().filterIsInstance<T>()
+
+	val typing: Boolean
+		get() = Minecraft.getInstance().screen?.let { widgets<EditBox>(it) }.orEmpty().any { it.isFocused }
+
+	fun sampleState(): ByteArray {
+		val mc = Minecraft.getInstance()
+		val screen = mc.screen
+		val creative = screen as? CreativeInventoryScreen
+		return encodeScreenState(
+			ScreenState(
+				mc.options.debugEnabled,
+				tabListShown(mc),
+				mc.options.hideGui,
+				screen?.javaClass?.name.orEmpty(),
+				if (creative != null) CreativeInventoryScreen.selectedTab.toString() else "",
+				creative?.scrollPosition ?: 0f,
+				screen?.let { widgets<EditBox>(it) }.orEmpty().map { redactCommand(it.value) },
+				screen?.let { widgets<ListWidget>(it) }.orEmpty().map { it.scrollAmount.toDouble() },
+				mc.profilerChart,
+				ChattingCompat.peeking(),
+				chatScroll,
+				HudManager.allHudsHiddenByKey,
+				hudKeys(),
+				OneConfigPages.sample(screen),
+				dragMode(screen),
+				dragSlots(screen),
+			),
+		)
+	}
+
+	private fun tabListShown(mc: Minecraft): Boolean {
+		val world = mc.level ?: return false
+		val player = mc.player ?: return false
+		return mc.options.keyPlayerList.isDown &&
+			(!mc.isIntegratedServerRunning || player.networkHandler.onlinePlayers.size > 1 || world.scoreboard.getDisplayObjective(0) != null)
+	}
+
+	override fun adopted(screen: Screen) {
+		try {
+			val mc = Minecraft.getInstance()
+			val window = Window(mc)
+			screen.init(mc, window.width, window.height)
+		} catch (e: RuntimeException) {
+			previewed = null
+			drop(e)
+		}
+	}
+
+	override var chatScroll: Int
+		get() = Minecraft.getInstance().gui.chat.chatScrollbarPos
+		set(value) {
+			Minecraft.getInstance().gui.chat.chatScrollbarPos = value
+		}
+
+	fun previewsChat(): Boolean = previewed is ChatScreen
+
+	@JvmStatic
+	fun drawPreview(deltaTracker: DeltaTracker) {
+		if (FreeCamera.current != null) return
+		val screen = previewed ?: return
+		val containerScale = if (screen is AbstractContainerScreen) BetterScreensCompat.containerScale() else null
+		val mc = Minecraft.getInstance()
+		var cursor: CursorSample? = null
+		var guiWidth = 0
+		PreviewFrame.fitGui {
+			val window = Window(mc)
+			cursor = sample(deltaTracker, window)
+			guiWidth = window.width
+		}
+		PreviewFrame.fitGui(containerScale) {
+			val window = Window(mc)
+			val scale = window.width.toFloat() / guiWidth
+			val pointer = cursor?.let { CursorSample(it.time, it.x * scale, it.y * scale, it.guiScale) }
+			try {
+				if (screen.width != window.width || screen.height != window.height) screen.init(mc, window.width, window.height)
+				drawingPreview = screen
+				try {
+					if (!drawDetached(screen, pointer)) screen.render(pointer?.mouseX ?: -1, pointer?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())
+				} finally {
+					drawingPreview = null
+					Lighting.turnOff()
+				}
+			} catch (e: RuntimeException) {
+				drop(e)
+			}
+		}
+		cursor?.let { PreviewFrame.fitGui { drawCursor(it) } }
+	}
+
+	@JvmStatic
+	var drewPreviewToasts = false
+
+	@JvmStatic
+	fun drawPreviewToasts() {
+		if (!Keyframe.previewing) return
+		drewPreviewToasts = true
+		if (Export.renderHud()) PreviewFrame.fitGui { Minecraft.getInstance().toast.render() }
+	}
+
+	private fun drawDetached(screen: Screen, cursor: CursorSample?): Boolean {
+		if (screen !is ComposeScreen || !GLX.useFbo()) return false
+		val mc = Minecraft.getInstance()
+		val window = Window(mc)
+		GL11.glGetInteger(GL11.GL_VIEWPORT, viewport)
+		val x = viewport.get(0)
+		val y = viewport.get(1)
+		val width = viewport.get(2)
+		val height = viewport.get(3)
+		if (width <= 0 || height <= 0) return false
+		val target = detachedTarget ?: RenderTarget(width, height, false).also {
+			it.setClearColor(0f, 0f, 0f, 0f)
+			detachedTarget = it
+		}
+		if (target.viewWidth != width || target.viewHeight != height) target.resize(width, height)
+		target.clear()
+		val pointerX = cursor?.let { it.x * width / window.width } ?: Float.NaN
+		val pointerY = cursor?.let { it.y * height / window.height } ?: Float.NaN
+		screen.drawDetached(target.frameBufferId, width, height, width.toFloat() / mc.width, pointerX, pointerY)
+		mc.mainRenderTarget.bindWrite(false)
+		GlStateManager.viewport(x, y, width, height)
+		blit(target.colorTextureId, window.width.toDouble(), window.height.toDouble())
+		return true
+	}
+
+	private fun blit(texture: Int, width: Double, height: Double) {
+		GlStateManager.enableTexture()
+		GlStateManager.enableBlend()
+		GlStateManager.blendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA)
+		GlStateManager.disableAlphaTest()
+		GlStateManager.color4f(1f, 1f, 1f, 1f)
+		GlStateManager.bindTexture(texture)
+		val tesselator = Tesselator.getInstance()
+		val buffer = tesselator.buffer
+		buffer.begin(GL11.GL_QUADS, DefaultVertexFormat.POSITION_TEX)
+		buffer.vertex(0.0, 0.0, 0.0).texture(0.0, 1.0).nextVertex()
+		buffer.vertex(0.0, height, 0.0).texture(0.0, 0.0).nextVertex()
+		buffer.vertex(width, height, 0.0).texture(1.0, 0.0).nextVertex()
+		buffer.vertex(width, 0.0, 0.0).texture(1.0, 1.0).nextVertex()
+		tesselator.end()
+		GlStateManager.enableAlphaTest()
+		GlStateManager.blendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ZERO)
+		GlStateManager.disableBlend()
+	}
+
+	override fun pauseScreen() = PauseScreen()
+
+	override fun create(name: String, player: LocalPlayer?, current: Screen?): Screen? = when (name) {
+		SurvivalInventoryScreen::class.java.name -> player?.let { SurvivalInventoryScreen(it) }
+		CreativeInventoryScreen::class.java.name -> player?.let { CreativeInventoryScreen(it) }
+		PauseScreen::class.java.name -> PauseScreen()
+		ChatScreen::class.java.name -> ChatScreen()
+		"" -> null
+		else -> reflect(name, player, current)
+	}
+
+	fun sampleCursor(deltaTracker: DeltaTracker): ByteArray {
+		val mc = Minecraft.getInstance()
+		val window = Window(mc)
+		val x = Mouse.getX().toDouble() * window.scaledWidth / mc.width
+		val y = window.scaledHeight - Mouse.getY().toDouble() * window.scaledHeight / mc.height - 1
+		return encodeCursor(
+			deltaTracker.getGameTimeDeltaPartialTick(true),
+			(x - window.width / 2).toFloat(),
+			(y - window.height / 2).toFloat(),
+			window.scale,
+		)
+	}
+
+	@JvmStatic
+	fun cursor(deltaTracker: DeltaTracker): CursorSample? =
+		if (Keyframe.previewing) null else sample(deltaTracker, Window(Minecraft.getInstance()))
+
+	@JvmStatic
+	fun showsReplayedScreen(): Boolean = Keyframe.previewing || FreeCamera.current == null
+
+	private fun sample(deltaTracker: DeltaTracker, window: Window): CursorSample? = sample(deltaTracker, window.width, window.height)
+
+	@JvmStatic
+	fun aim(screen: Screen, cursor: CursorSample) {
+		if (screen !is ComposeScreen) return
+		val mc = Minecraft.getInstance()
+		val window = Window(mc)
+		val ratio = McWindow.pixelRatio()
+		screen.testPointer = Offset(cursor.x * mc.width / window.width / ratio, cursor.y * mc.height / window.height / ratio)
+	}
+
+	@JvmStatic
+	fun drawCursorOver(screen: Screen, cursor: CursorSample) {
+		if (screen is ComposeScreen) cursorOverCompose = cursor else drawCursor(cursor)
+	}
+
+	@JvmStatic
+	fun drawCursorOverCompose() {
+		val cursor = cursorOverCompose ?: return
+		cursorOverCompose = null
+		val mc = Minecraft.getInstance()
+		mc.mainRenderTarget.bindWrite(true)
+		mc.gameRenderer.setupGuiState()
+		GlStateManager.enableTexture()
+		GlStateManager.disableDepthTest()
+		drawCursor(cursor)
+		GlStateManager.enableDepthTest()
+		mc.mainRenderTarget.unbindWrite()
+	}
+
+	@JvmStatic
+	fun drawCursor(cursor: CursorSample) {
+		if (!showsReplayedScreen()) return
+		val image = SystemCursor.get() ?: return
+		val scale = image.scale / cursor.guiScale
+		GlStateManager.pushMatrix()
+		GlStateManager.translatef(cursor.x, cursor.y, 0f)
+		GlStateManager.scalef(scale, scale, 1f)
+		GlStateManager.enableBlend()
+		GlStateManager.color4f(1f, 1f, 1f, 1f)
+		Minecraft.getInstance().textureManager.bind(image.texture)
+		GuiElement.drawTexture(-image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width.toFloat(), image.height.toFloat())
+		GlStateManager.popMatrix()
+	}
+}
+*///?}

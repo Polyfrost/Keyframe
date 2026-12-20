@@ -1,7 +1,10 @@
 package org.polyfrost.keyframe.export
 
 import androidx.compose.ui.geometry.Rect
+//? if >=1.21.1
 import com.mojang.blaze3d.systems.RenderSystem
+//? if <1.21.11
+/*import org.polyfrost.keyframe.compat.GlDevice*/
 //? if >=1.21.11 {
 import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
@@ -10,7 +13,15 @@ import net.minecraft.client.Minecraft
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL30
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.glTextureId
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.GpuTexture
+import org.polyfrost.keyframe.compat.GpuTextureView
+import org.polyfrost.keyframe.compat.colorTexture
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.mainRenderTarget
+*///?}
 import org.polyfrost.keyframe.editor.Crop
 import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.playback.Keyframe

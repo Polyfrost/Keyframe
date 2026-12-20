@@ -1,7 +1,14 @@
 package org.polyfrost.keyframe.editor
 
 import net.minecraft.client.Minecraft
-import org.polyfrost.keyframe.compat.*
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.popMatrix
+import org.polyfrost.keyframe.compat.pushMatrix
+import org.polyfrost.keyframe.compat.scale
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.export.TitleSpan
 import org.polyfrost.keyframe.playback.Keyframe
@@ -12,7 +19,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 //?} else {
 /*import net.minecraft.client.gui.GuiElement
 import net.minecraft.client.render.Window
-import net.minecraft.client.render.platform.GlStateManager
+import com.mojang.blaze3d.platform.GlStateManager
 import org.polyfrost.keyframe.export.PreviewFrame
 *///?}
 
@@ -42,13 +49,8 @@ internal fun titleBox(title: TimelineTitle, aspect: Float): TitleBox {
 }
 
 internal fun titleMetrics(text: String): Pair<Int, Int> {
-	//? if >=1.21.1 {
 	val font = Minecraft.getInstance().font
 	return font.width(text) to font.lineHeight
-	//?} else {
-	/*val font = Minecraft.getInstance().textRenderer
-	return font.getWidth(text) to font.fontHeight
-	*///?}
 }
 
 internal fun placeTitle(title: TitleSpan, guiWidth: Int, guiHeight: Int, textWidth: Int, lineHeight: Int): TitlePlacement {
@@ -111,12 +113,12 @@ object TitleOverlay {
 		val window = Window(mc)
 		val guiWidth = PreviewFrame.guiWidth.takeIf { it > 0 } ?: window.width
 		val guiHeight = PreviewFrame.guiHeight.takeIf { it > 0 } ?: window.height
-		val font = mc.textRenderer
+		val font = mc.font
 		for (title in titles) {
-			val textWidth = font.getWidth(title.text)
-			val place = placeTitle(title, guiWidth, guiHeight, textWidth, font.fontHeight)
+			val textWidth = font.width(title.text)
+			val place = placeTitle(title, guiWidth, guiHeight, textWidth, font.lineHeight)
 			val (x, y, scale) = place
-			backdrop(title, place, textWidth, font.fontHeight) { l, t, r, b -> GuiElement.fill(l, t, r, b, BACKDROP) }
+			backdrop(title, place, textWidth, font.lineHeight) { l, t, r, b -> GuiElement.fill(l, t, r, b, BACKDROP) }
 			GlStateManager.pushMatrix()
 			GlStateManager.scalef(scale, scale, 1f)
 			font.drawWithShadow(title.text, x.toFloat(), y.toFloat(), title.color)

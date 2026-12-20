@@ -4,48 +4,39 @@ mod.group = "org.polyfrost.keyframe"
 mod.version = "1.0.0-rc.20"
 
 deps.fabric_loader = "0.20.1"
-deps.fabric_kotlin = "1.14.2+kotlin.2.4.21"
 deps.oneconfig = "1.11.2"
 
 ["1.8.9"]
-mod.mc_compat = "1.8.9"
-deps.feather = "2"
-deps.osl = "0.24.0"
 deps.pylon = "0.2.9"
 deps.argentum = "1.3.1"
 deps.celeritas = "2.6.0-dev.3"
 deps.better_screens = "dSC7qnMw"
 
 ["1.21.1"]
-mod.mc_compat = "1.21.1"
 deps.fabric_api = "0.116.17+1.21.1"
 
 ["1.21.11"]
-mod.mc_compat = "1.21.11"
 deps.fabric_api = "0.141.6+1.21.11"
 deps.better_screens = "i7pWxT3C"
 deps.yacl = "pHWDw3Vc"
 
 ["26.1"]
-mod.mc_compat = ">=26.1 <26.2"
+deps.minecraft = "26.1.2"
 deps.fabric_api = "0.155.3+26.1.2"
 deps.better_screens = "CRm7Pqmq"
 deps.yacl = "FiJU8T5w"
 
 ["26.2"]
-mod.mc_compat = ">=26.2 <26.3"
 deps.fabric_api = "0.161.0+26.2"
 deps.better_screens = "T9aae40V"
 deps.yacl = "xfGPVxlw"
 
 ["26.3"]
-mod.mc_compat = ">=26.3 <26.4"
 deps.fabric_api = "0.165.2+26.3"
 deps.better_screens = "Q9223fB5"
 deps.yacl = "GAdyZJj9"
 
 ["26.4"]
-mod.mc_compat = ">=26.4 <26.5"
 deps.fabric_api = "0.169.4+26.4"
 deps.better_screens = "BcljrWxR"
 deps.yacl = "f3Fh91cl"

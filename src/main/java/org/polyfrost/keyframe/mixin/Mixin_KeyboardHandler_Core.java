@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 //? if <26.3 {
 /*import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyboardHandler;
@@ -34,3 +35,4 @@ abstract class Mixin_KeyboardHandler_Core {
 	}
 }
 *///?}
+//?}

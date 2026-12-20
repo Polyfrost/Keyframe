@@ -1,5 +1,20 @@
 package org.polyfrost.keyframe.playback
 
+//? if 1.8.9 {
+/*import io.netty.buffer.Unpooled
+import net.minecraft.client.entity.living.player.Input
+import net.minecraft.client.sound.instance.SimpleSoundInstance
+import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.item.ItemStack
+import net.minecraft.network.PacketByteBuf
+import net.minecraft.resources.Identifier
+import org.polyfrost.keyframe.compat.PolyPlusCompat
+import net.minecraft.client.gui.screen.game.inventory.CreativeInventoryScreen
+import org.polyfrost.keyframe.editor.CameraPose
+import net.minecraft.world.entity.projectile.Snowball
+*///?}
+
 //? if >=1.21.1 {
 import io.netty.buffer.ByteBufUtil
 import io.netty.buffer.Unpooled
@@ -8,9 +23,8 @@ import net.minecraft.client.KeyMapping
 //? if >=1.21.11 {
 import net.minecraft.client.player.ClientInput
 //?} else
-/*import net.minecraft.client.player.Input*/
+//import net.minecraft.client.player.Input
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
-import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.core.RegistryAccess
 import net.minecraft.network.RegistryFriendlyByteBuf
@@ -27,21 +41,30 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.SwingAnimationType
 import net.minecraft.world.item.component.SwingAnimation
 //?}
-//? if >=1.21.11
-import org.polyfrost.keyframe.mixin.Mixin_ClientAvatarState_Puppet
-import org.polyfrost.keyframe.mixin.Mixin_FirstPersonHandsAndItems_Puppet
-import org.polyfrost.keyframe.mixin.Mixin_LivingEntity_Puppet
-//? if >=1.21.11
-import org.polyfrost.keyframe.mixin.Mixin_LocalPlayer_Spinning
-//? if >=26.3
-import org.polyfrost.keyframe.mixin.Mixin_SwingState_Puppet
 import org.polyfrost.keyframe.camera.ViewCapture
 import org.polyfrost.keyframe.editor.CameraPose
 //?}
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.open
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if >=1.21.1 {
+import org.polyfrost.keyframe.compat.PolyPlusCompat
+//?}
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.hasClientLoaded
+import org.polyfrost.keyframe.compat.oPortalEffectIntensity
+import org.polyfrost.keyframe.compat.portalEffectIntensity
+import org.polyfrost.keyframe.compat.selectedSlot
+import org.polyfrost.keyframe.compat.tickClient
+*///?}
+//? if >=1.21.1 <26.2 {
+/*import org.polyfrost.keyframe.compat.hud
+*///?}
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
@@ -321,7 +344,7 @@ internal class SampleTrack<T : Timed>(private val interpolate: (T?, T, T, T?, Do
 }
 
 abstract class PuppetCore {
-	protected val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
+	protected val logger = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 
 	internal var snapshot: Snapshot? = null
 		private set
@@ -383,7 +406,7 @@ abstract class PuppetCore {
 			}
 			if (snapshot.effects?.entersPortal == true && !Keyframe.rolling) playPortalTrigger()
 		} catch (e: IOException) {
-			LOGGER.error("Could not read snapshot at tick {}", record.tick, e)
+			logger.error("Could not read snapshot at tick {}", record.tick, e)
 		}
 	}
 
@@ -491,11 +514,11 @@ object Puppet : PuppetCore() {
 		if (!Keyframe.active || Keyframe.rolling) return
 		val snapshot = snapshot ?: return
 		applyBody(player, snapshot)
-		(player as Mixin_LivingEntity_Puppet).run {
-			`keyframe$setUseItemRemaining`(snapshot.useItemRemaining)
-			`keyframe$setAttackStrengthTicker`(snapshot.attackStrengthTicker)
+		player.run {
+			useItemRemaining = snapshot.useItemRemaining
+			attackStrengthTicker = snapshot.attackStrengthTicker
 			//? if >=1.21.11
-			`keyframe$setItemSwapTicker`(snapshot.itemSwapTicker)
+			itemSwapTicker = snapshot.itemSwapTicker
 			applySwing(player, snapshot)
 		}
 		applyHands(player, snapshot)
@@ -505,9 +528,9 @@ object Puppet : PuppetCore() {
 		player.xBobO = snapshot.xBobO
 		player.yBobO = snapshot.yBobO
 		//? if >=1.21.11 {
-		(player.avatarState() as Mixin_ClientAvatarState_Puppet).run {
-			`keyframe$setBob`(snapshot.bob)
-			`keyframe$setWalkDist`(snapshot.walkDist)
+		(player.avatarState()).run {
+			bob = snapshot.bob
+			walkDist = snapshot.walkDist
 		}
 		//?} else {
 		/*player.bob = snapshot.bob
@@ -555,7 +578,7 @@ object Puppet : PuppetCore() {
 		val delta = player.deltaMovement
 		//? if >=1.21.11
 		val avatar = player.avatarState()
-		val living = player as Mixin_LivingEntity_Puppet
+		val living = player
 		val swing = sampleSwing(player)
 		val hands = hands(player)
 		//? if >=1.21.11
@@ -572,8 +595,8 @@ object Puppet : PuppetCore() {
 			flag(mc.isPaused, PAUSED) or
 			flag(swing.active, SWINGING) or
 			flag(swing.offHand, SWINGING_OFF_HAND) or
-			flag(hands.`keyframe$getMainHandItem`() === player.mainHandItem, SHOWS_MAIN_HAND_ITEM) or
-			flag(hands.`keyframe$getOffHandItem`() === player.offhandItem, SHOWS_OFF_HAND_ITEM)
+			flag(hands.mainHandItem === player.mainHandItem, SHOWS_MAIN_HAND_ITEM) or
+			flag(hands.offHandItem === player.offhandItem, SHOWS_OFF_HAND_ITEM)
 		return encodeSnapshot(
 			Snapshot(
 				player.x,
@@ -588,11 +611,11 @@ object Puppet : PuppetCore() {
 				flags,
 				player.inventory.selectedSlot,
 				player.useItemRemainingTicks,
-				living.`keyframe$getAttackStrengthTicker`(),
+				living.attackStrengthTicker,
 				//? if >=1.21.11 {
-				living.`keyframe$getItemSwapTicker`(),
+				living.itemSwapTicker,
 				//?} else
-				/*0,*/
+				//0,
 				player.xBob,
 				player.yBob,
 				player.xBobO,
@@ -609,18 +632,18 @@ object Puppet : PuppetCore() {
 				swing.ticks,
 				swing.oldAnimation,
 				swing.animation,
-				hands.`keyframe$getMainHandHeight`(),
-				hands.`keyframe$getOMainHandHeight`(),
-				hands.`keyframe$getOffHandHeight`(),
-				hands.`keyframe$getOOffHandHeight`(),
+				hands.mainHandHeight,
+				hands.oMainHandHeight,
+				hands.offHandHeight,
+				hands.oOffHandHeight,
 				sampleSlots(player),
 				ScreenEffects(
 					mc.gui.hud.guiTicks,
 					player.portalEffectIntensity,
 					player.oPortalEffectIntensity,
 					//? if >=1.21.11 {
-					spinning.`keyframe$getSpinningTime`(),
-					spinning.`keyframe$getSpinningSpeed`(),
+					spinning.spinningEffectTime,
+					spinning.spinningEffectSpeed,
 					//?} else {
 					/*0f,
 					0f,
@@ -651,7 +674,7 @@ object Puppet : PuppetCore() {
 		try {
 			changes += SlotChange(slot, encodeStack(stack, registries))
 		} catch (e: RuntimeException) {
-			LOGGER.warn("Could not record inventory slot {}", slot, e)
+			logger.warn("Could not record inventory slot {}", slot, e)
 		}
 	}
 
@@ -668,7 +691,7 @@ object Puppet : PuppetCore() {
 						?.set(decodeStack(stack, registries))
 				}
 			} catch (e: RuntimeException) {
-				LOGGER.warn("Could not restore inventory slot {}", slot, e)
+				logger.warn("Could not restore inventory slot {}", slot, e)
 			}
 		}
 		pendingSlots.clear()
@@ -707,7 +730,7 @@ object Puppet : PuppetCore() {
 
 	//? if >=26.3 {
 	private fun swingState(player: LocalPlayer) =
-		(player as Mixin_LivingEntity_Puppet).`keyframe$getSwingState`() as Mixin_SwingState_Puppet
+		player.swingState
 
 	private fun sampleSwing(player: LocalPlayer): SwingSample {
 		val swing = swingState(player)
@@ -717,9 +740,9 @@ object Puppet : PuppetCore() {
 			current?.hand() == InteractionHand.OFF_HAND,
 			current?.animation()?.type()?.ordinal ?: 0,
 			current?.durationTicks() ?: 0,
-			swing.`keyframe$getTicks`(),
-			swing.`keyframe$getOldAnimation`(),
-			swing.`keyframe$getAnimation`(),
+			swing.ticks,
+			swing.oldAnimation,
+			swing.animation,
 		)
 	}
 
@@ -728,17 +751,15 @@ object Puppet : PuppetCore() {
 		val type = SwingAnimationType.entries.getOrElse(snapshot.swingType) { SwingAnimation.DEFAULT.type() }
 		val hand = if (snapshot.has(SWINGING_OFF_HAND)) InteractionHand.OFF_HAND else InteractionHand.MAIN_HAND
 		val duration = snapshot.swingDuration
-		swing.`keyframe$setCurrentSwing`(
-			if (snapshot.has(SWINGING)) LivingEntity.SwingDescription(hand, SwingAnimation(type, duration), duration) else null,
-		)
-		swing.`keyframe$setTicks`(snapshot.swingTicks)
-		swing.`keyframe$setOldAnimation`(snapshot.oldSwingAnimation)
-		swing.`keyframe$setAnimation`(snapshot.swingAnimation)
+		swing.currentSwing = if (snapshot.has(SWINGING)) LivingEntity.SwingDescription(hand, SwingAnimation(type, duration), duration) else null
+		swing.ticks = snapshot.swingTicks
+		swing.oldAnimation = snapshot.oldSwingAnimation
+		swing.animation = snapshot.swingAnimation
 	}
 
-	private fun hands(player: LocalPlayer) = player.firstPersonHandsAndItems() as Mixin_FirstPersonHandsAndItems_Puppet
+	private fun hands(player: LocalPlayer) = player.firstPersonHandsAndItems()
 
-	private fun spinning(player: LocalPlayer) = player as Mixin_LocalPlayer_Spinning
+	private fun spinning(player: LocalPlayer) = player
 	//?} else {
 	/*private fun sampleSwing(player: LocalPlayer) = SwingSample(
 		player.swinging,
@@ -759,20 +780,20 @@ object Puppet : PuppetCore() {
 	}
 
 	private fun hands(player: LocalPlayer) =
-		Minecraft.getInstance().gameRenderer.itemInHandRenderer as Mixin_FirstPersonHandsAndItems_Puppet
+		Minecraft.getInstance().gameRenderer.itemInHandRenderer
 
 	//? if >=1.21.11
-	/^private fun spinning(player: LocalPlayer) = Minecraft.getInstance().gameRenderer as Mixin_LocalPlayer_Spinning^/
+	private fun spinning(player: LocalPlayer) = Minecraft.getInstance().gameRenderer
 	*///?}
 
 	private fun applyHands(player: LocalPlayer, snapshot: Snapshot) {
 		hands(player).run {
-			`keyframe$setMainHandHeight`(snapshot.mainHandHeight)
-			`keyframe$setOMainHandHeight`(snapshot.oMainHandHeight)
-			`keyframe$setOffHandHeight`(snapshot.offHandHeight)
-			`keyframe$setOOffHandHeight`(snapshot.oOffHandHeight)
-			if (snapshot.has(SHOWS_MAIN_HAND_ITEM)) `keyframe$setMainHandItem`(player.mainHandItem)
-			if (snapshot.has(SHOWS_OFF_HAND_ITEM)) `keyframe$setOffHandItem`(player.offhandItem)
+			mainHandHeight = snapshot.mainHandHeight
+			oMainHandHeight = snapshot.oMainHandHeight
+			offHandHeight = snapshot.offHandHeight
+			oOffHandHeight = snapshot.oOffHandHeight
+			if (snapshot.has(SHOWS_MAIN_HAND_ITEM)) mainHandItem = player.mainHandItem
+			if (snapshot.has(SHOWS_OFF_HAND_ITEM)) offHandItem = player.offhandItem
 		}
 	}
 
@@ -782,8 +803,8 @@ object Puppet : PuppetCore() {
 		player.oPortalEffectIntensity = if (free) 0f else effects.oPortalIntensity
 		//? if >=1.21.11 {
 		spinning(player).run {
-			`keyframe$setSpinningTime`(effects.spinningTime)
-			`keyframe$setSpinningSpeed`(effects.spinningSpeed)
+			spinningEffectTime = effects.spinningTime
+			spinningEffectSpeed = effects.spinningSpeed
 		}
 		//?}
 	}
@@ -798,3 +819,361 @@ object Puppet : PuppetCore() {
 		ItemStack.OPTIONAL_STREAM_CODEC.decode(RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(stack), registries))
 }
 //?}
+
+//? if 1.8.9 {
+/*object Puppet : PuppetCore() {
+	private var cameraEntity: Snowball? = null
+	private var freeRoll = 0f
+	private var freeFov = Float.NaN
+	private var beforeFree: Int? = null
+	private val sampledSlots = HashMap<Int, ItemStack?>()
+	private var livePerspective: Int? = null
+	private var liveYaw = 0f
+	private var livePitch = 0f
+	private var yawOffset = 0f
+	private var pitchOffset = 0f
+	private var playYawOffset = 0f
+	private var playPitchOffset = 0f
+
+	override fun ended() {
+		cameraEntity = null
+		(beforeFree ?: livePerspective)?.let { Minecraft.getInstance().options.perspective = it }
+		beforeFree = null
+		livePerspective = null
+		playYawOffset = 0f
+		playPitchOffset = 0f
+	}
+
+	fun markView() {
+		val player = Minecraft.getInstance().player ?: return
+		liveYaw = player.yRot
+		livePitch = player.xRot
+	}
+
+	@JvmStatic
+	fun cameraYaw(entity: Entity, yaw: Float): Float {
+		if (entity !== Minecraft.getInstance().player) return yaw
+		yawOffset = wrapDegrees(yaw - liveYaw)
+		return yaw + playYawOffset
+	}
+
+	@JvmStatic
+	fun cameraPitch(entity: Entity, pitch: Float): Float {
+		if (entity !== Minecraft.getInstance().player) return pitch
+		pitchOffset = pitch - livePitch
+		return pitch + playPitchOffset
+	}
+
+	@JvmStatic
+	fun cameraLastYaw(entity: Entity, yaw: Float): Float = if (entity === Minecraft.getInstance().player) yaw + playYawOffset else yaw
+
+	@JvmStatic
+	fun cameraLastPitch(entity: Entity, pitch: Float): Float = if (entity === Minecraft.getInstance().player) pitch + playPitchOffset else pitch
+
+	@JvmStatic
+	fun beginFreeCamera(tickDelta: Float) {
+		val mc = Minecraft.getInstance()
+		val player = mc.player ?: return
+		val world = mc.level ?: return
+		val pose = if (Keyframe.active) FreeCamera.frame(Keyframe.tick + tickDelta.toDouble()) else null
+		if (pose == null) {
+			beforeFree?.let { mc.options.perspective = it }
+			beforeFree = null
+			freeRoll = 0f
+			freeFov = Float.NaN
+			FreeCamera.saw(
+				CameraPose(
+					player.lastX + (player.x - player.lastX) * tickDelta,
+					player.lastY + (player.y - player.lastY) * tickDelta + player.eyeHeight,
+					player.lastZ + (player.z - player.lastZ) * tickDelta,
+					player.yRotO + (player.yRot - player.yRotO) * tickDelta + playYawOffset,
+					player.xRotO + (player.xRot - player.xRotO) * tickDelta + playPitchOffset,
+					0f,
+					mc.options.fov,
+				),
+			)
+			return
+		}
+		FreeCamera.saw(pose)
+		if (beforeFree == null) beforeFree = mc.options.perspective
+		mc.options.perspective = 0
+		val camera = cameraEntity?.takeIf { it.world === world } ?: Snowball(world).also { cameraEntity = it }
+		val feet = pose.y - camera.eyeHeight
+		camera.x = pose.x
+		camera.y = feet
+		camera.z = pose.z
+		camera.lastX = pose.x
+		camera.lastY = feet
+		camera.lastZ = pose.z
+		camera.xo = pose.x
+		camera.yo = feet
+		camera.zo = pose.z
+		camera.yRot = pose.yaw
+		camera.yRotO = pose.yaw
+		camera.xRot = pose.pitch
+		camera.xRotO = pose.pitch
+		freeRoll = pose.roll
+		freeFov = pose.fov
+		mc.cameraEntity = camera
+	}
+
+	@JvmStatic
+	fun endFreeCamera() {
+		val mc = Minecraft.getInstance()
+		if (mc.cameraEntity === cameraEntity && cameraEntity != null) mc.cameraEntity = mc.player
+	}
+
+	@JvmStatic
+	val freeCameraActive: Boolean
+		get() = cameraEntity.let { it != null && Minecraft.getInstance().cameraEntity === it }
+
+	@JvmStatic
+	fun viewedEntity(camera: Entity?): Entity? = if (freeCameraActive) Minecraft.getInstance().player else camera
+
+	@JvmStatic
+	fun billboardYaw(yaw: Float): Float = cameraEntity?.takeIf { freeCameraActive }?.yRot ?: (yaw + playYawOffset)
+
+	@JvmStatic
+	fun billboardPitch(pitch: Float): Float = cameraEntity?.takeIf { freeCameraActive }?.xRot ?: (pitch + playPitchOffset)
+
+	@JvmStatic
+	fun freeCameraEyeHeight(eyeHeight: Float): Float = cameraEntity?.takeIf { freeCameraActive }?.eyeHeight ?: eyeHeight
+
+	@JvmStatic
+	fun freeCameraRoll(): Float = if (freeCameraActive) freeRoll else 0f
+
+	@JvmStatic
+	fun freeCameraFov(fov: Float): Float = if (freeCameraActive && !freeFov.isNaN()) freeFov else fov
+
+	@JvmStatic
+	val paused: Boolean
+		get() = Keyframe.held || snapshot?.has(PAUSED) == true && Keyframe.loaded
+
+	override fun playPortalTrigger() {
+		val mc = Minecraft.getInstance()
+		val player = mc.player ?: return
+		mc.soundManager.play(SimpleSoundInstance.of(Identifier("portal.trigger"), player.random.nextFloat() * 0.4f + 0.8f))
+	}
+
+	fun ageWhileRolling() {
+		val mc = Minecraft.getInstance()
+		mc.level?.entities?.forEach {
+			if (it !is LivingEntity) return@forEach
+			if (it.hurtTime > 0) it.hurtTime--
+			if (it !== mc.player && !it.removed && it.health <= 0f && ++it.deathTime >= 20) it.remove()
+		}
+		mc.level?.unloadEntities()
+		val player = mc.player?.takeIf { it.health > 0f } ?: return
+		for (effect in player.activeEffects) {
+			if (effect.duration > 0) effect.duration = effect.duration - 1
+		}
+	}
+
+	@JvmStatic
+	fun beforeTick(player: LocalPlayer) {
+		if (!Keyframe.active || Keyframe.rolling) return
+		val snapshot = snapshot ?: return
+		player.input = Input().apply { sneaking = snapshot.has(SHIFT) }
+		applySlots(player)
+		player.inventory.selectedSlot = Math.clamp(snapshot.selectedSlot.toLong(), 0, 8)
+	}
+
+	@JvmStatic
+	fun afterBaseTick(entity: LivingEntity) {
+		if (entity !is LocalPlayer || !Keyframe.active || Keyframe.rolling) return
+		val snapshot = snapshot ?: return
+		applyBody(entity, snapshot)
+		val old = oldPosition(snapshot)
+		entity.lastX = old.x
+		entity.lastY = old.y
+		entity.lastZ = old.z
+		entity.xo = old.x
+		entity.yo = old.y
+		entity.zo = old.z
+	}
+
+	@JvmStatic
+	fun afterTick(player: LocalPlayer) {
+		if (!Keyframe.active || Keyframe.rolling) return
+		val snapshot = snapshot ?: return
+		applyBody(player, snapshot)
+		player.itemUseTimer = snapshot.useItemRemaining
+		player.armSwinging = snapshot.has(SWINGING)
+		player.armSwingingTicks = snapshot.swingTicks
+		player.lastAttackAnimationProgress = snapshot.oldSwingAnimation
+		player.attackAnimationProgress = snapshot.swingAnimation
+		applyHands(player, snapshot)
+		snapshot.effects?.let {
+			val free = FreeCamera.engaged
+			player.portalTime = if (free) 0f else it.portalIntensity
+			player.lastPortalTime = if (free) 0f else it.oPortalIntensity
+		}
+		player.easedPitch = snapshot.xBob
+		player.easedYaw = snapshot.yBob
+		player.lastEasedPitch = snapshot.xBobO
+		player.lastEasedYaw = snapshot.yBobO
+		player.bob = snapshot.bob
+		player.walkDistance = snapshot.walkDist
+		player.tilt = snapshot.offHandHeight
+	}
+
+	override fun applySample(player: LocalPlayer, sample: CameraSample) {
+		val yaw = sample.yaw - sample.yawOffset
+		val pitch = sample.pitch - sample.pitchOffset
+		player.yRot = yaw
+		player.yRotO = yaw
+		player.xRot = pitch
+		player.xRotO = pitch
+		playYawOffset = sample.yawOffset
+		playPitchOffset = sample.pitchOffset
+		if (sample.perspective !in 0..2) return
+		if (beforeFree != null) {
+			beforeFree = sample.perspective
+			return
+		}
+		val options = Minecraft.getInstance().options
+		if (livePerspective == null) livePerspective = options.perspective
+		if (!PolyPlusCompat.staging) options.perspective = sample.perspective
+	}
+
+	fun sampleCamera(deltaTracker: DeltaTracker): ByteArray? {
+		val player = Minecraft.getInstance().player ?: return null
+		val partial = deltaTracker.getGameTimeDeltaPartialTick(true)
+		return encodeCamera(
+			partial,
+			player.yRotO + (player.yRot - player.yRotO) * partial + yawOffset,
+			player.xRotO + (player.xRot - player.xRotO) * partial + pitchOffset,
+			perspective = Minecraft.getInstance().options.perspective,
+			yawOffset = yawOffset,
+			pitchOffset = pitchOffset,
+		)
+	}
+
+	fun sampleSnapshot(writer: ReplayWriter): ByteArray? {
+		val mc = Minecraft.getInstance()
+		val player = mc.player ?: return null
+		if (writer !== sampledWriter) {
+			sampledWriter = writer
+			sampledSlots.clear()
+		}
+		val hands = hands()
+		val flags = flag(player.onGround, ON_GROUND) or
+			flag(player.isSneaking, SHIFT) or
+			flag(player.isSprinting, SPRINTING) or
+			flag(player.abilities.flying, FLYING) or
+			flag(player.hasItemInUse(), USING_ITEM) or
+			flag(mc.isPaused, PAUSED) or
+			flag(player.armSwinging, SWINGING) or
+			flag(ItemStack.matches(hands.itemInHand, player.inventory.selectedItem), SHOWS_MAIN_HAND_ITEM)
+		return encodeSnapshot(
+			Snapshot(
+				player.x,
+				player.y,
+				player.z,
+				player.yRot,
+				player.xRot,
+				player.velocityX,
+				player.velocityY,
+				player.velocityZ,
+				0,
+				flags,
+				player.inventory.selectedSlot,
+				player.itemUseTimer,
+				0,
+				0,
+				player.easedPitch,
+				player.easedYaw,
+				player.lastEasedPitch,
+				player.lastEasedYaw,
+				player.bob,
+				player.walkDistance,
+				0,
+				0,
+				player.armSwingingTicks,
+				player.lastAttackAnimationProgress,
+				player.attackAnimationProgress,
+				hands.handHeight,
+				hands.lastHandHeight,
+				player.tilt,
+				player.lastTilt,
+				sampleSlots(player),
+				ScreenEffects(mc.gui.guiTicks, player.portalTime, player.lastPortalTime, 0f, 0f),
+			),
+		)
+	}
+
+	private fun flag(set: Boolean, flag: Int) = if (set) flag else 0
+
+	private fun sampleSlots(player: LocalPlayer): List<SlotChange> {
+		val inventory = player.inventory
+		val changes = ArrayList<SlotChange>()
+		for (slot in 0 until inventory.containerSize) sampleSlot(slot, inventory.getItem(slot), changes)
+		sampleSlot(CARRIED_SLOT, inventory.cursorItem, changes)
+		val menu = player.containerMenu
+		if (menu is CreativeInventoryScreen.CreativePlayerMenu) return changes
+		menu.slots.forEachIndexed { index, slot ->
+			if (slot.inventory !== inventory) sampleSlot(menuSlot(menu.networkId, index), slot.item, changes)
+		}
+		return changes
+	}
+
+	private fun sampleSlot(slot: Int, stack: ItemStack?, changes: MutableList<SlotChange>) {
+		if (ItemStack.matches(stack, sampledSlots[slot])) return
+		sampledSlots[slot] = stack?.copy()
+		try {
+			changes += SlotChange(slot, encodeStack(stack))
+		} catch (e: RuntimeException) {
+			logger.warn("Could not record inventory slot {}", slot, e)
+		}
+	}
+
+	private fun applySlots(player: LocalPlayer) {
+		val inventory = player.inventory
+		for ((slot, stack) in pendingSlots) {
+			try {
+				when (slot) {
+					CARRIED_SLOT -> inventory.cursorItem = decodeStack(stack)
+					in 0 until inventory.containerSize -> inventory.setItem(slot, decodeStack(stack))
+					else -> player.containerMenu.slots.getOrNull(menuSlotIndex(slot, player.containerMenu.networkId))
+						?.takeIf { it.inventory !== inventory }
+						?.item = decodeStack(stack)
+				}
+			} catch (e: IOException) {
+				logger.warn("Could not restore inventory slot {}", slot, e)
+			}
+		}
+		pendingSlots.clear()
+	}
+
+	private fun applyBody(player: LocalPlayer, snapshot: Snapshot) {
+		player.setPos(snapshot.x, snapshot.y, snapshot.z)
+		player.yRot = snapshot.yRot
+		player.xRot = snapshot.xRot
+		player.velocityX = snapshot.deltaX
+		player.velocityY = snapshot.deltaY
+		player.velocityZ = snapshot.deltaZ
+		player.onGround = snapshot.has(ON_GROUND)
+		player.abilities.flying = snapshot.has(FLYING)
+		if (player.isSprinting != snapshot.has(SPRINTING)) player.isSprinting = snapshot.has(SPRINTING)
+		player.itemInUse = if (snapshot.has(USING_ITEM)) player.inventory.selectedItem else null
+	}
+
+	private fun hands() = Minecraft.getInstance().itemInHandRenderer
+
+	private fun applyHands(player: LocalPlayer, snapshot: Snapshot) {
+		hands().run {
+			handHeight = snapshot.mainHandHeight
+			lastHandHeight = snapshot.oMainHandHeight
+			if (snapshot.has(SHOWS_MAIN_HAND_ITEM)) itemInHand = player.inventory.selectedItem
+		}
+	}
+
+	private fun encodeStack(stack: ItemStack?): ByteArray {
+		val buffer = PacketByteBuf(Unpooled.buffer())
+		buffer.writeItem(stack)
+		return ByteArray(buffer.readableBytes()).also(buffer::readBytes)
+	}
+
+	private fun decodeStack(stack: ByteArray): ItemStack? = PacketByteBuf(Unpooled.wrappedBuffer(stack)).readItem()
+}
+*///?}

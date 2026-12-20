@@ -1,6 +1,9 @@
 package org.polyfrost.keyframe.export
 
+//? if >=1.21.1
 import com.mojang.blaze3d.systems.RenderSystem
+//? if <1.21.11
+/*import org.polyfrost.keyframe.compat.GlDevice*/
 //? if >=1.21.11 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.commands.GpuFence
@@ -13,13 +16,46 @@ import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
 import net.minecraft.util.TimeSource
 import net.minecraft.util.Util
-//? if >=1.21.11
-import org.polyfrost.keyframe.mixin.Mixin_LevelRenderer_Export
 //? if >=1.21.11 <26.4 {
 /*import net.minecraft.client.renderer.chunk.SectionRenderDispatcher
 *///?}
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.FENCE_NO_TIMEOUT
+import org.polyfrost.keyframe.compat.backBufferProblem
+import org.polyfrost.keyframe.compat.maxTextureSize
+import org.polyfrost.keyframe.compat.realNanos
+import org.polyfrost.keyframe.compat.resizeRenderTargets
+import org.polyfrost.keyframe.compat.setTimeSource
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.execute
+import org.polyfrost.keyframe.compat.gameWindow
+import org.polyfrost.keyframe.compat.hasRenderedAllSections
+import org.polyfrost.keyframe.compat.open
+import org.polyfrost.keyframe.compat.tickRateManager
+import org.polyfrost.keyframe.compat.updateTitle
+*///?}
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.GpuBuffer
+import org.polyfrost.keyframe.compat.GpuFence
+import org.polyfrost.keyframe.compat.colorTexture
+*///?}
+//? if <26.1 {
+/*import org.polyfrost.keyframe.compat.resizeGui
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.hud
+import org.polyfrost.keyframe.compat.mainRenderTarget
+*///?}
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.init
+*///?}
+//? if >=1.21.1 <26.3 {
+/*import org.polyfrost.keyframe.compat.queryFramebufferSize
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+import org.polyfrost.keyframe.compat.submit
+*///?}
 import org.polyfrost.keyframe.playback.FreeCamera
 import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.playback.Voice
@@ -393,7 +429,7 @@ object Export {
 		if (!levelRenderer.hasRenderedAllSections()) return false
 		if (sodium) return true
 		//? if >=1.21.11 {
-		return (levelRenderer as Mixin_LevelRenderer_Export).`keyframe$getVisibleSections`().none { section ->
+		return levelRenderer.visibleSections.none { section ->
 			//? if >=26.4 {
 			section.hasCompileTaskScheduled()
 			//?} else {

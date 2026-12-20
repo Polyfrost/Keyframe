@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -32,3 +33,4 @@ abstract class Mixin_ClientPacketListener_Audio {
 		LocalEvents.asServer(() -> original.call(level, except, entity, sound, source, volume, pitch, seed));
 	}
 }
+//?}

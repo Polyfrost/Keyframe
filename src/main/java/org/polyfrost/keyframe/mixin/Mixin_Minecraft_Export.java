@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 //? if >=26.2 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -81,3 +82,4 @@ public abstract class Mixin_Minecraft_Export {
 	}
 	//?}
 }
+//?}

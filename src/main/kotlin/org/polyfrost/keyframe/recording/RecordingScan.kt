@@ -125,9 +125,9 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 				ReplayFile.CLIP -> clips += decodeClip(record.payload)
 				ReplayFile.WORLD -> worlds += record.tick
 				ReplayFile.HIGHLIGHT -> highlights += decodeHighlight(record.tick, record.payload)
-				ReplayFile.THUMBNAIL -> decodeThumbnail(record.payload)?.let { thumbnails += it }
+				ReplayFile.THUMBNAIL -> decodeThumbnail(record.payload)?.let { thumbnail -> thumbnails += thumbnail }
 				ReplayFile.VOICE -> runCatching { voiceTrack(record.payload) }.getOrNull()?.let(tracks::add)
-				ReplayFile.WINDOW_SIZE -> if (record.payload.size >= 2 * Int.SIZE_BYTES) ByteBuffer.wrap(record.payload).let { windowSize = it.int to it.int }
+				ReplayFile.WINDOW_SIZE -> if (record.payload.size >= 2 * Int.SIZE_BYTES) ByteBuffer.wrap(record.payload).let { buffer -> windowSize = buffer.int to buffer.int }
 				ReplayFile.SCREEN_TRANSITION -> {
 					if (screenStart >= 0) screens += Clip(screenStart, record.tick)
 					screenStart = if (record.payload.isEmpty()) -1 else record.tick

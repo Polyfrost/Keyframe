@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -53,3 +54,4 @@ abstract class Mixin_SoundEngine_Audio {
 		return canPlay && !LocalEvents.mutes(instance);
 	}
 }
+//?}

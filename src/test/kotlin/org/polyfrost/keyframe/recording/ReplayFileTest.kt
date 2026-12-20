@@ -9,10 +9,15 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.fileSize
+import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -25,7 +30,7 @@ class ReplayFileTest {
 	private val dir = createTempDirectory("keyframe-test")
 
 	@AfterTest
-	@OptIn(kotlin.io.path.ExperimentalPathApi::class)
+	@OptIn(ExperimentalPathApi::class)
 	fun cleanUp() {
 		dir.deleteRecursively()
 	}
@@ -35,7 +40,7 @@ class ReplayFileTest {
 		val file = thumbnailFile(dir.resolve("a.pbrm"))
 		appendThumbnail(file, Thumbnail(100, byteArrayOf(1, 2, 3)))
 		appendThumbnail(file, Thumbnail(437, byteArrayOf(4), 77))
-		Files.write(file, byteArrayOf(0, 0, 2), java.nio.file.StandardOpenOption.APPEND)
+		Files.write(file, byteArrayOf(0, 0, 2), StandardOpenOption.APPEND)
 		val read = readThumbnails(file)
 		assertEquals(listOf(100, 437), read.map { it.tick })
 		assertEquals(listOf(0, 77), read.map { it.packs })
@@ -64,7 +69,7 @@ class ReplayFileTest {
 	fun afterFlushMakesRecordsReadableWhileOpen() {
 		val path = dir.resolve("live.pbrm")
 		val writer = ReplayWriter(path, header)
-		val flushed = java.util.concurrent.CountDownLatch(1)
+		val flushed = CountDownLatch(1)
 		writer.write(ReplayFile.EVENT, 3, byteArrayOf(1))
 		writer.afterFlush { flushed.countDown() }
 		flushed.await()
@@ -371,11 +376,11 @@ class ReplayFileTest {
 
 	@Test
 	fun opusRoundTripKeepsSignal() {
-		val pcm = ShortArray(FRAME_SAMPLES * 2) { (kotlin.math.sin(it / 2 * 0.1) * 8000).toInt().toShort() }
+		val pcm = ShortArray(FRAME_SAMPLES * 2) { (sin(it / 2 * 0.1) * 8000).toInt().toShort() }
 		val decoder = OpusFrames.decoder(true)
 		val decoded = (0 until 5).map { OpusFrames.decode(decoder, OpusFrames.encode(1, pcm, true)!!, true) }.last()
 		assertEquals(pcm.size, decoded.size)
-		assert(decoded.maxOf { kotlin.math.abs(it.toInt()) } > 4000)
+		assert(decoded.maxOf { abs(it.toInt()) } > 4000)
 		assertNull(OpusFrames.encode(1, ShortArray(10), false))
 	}
 

@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.DeltaTracker;
 import org.polyfrost.keyframe.export.Export;
@@ -31,3 +32,4 @@ public abstract class Mixin_DeltaTrackerTimer_Export {
 		return this.keyframe$heldPartialTick;
 	}
 }
+//?}

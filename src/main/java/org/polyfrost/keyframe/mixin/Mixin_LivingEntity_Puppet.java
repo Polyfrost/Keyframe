@@ -1,30 +1,18 @@
 package org.polyfrost.keyframe.mixin;
 
-import net.minecraft.world.entity.LivingEntity;
+//? if 1.8.9 {
+/*import net.minecraft.world.entity.LivingEntity;
+import org.polyfrost.keyframe.playback.Puppet;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.gen.Accessor;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
-public interface Mixin_LivingEntity_Puppet {
-	//? if >=26.3 {
-	@Accessor("swingState")
-	LivingEntity.SwingState keyframe$getSwingState();
-	//?}
-
-	@Accessor("useItemRemaining")
-	void keyframe$setUseItemRemaining(int ticks);
-
-	@Accessor("attackStrengthTicker")
-	int keyframe$getAttackStrengthTicker();
-
-	@Accessor("attackStrengthTicker")
-	void keyframe$setAttackStrengthTicker(int ticks);
-
-	//? if >=1.21.11 {
-	@Accessor("itemSwapTicker")
-	int keyframe$getItemSwapTicker();
-
-	@Accessor("itemSwapTicker")
-	void keyframe$setItemSwapTicker(int ticks);
-	//?}
+abstract class Mixin_LivingEntity_Puppet {
+	@Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;tick()V", shift = At.Shift.AFTER))
+	private void keyframe$afterBaseTick(CallbackInfo ci) {
+		Puppet.afterBaseTick((LivingEntity) (Object) this);
+	}
 }
+*///?}

@@ -146,7 +146,7 @@ object Ffmpeg {
 	private val supported = ConcurrentHashMap<Path, List<VideoEncoder>>()
 
 	fun supportedEncoders(ffmpeg: Path): List<VideoEncoder> =
-		supported.computeIfAbsent(ffmpeg) { VideoEncoder.entries.filter { succeeds(probeCommand(ffmpeg, it)) } }
+		supported.computeIfAbsent(ffmpeg) { VideoEncoder.entries.filter { encoder -> succeeds(probeCommand(ffmpeg, encoder)) } }
 
 	internal fun probeCommand(ffmpeg: Path, encoder: VideoEncoder): List<String> = buildList {
 		addAll(listOf(ffmpeg.toString(), "-nostdin", "-hide_banner", "-loglevel", "error"))

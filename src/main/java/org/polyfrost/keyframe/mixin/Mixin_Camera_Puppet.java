@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Camera;
 //? if >=26.1 {
@@ -28,6 +29,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Camera.class)
 abstract class Mixin_Camera_Puppet {
+	@SuppressWarnings("UnusedVariable")
 	@Shadow private boolean detached;
 	@Shadow @Final private Quaternionf rotation;
 	@Shadow @Final private Vector3f forwards;
@@ -150,3 +152,4 @@ abstract class Mixin_Camera_Puppet {
 	}
 	*///?}
 }
+//?}

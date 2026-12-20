@@ -12,7 +12,13 @@ import org.lwjgl.opengl.GL15
 import org.lwjgl.opengl.GL20
 import org.lwjgl.opengl.GL21
 import org.lwjgl.opengl.GL30
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.glBufferId
+import org.polyfrost.keyframe.compat.glTextureId
+import org.polyfrost.keyframe.compat.supportsGl32
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.GpuBuffer
+import org.polyfrost.keyframe.compat.GpuTexture
+*///?}
 import org.slf4j.LoggerFactory
 import java.nio.ByteBuffer
 

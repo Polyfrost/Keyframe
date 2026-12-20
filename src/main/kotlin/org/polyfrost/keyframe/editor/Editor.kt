@@ -13,7 +13,19 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.execute
+import org.polyfrost.keyframe.compat.isWindowActive
+import org.polyfrost.keyframe.compat.open
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.screen
+import org.polyfrost.keyframe.compat.setScreen
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.export.Ffmpeg
 import org.polyfrost.keyframe.export.PreviewTexture

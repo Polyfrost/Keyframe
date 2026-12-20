@@ -102,7 +102,20 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.hasAltDown
+import org.polyfrost.keyframe.compat.hasControlDown
+import org.polyfrost.keyframe.compat.hasShiftDown
+*///?}
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.scale
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.export.PreviewFrame
 import org.polyfrost.keyframe.export.PreviewTexture
 import org.polyfrost.keyframe.playback.FlyInput
@@ -137,7 +150,6 @@ import org.polyfrost.oneconfig.api.ui.v1.components.TextField
 import org.polyfrost.oneconfig.api.ui.v1.components.ToggleControl
 import org.polyfrost.oneconfig.api.ui.v1.components.ToggleRow
 import org.polyfrost.oneconfig.api.ui.v1.a11y.Motion
-import org.polyfrost.oneconfig.api.ui.v1.components.Chip
 import org.polyfrost.oneconfig.api.ui.v1.components.Icon
 import org.polyfrost.oneconfig.api.ui.v1.components.IconButton
 import org.polyfrost.oneconfig.api.ui.v1.components.Text
@@ -370,7 +382,7 @@ internal fun Modifier.releasesFocus(): Modifier {
 }
 
 @Composable
-private fun Panel(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
 	val theme = OneConfigTheme.current
 	Column(
 		modifier
@@ -550,7 +562,7 @@ private fun PickedBar() {
 }
 
 @Composable
-private fun RecordingRow(info: RecordingInfo, modifier: Modifier) {
+private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
 	val theme = OneConfigTheme.current
 	val source = rememberInteractionSource()
 	val hovered by source.collectIsHoveredAsState()
@@ -668,7 +680,7 @@ internal fun previewThumbnail(info: RecordingInfo): Thumbnail? {
 }
 
 @Composable
-private fun RecordingPreview(info: RecordingInfo, modifier: Modifier) {
+private fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier) {
 	val image = previewThumbnail(info)?.let { ThumbnailImages[it] }
 	val empty = OneConfigTheme.current.chipBackground
 	Canvas(modifier) {
@@ -696,7 +708,7 @@ private fun recordingDetail(info: RecordingInfo): String {
 }
 
 @Composable
-internal fun PreviewArea(modifier: Modifier) {
+internal fun PreviewArea(modifier: Modifier = Modifier) {
 	val theme = OneConfigTheme.current
 	val window = LocalWindowInfo.current.containerSize
 	val crop = previewCrop(window.width.toFloat() / maxOf(window.height, 1), Editor.exportWidth.toFloat() / Editor.exportHeight)
@@ -1039,7 +1051,7 @@ internal fun ViewTools() {
 }
 
 @Composable
-internal fun TimelineTrack(modifier: Modifier) {
+internal fun TimelineTrack(modifier: Modifier = Modifier) {
 	Crossfade(Editor.clips.isNotEmpty(), modifier, tween(FADE_MILLIS)) {
 		if (it) Timeline(Modifier.fillMaxSize())
 	}

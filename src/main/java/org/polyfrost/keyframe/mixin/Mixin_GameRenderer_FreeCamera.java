@@ -2,11 +2,17 @@ package org.polyfrost.keyframe.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.renderer.GameRenderer;
+//? if >1.8.9 {
 import org.polyfrost.keyframe.playback.FreeCamera;
+//?} else
+//import org.polyfrost.keyframe.playback.Puppet;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
+//? if >1.8.9 {
 @Mixin(GameRenderer.class)
+//?} else
+//@Mixin(value = GameRenderer.class, priority = 1500)
 abstract class Mixin_GameRenderer_FreeCamera {
 	//? if >=26.3 {
 	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;nauseaEffectIntensity:F"))
@@ -18,7 +24,7 @@ abstract class Mixin_GameRenderer_FreeCamera {
 	private float keyframe$steadyNausea(float intensity) {
 		return FreeCamera.INSTANCE.getCurrent() == null ? intensity : 0f;
 	}
-	*///?} else {
+	*///?} elif >1.8.9 {
 	/*@ModifyExpressionValue(
 		method = "renderLevel",
 		at = {
@@ -28,6 +34,11 @@ abstract class Mixin_GameRenderer_FreeCamera {
 	)
 	private float keyframe$steadyNausea(float intensity) {
 		return FreeCamera.INSTANCE.getCurrent() == null ? intensity : 0f;
+	}
+	*///?} else {
+	/*@ModifyExpressionValue(method = "transformCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getEyeHeight()F"))
+	private float keyframe$freeCameraEyeHeight(float eyeHeight) {
+		return Puppet.freeCameraEyeHeight(eyeHeight);
 	}
 	*///?}
 }

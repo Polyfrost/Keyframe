@@ -4,7 +4,14 @@ import net.minecraft.client.Minecraft
 import net.minecraft.util.Util
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.execute
+import org.polyfrost.keyframe.compat.open
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.export.ExportSettings
 import org.polyfrost.keyframe.export.Ffmpeg
@@ -26,6 +33,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import kotlin.concurrent.thread
+import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.extension
 import kotlin.io.path.listDirectoryEntries
@@ -165,7 +173,7 @@ object EditorExport {
 		false
 	}
 
-	@OptIn(kotlin.io.path.ExperimentalPathApi::class)
+	@OptIn(ExperimentalPathApi::class)
 	private fun clean(job: Job) {
 		try {
 			job.parts.deleteRecursively()

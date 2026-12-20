@@ -20,7 +20,16 @@ import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.chat.Component
-import org.polyfrost.keyframe.compat.*
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.toggle
+*///?}
+//? if >=1.21.1 <26.2 {
+/*import org.polyfrost.keyframe.compat.screen
+import org.polyfrost.keyframe.compat.setScreen
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 //?} else {
 /*import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import org.polyfrost.oneconfig.internal.legacy.command.ClientCommandRegistrationCallback

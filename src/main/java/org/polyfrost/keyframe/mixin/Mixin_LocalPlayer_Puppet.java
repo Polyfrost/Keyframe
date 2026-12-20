@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import net.minecraft.client.player.LocalPlayer;
 import org.polyfrost.keyframe.playback.Puppet;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,3 +25,4 @@ abstract class Mixin_LocalPlayer_Puppet {
 		Puppet.INSTANCE.afterRide((LocalPlayer) (Object) this);
 	}
 }
+//?}

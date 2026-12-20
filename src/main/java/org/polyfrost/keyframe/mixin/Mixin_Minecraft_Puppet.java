@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
@@ -30,3 +31,4 @@ abstract class Mixin_Minecraft_Puppet {
 		if (was && !now && Keyframe.INSTANCE.getActive()) minecraft.getSoundManager().resume();
 	}
 }
+//?}

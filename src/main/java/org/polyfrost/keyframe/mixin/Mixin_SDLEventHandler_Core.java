@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 //? if >=26.3 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -44,4 +45,5 @@ abstract class Mixin_SDLEventHandler_Core {
 		original.call(minecraft, Keyframe.INSTANCE.getBlocksInput() ? (Runnable) () -> {} : task);
 	}
 }
+//?}
 //?}

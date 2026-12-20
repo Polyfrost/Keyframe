@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.KeyMapping;
 import org.polyfrost.keyframe.playback.Puppet;
@@ -13,3 +14,4 @@ abstract class Mixin_KeyMapping_Puppet {
 		return Puppet.INSTANCE.isDown((KeyMapping) (Object) this, down);
 	}
 }
+//?}

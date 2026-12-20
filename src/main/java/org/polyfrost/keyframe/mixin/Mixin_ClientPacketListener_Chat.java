@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.authlib.GameProfile;
@@ -40,3 +41,4 @@ abstract class Mixin_ClientPacketListener_Chat {
 		else original.call(listener, message, bound);
 	}
 }
+//?}

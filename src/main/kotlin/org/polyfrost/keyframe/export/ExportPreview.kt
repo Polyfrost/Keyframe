@@ -1,8 +1,28 @@
 package org.polyfrost.keyframe.export
 
 import com.mojang.blaze3d.platform.NativeImage
+//? if >=1.21.1
 import com.mojang.blaze3d.systems.RenderSystem
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.11
+/*import org.polyfrost.keyframe.compat.GlDevice*/
+import org.polyfrost.keyframe.compat.identifier
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.gameWindow
+import org.polyfrost.keyframe.compat.open
+*///?}
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.GpuTexture
+import org.polyfrost.keyframe.compat.GpuTextureView
+import org.polyfrost.keyframe.compat.TextureFormat
+*///?}
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.getPixel
+import org.polyfrost.keyframe.compat.scale
+import org.polyfrost.keyframe.compat.setPixelABGR
+*///?}
+//? if >=1.21.1 <26.2 {
+/*import org.polyfrost.keyframe.compat.queryFramebufferSize
+*///?}
 //? if >=26.2 {
 import com.mojang.renderpearl.api.GpuFormat
 //?} elif >=1.21.11 {

@@ -2,7 +2,10 @@ package org.polyfrost.keyframe.recording
 
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.pushServerPack
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.tick
+*///?}
 import org.slf4j.LoggerFactory
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

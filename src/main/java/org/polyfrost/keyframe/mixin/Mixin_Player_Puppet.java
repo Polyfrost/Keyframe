@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 //? if >=1.21.11 {
 import net.minecraft.world.entity.player.Player;
@@ -22,3 +23,4 @@ abstract class Mixin_Player_Puppet {
 		return authoritative && !Keyframe.INSTANCE.getActive();
 	}
 }
+//?}

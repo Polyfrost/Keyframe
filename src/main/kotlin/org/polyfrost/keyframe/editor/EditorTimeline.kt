@@ -64,7 +64,20 @@ import androidx.compose.ui.unit.sp
 import net.minecraft.client.Minecraft
 import org.polyfrost.compose.backend.asComposeImageBitmap
 import org.polyfrost.compose.render.PolyBitmap
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.hasAltDown
+import org.polyfrost.keyframe.compat.hasControlDown
+import org.polyfrost.keyframe.compat.hasShiftDown
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.screen
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.Thumbnail
 import org.polyfrost.keyframe.recording.Thumbnails
@@ -73,6 +86,7 @@ import org.polyfrost.keyframe.recording.activityPeak
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
 import org.polyfrost.oneconfig.api.ui.v1.theme.concentric
+import kotlin.math.abs
 import kotlin.math.ceil
 
 private val RULER_HEIGHT = 16.dp
@@ -172,7 +186,7 @@ internal class Layout(
 			clips.forEachIndexed { clip, timelineClip ->
 				timelineClip.camera.forEachIndexed { key, cameraKey ->
 					if (cameraKey.tick !in timelineClip.start..timelineClip.end) return@forEachIndexed
-					val distance = kotlin.math.abs(keyX(clip, cameraKey.tick) - position.x)
+					val distance = abs(keyX(clip, cameraKey.tick) - position.x)
 					if (distance <= bestDistance) {
 						bestDistance = distance
 						best = Hit.CameraKey(KeyRef(clip, key))
@@ -224,7 +238,7 @@ internal object ThumbnailImages {
 }
 
 @Composable
-internal fun Timeline(modifier: Modifier) {
+internal fun Timeline(modifier: Modifier = Modifier) {
 	val clipShape = OneConfigTheme.current.backgroundShape.concentric(PANEL_PADDING)
 	BoxWithConstraints(modifier.clip(clipShape)) {
 		val density = LocalDensity.current

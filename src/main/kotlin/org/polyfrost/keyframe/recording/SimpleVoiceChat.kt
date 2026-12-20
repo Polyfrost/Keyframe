@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.recording
 
+//? if >1.8.9 {
 import de.maxhenkel.voicechat.api.VoicechatPlugin
 import de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent
 import de.maxhenkel.voicechat.api.events.ClientSoundEvent
@@ -28,3 +29,4 @@ class SimpleVoiceChat : VoicechatPlugin {
 		const val SPOKEN = 1
 	}
 }
+//?}

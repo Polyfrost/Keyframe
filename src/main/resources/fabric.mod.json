@@ -1,8 +1,8 @@
 {
 	"schemaVersion": 1,
-	"id": "${id}",
-	"version": "${version}",
-	"name": "${name}",
+	"id": "${mod_id}",
+	"version": "${mod_version}",
+	"name": "${mod_name}",
 	"description": "Records your play and replays it exactly as you saw it, with your HUD, hand and open screens. Edit camera paths and titles, export video with ffmpeg, and save the last few seconds at any time with Shadow Replay.",
 	"license": "GPL-3.0-only",
 	"icon": "assets/keyframe/icon.png",
@@ -23,12 +23,11 @@
 		"keyframe.mixins.json"
 	],
 	"depends": {
-		"fabricloader": ">=${loader}",
-		"minecraft": "${minecraft}",
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "${minecraft_version_range}",
 		"java": ">=${java_version}",
-		"fabric-api": "*",
 		"fabric-language-kotlin": "*",
-		"oneconfigv1": ">=${oneconfig}"
+		"oneconfigv1": ">=${oneconfig_version}"
 	},
 	"conflicts": {
 		"hotwire": "*"

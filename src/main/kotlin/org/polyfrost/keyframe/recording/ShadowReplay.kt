@@ -2,7 +2,14 @@ package org.polyfrost.keyframe.recording
 
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.sendOverlayMessage
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.execute
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
 import org.polyfrost.oneconfig.api.notifications.v1.Notification
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationAction

@@ -1,14 +1,17 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.polyfrost.keyframe.export.Export;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 
 @Pseudo
 @Mixin(targets = "org.polyfrost.polyblur.client.blur.PhosphorFeedback", remap = false)
 abstract class Mixin_PhosphorFeedback_PolyBlur {
+	@Unique
 	private static final double REF_FPS = 240.0;
 
 	@ModifyReturnValue(method = "of", at = @At("RETURN"), require = 0)
@@ -17,3 +20,4 @@ abstract class Mixin_PhosphorFeedback_PolyBlur {
 		return fps > 0 ? (float) Math.pow(feedback, REF_FPS / fps) : feedback;
 	}
 }
+//?}

@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import net.minecraft.client.resources.server.DownloadedPackSource;
 import net.minecraft.client.resources.server.PackReloadConfig;
 import net.minecraft.server.packs.repository.Pack;
@@ -24,3 +25,4 @@ abstract class Mixin_DownloadedPackSource_Recording {
 		ServerPacks.record(saved);
 	}
 }
+//?}

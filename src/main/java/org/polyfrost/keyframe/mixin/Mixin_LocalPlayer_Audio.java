@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -21,3 +22,4 @@ abstract class Mixin_LocalPlayer_Audio {
 		return !Keyframe.INSTANCE.getActive();
 	}
 }
+//?}

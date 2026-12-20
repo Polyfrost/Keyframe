@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 //? if <26.1 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
@@ -35,3 +36,4 @@ abstract class Mixin_GameRenderer_Puppet {
 	}
 }
 *///?}
+//?}

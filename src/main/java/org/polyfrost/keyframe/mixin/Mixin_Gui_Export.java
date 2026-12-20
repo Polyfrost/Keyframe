@@ -1,7 +1,7 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import net.minecraft.client.DeltaTracker;
 //? if <26.1
 /*import net.minecraft.client.Minecraft;*/
 //? if >=26.2 {
@@ -68,3 +68,4 @@ public abstract class Mixin_Gui_Export {
 		return ScreenReplay.INSTANCE.showsReplayedScreen();
 	}
 }
+//?}

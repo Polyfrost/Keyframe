@@ -26,9 +26,9 @@ class ChannelsTest {
 		Channels.register("test") { value }
 		try {
 			Channels.resetWritten()
-			repeat(2) { Channels.sample { written += decodeChannel(it) } }
+			repeat(2) { Channels.sample { channel -> written += decodeChannel(channel) } }
 			value = null
-			Channels.sample { written += decodeChannel(it) }
+			Channels.sample { channel -> written += decodeChannel(channel) }
 			assertEquals(listOf<Pair<String, String?>?>("test" to "1", "test" to null), written)
 		} finally {
 			Channels.unregister("test")

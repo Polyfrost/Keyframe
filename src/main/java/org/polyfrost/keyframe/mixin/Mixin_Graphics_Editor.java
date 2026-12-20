@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 //? if >=1.21.11 {
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -7,15 +8,16 @@ import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import org.joml.Matrix3x2fc;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(GuiGraphicsExtractor.class)
 abstract class Mixin_Graphics_Editor {
 	//? if >=26.1 {
-	private static final String ENTITY = "entity";
+	@Unique private static final String ENTITY = "entity";
 	//?} else
-	/*private static final String ENTITY = "submitEntityRenderState";*/
+	/*@Unique private static final String ENTITY = "submitEntityRenderState";*/
 
 	@WrapWithCondition(
 		method = "blurBeforeThisStratum",
@@ -50,20 +52,24 @@ abstract class Mixin_Graphics_Editor {
 		return keyframe$previewY(y);
 	}
 
+	@Unique
 	private int keyframe$previewX(int x) {
 		if (!ScreenReplay.INSTANCE.getExtractingPreview()) return x;
 		Matrix3x2fc pose = keyframe$pose();
 		return Math.round(pose.m00() * x + pose.m20());
 	}
 
+	@Unique
 	private int keyframe$previewY(int y) {
 		if (!ScreenReplay.INSTANCE.getExtractingPreview()) return y;
 		Matrix3x2fc pose = keyframe$pose();
 		return Math.round(pose.m11() * y + pose.m21());
 	}
 
+	@Unique
 	private Matrix3x2fc keyframe$pose() {
 		return ((GuiGraphicsExtractor) (Object) this).pose();
 	}
 }
+//?}
 //?}

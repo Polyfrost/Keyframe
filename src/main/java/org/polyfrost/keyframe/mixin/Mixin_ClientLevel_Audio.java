@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -30,7 +31,7 @@ abstract class Mixin_ClientLevel_Audio {
 		at = @At("HEAD")
 	)
 	private void keyframe$recordSound(@Nullable Entity except, double x, double y, double z, Holder<SoundEvent> sound, SoundSource source, float volume, float pitch, long seed, CallbackInfo ci) {
-		if (except != null && except == this.minecraft.player) LocalEvents.sound(x, y, z, sound.value(), source, volume, pitch, seed);
+		if (except != null && except.equals(this.minecraft.player)) LocalEvents.sound(x, y, z, sound.value(), source, volume, pitch, seed);
 	}
 
 	@Inject(
@@ -38,12 +39,12 @@ abstract class Mixin_ClientLevel_Audio {
 		at = @At("HEAD")
 	)
 	private void keyframe$recordEntitySound(@Nullable Entity except, Entity entity, Holder<SoundEvent> sound, SoundSource source, float volume, float pitch, long seed, CallbackInfo ci) {
-		if (except != null && except == this.minecraft.player) LocalEvents.entitySound(entity.getId(), sound.value(), source, volume, pitch, seed);
+		if (except != null && except.equals(this.minecraft.player)) LocalEvents.entitySound(entity.getId(), sound.value(), source, volume, pitch, seed);
 	}
 
 	@Inject(method = "levelEvent", at = @At("HEAD"))
 	private void keyframe$recordLevelEvent(@Nullable Entity source, int type, BlockPos pos, int data, CallbackInfo ci) {
-		if (source != null && source == this.minecraft.player) LocalEvents.levelEvent(type, pos, data);
+		if (source != null && source.equals(this.minecraft.player)) LocalEvents.levelEvent(type, pos, data);
 	}
 
 	@Inject(method = "destroyBlockProgress", at = @At("HEAD"))
@@ -63,3 +64,4 @@ abstract class Mixin_ClientLevel_Audio {
 	}
 	*///?}
 }
+//?}

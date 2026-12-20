@@ -1,6 +1,35 @@
 classTweaker v1 official
+
+#? if >=1.21.1 {
 accessible field net/minecraft/client/MouseHandler xpos D
 accessible field net/minecraft/client/MouseHandler ypos D
+accessible field net/minecraft/world/entity/LivingEntity attackStrengthTicker I
+accessible field net/minecraft/client/multiplayer/ClientLevel lightUpdateQueue Ljava/util/Deque;
+accessible method net/minecraft/client/multiplayer/ClientLevel getBlockStatePredictionHandler ()Lnet/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler;
+accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler currentSequenceNr I
+accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler serverVerifiedStates Lit/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap;
+accessible field net/minecraft/network/protocol/game/ClientboundSetCameraPacket cameraId I
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen leftPos I
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen topPos I
+accessible field net/minecraft/world/inventory/AbstractContainerMenu dataSlots Ljava/util/List;
+accessible field net/minecraft/world/inventory/AbstractContainerMenu menuType Lnet/minecraft/world/inventory/MenuType;
+accessible method net/minecraft/client/gui/screens/MenuScreens getConstructor (Lnet/minecraft/world/inventory/MenuType;)Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen quickCraftSlots Ljava/util/Set;
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen isQuickCrafting Z
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen quickCraftingType I
+accessible method net/minecraft/client/gui/screens/inventory/AbstractContainerScreen recalculateQuickCraftRemaining ()V
+accessible field net/minecraft/client/gui/components/BossHealthOverlay events Ljava/util/Map;
+accessible method net/minecraft/client/multiplayer/chat/ChatListener evaluateTrustLevel (Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/network/chat/Component;Ljava/time/Instant;)Lnet/minecraft/client/multiplayer/chat/ChatTrustLevel;
+accessible field net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket entries Ljava/util/List;
+mutable field net/minecraft/network/protocol/game/ClientboundPlayerInfoUpdatePacket entries Ljava/util/List;
+accessible field net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen scrollOffs F
+accessible method net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen refreshSearchResults ()V
+accessible field net/minecraft/client/gui/components/EditBox responder Ljava/util/function/Consumer;
+accessible field net/minecraft/world/entity/LivingEntity useItemRemaining I
+accessible field net/minecraft/network/PacketDecoder protocolInfo Lnet/minecraft/network/ProtocolInfo;
+accessible field com/mojang/blaze3d/platform/Window guiScaledWidth I
+accessible field com/mojang/blaze3d/platform/Window guiScaledHeight I
+#?}
 
 #? if >=26.3 {
 accessible field net/minecraft/client/renderer/Panorama spin F
@@ -10,20 +39,35 @@ accessible field net/minecraft/client/player/FirstPersonHandsAndItems mainHandHe
 accessible field net/minecraft/client/player/FirstPersonHandsAndItems oMainHandHeight F
 accessible field net/minecraft/client/player/FirstPersonHandsAndItems offHandHeight F
 accessible field net/minecraft/client/player/FirstPersonHandsAndItems oOffHandHeight F
+accessible field net/minecraft/client/gui/Gui guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+accessible field net/minecraft/world/entity/LivingEntity swingState Lnet/minecraft/world/entity/LivingEntity$SwingState;
+accessible field net/minecraft/client/player/LocalPlayer spinningEffectTime F
+accessible field net/minecraft/client/player/LocalPlayer spinningEffectSpeed F
+accessible field net/minecraft/world/entity/LivingEntity$SwingState currentSwing Lnet/minecraft/world/entity/LivingEntity$SwingDescription;
+accessible field net/minecraft/world/entity/LivingEntity$SwingState ticks I
+accessible field net/minecraft/world/entity/LivingEntity$SwingState oldAnimation F
+accessible field net/minecraft/world/entity/LivingEntity$SwingState animation F
 #?}
-accessible field net/minecraft/world/entity/LivingEntity attackStrengthTicker I
-accessible field net/minecraft/client/multiplayer/ClientLevel lightUpdateQueue Ljava/util/Deque;
-accessible method net/minecraft/client/multiplayer/ClientLevel getBlockStatePredictionHandler ()Lnet/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler;
-accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler currentSequenceNr I
-accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler serverVerifiedStates Lit/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap;
-#? if >=26.2
+
+#? if >=26.2 {
 accessible method net/minecraft/client/gui/Hud extractSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
-#? if >=26.1 && <26.2
+accessible field net/minecraft/client/gui/Hud title Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/Hud subtitle Lnet/minecraft/network/chat/Component;
+accessible field net/minecraft/client/gui/Hud titleTime I
+accessible field net/minecraft/client/gui/Hud titleFadeInTime I
+accessible field net/minecraft/client/gui/Hud titleStayTime I
+accessible field net/minecraft/client/gui/Hud titleFadeOutTime I
+#?}
+
+#? if >=26.1 && <26.2 {
 #accessible method net/minecraft/client/gui/Gui extractSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
-#? if <26.1
+#?}
+
+#? if >=1.21.1 && <26.1 {
 #accessible method net/minecraft/client/gui/Gui renderSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
-accessible field net/minecraft/network/protocol/game/ClientboundSetCameraPacket cameraId I
-#? if <26.3 {
+#?}
+
+#? if >=1.21.1 && <26.3 {
 #accessible field net/minecraft/client/renderer/ItemInHandRenderer mainHandItem Lnet/minecraft/world/item/ItemStack;
 #accessible field net/minecraft/client/renderer/ItemInHandRenderer offHandItem Lnet/minecraft/world/item/ItemStack;
 #accessible field net/minecraft/client/renderer/ItemInHandRenderer mainHandHeight F
@@ -31,17 +75,16 @@ accessible field net/minecraft/network/protocol/game/ClientboundSetCameraPacket 
 #accessible field net/minecraft/client/renderer/ItemInHandRenderer offHandHeight F
 #accessible field net/minecraft/client/renderer/ItemInHandRenderer oOffHandHeight F
 #?}
-accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen leftPos I
-accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen topPos I
-accessible field net/minecraft/world/inventory/AbstractContainerMenu dataSlots Ljava/util/List;
-accessible field net/minecraft/world/inventory/AbstractContainerMenu menuType Lnet/minecraft/world/inventory/MenuType;
-accessible method net/minecraft/client/gui/screens/MenuScreens getConstructor (Lnet/minecraft/world/inventory/MenuType;)Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;
-#? if >=1.21.11
+
+#? if >=1.21.11 {
 accessible field net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen recipeBookComponent Lnet/minecraft/client/gui/screens/recipebook/RecipeBookComponent;
-#? if >=26.3
-accessible field net/minecraft/client/gui/Gui guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
-#? if >=1.21.11
 accessible class net/minecraft/client/gui/components/AbstractSelectionList$Entry
+accessible field net/minecraft/client/entity/ClientAvatarState bob F
+accessible field net/minecraft/client/entity/ClientAvatarState walkDist F
+accessible field net/minecraft/client/renderer/LevelRenderer visibleSections Lit/unimi/dsi/fastutil/objects/ObjectArrayList;
+accessible field net/minecraft/world/entity/LivingEntity itemSwapTicker I
+#?}
+
 #? if >=26.4 {
 accessible class com/mojang/renderpearl/backend/opengl/GlBuffer
 accessible class com/mojang/renderpearl/backend/opengl/GlTexture
@@ -50,15 +93,94 @@ mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseX I
 accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
 mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
 #?}
+
 #? if >=26.2 && <26.4 {
 #accessible class net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask
 #accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection lastCompileTask Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask;
 #accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$SectionTask isCompleted Ljava/util/concurrent/atomic/AtomicBoolean;
 #accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$SectionTask isCancelled Ljava/util/concurrent/atomic/AtomicBoolean;
 #?}
+
 #? if >=1.21.11 && <26.2 {
 #accessible class net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$RebuildTask
 #accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection lastRebuildTask Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$RebuildTask;
 #accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask isCompleted Ljava/util/concurrent/atomic/AtomicBoolean;
 #accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask isCancelled Ljava/util/concurrent/atomic/AtomicBoolean;
+#?}
+
+accessible field net/minecraft/client/gui/components/ChatComponent allMessages Ljava/util/List;
+accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbarPos I
+
+#? if <1.21.1 {
+#inject-interface net/minecraft/client/gui/screens/Screen org/polyfrost/keyframe/playback/ScreenWidgets
+#accessible field net/minecraft/client/render/world/ChunkRenderDispatcher pendingTasks Ljava/util/concurrent/BlockingQueue;
+#accessible field net/minecraft/client/render/world/ChunkRenderDispatcher pendingUploads Ljava/util/Queue;
+#accessible field net/minecraft/client/world/chunk/ClientChunkCache chunks Ljava/util/List;
+#accessible field net/minecraft/network/packet/c2s/play/CloseInventoryMenuC2SPacket id I
+#accessible field net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen selectedTab I
+#accessible method net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen setSelectedTab (Lnet/minecraft/item/CreativeModeTab;)V
+#accessible method net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen search ()V
+#accessible class net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen$CreativePlayerMenu
+#accessible method net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen$CreativePlayerMenu scrollItems (F)V
+#accessible field net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen scrollPosition F
+#accessible field net/minecraft/client/gui/Gui title Ljava/lang/String;
+#accessible field net/minecraft/client/gui/Gui subtitle Ljava/lang/String;
+#accessible field net/minecraft/client/gui/Gui titleDuration I
+#accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen draggedInvSlots Ljava/util/Set;
+#accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen isDraggingItem Z
+#accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen clickDragMode I
+#accessible method net/minecraft/client/gui/screens/inventory/AbstractContainerScreen updateDraggedStackRemainder ()V
+#accessible field net/minecraft/client/render/ItemInHandRenderer itemInHand Lnet/minecraft/world/item/ItemStack;
+#accessible field net/minecraft/client/render/ItemInHandRenderer handHeight F
+#accessible field net/minecraft/client/render/ItemInHandRenderer lastHandHeight F
+#accessible field net/minecraft/client/gui/widget/ListWidget scrollAmount F
+#accessible field net/minecraft/client/Minecraft cameraEntity Lnet/minecraft/world/entity/Entity;
+#accessible field net/minecraft/world/entity/player/Player itemInUse Lnet/minecraft/world/item/ItemStack;
+#accessible field net/minecraft/world/entity/player/Player itemUseTimer I
+#accessible field net/minecraft/client/sounds/SoundEngine started Z
+#accessible field net/minecraft/client/sounds/SoundManager engine Lnet/minecraft/client/sounds/SoundEngine;
+#accessible field net/minecraft/world/effect/MobEffectInstance duration I
+#accessible field net/minecraft/client/renderer/LevelRenderer dirtyChunks Ljava/util/Set;
+#accessible field net/minecraft/client/renderer/LevelRenderer chunkRenderDispatcher Lnet/minecraft/client/render/world/ChunkRenderDispatcher;
+#?}
+
+#? if <26.2 {
+#accessible field net/minecraft/client/gui/Gui titleTime I
+#accessible field net/minecraft/client/gui/Gui titleFadeInTime I
+#accessible field net/minecraft/client/gui/Gui titleFadeOutTime I
+#?}
+
+#? if >=1.21.1 && <26.2 {
+#accessible field net/minecraft/client/gui/Gui title Lnet/minecraft/network/chat/Component;
+#accessible field net/minecraft/client/gui/Gui subtitle Lnet/minecraft/network/chat/Component;
+#accessible field net/minecraft/client/gui/Gui titleStayTime I
+#?}
+
+#? if >=1.21.1 && <1.21.11 {
+#accessible method net/minecraft/world/effect/MobEffectInstance tickDownDuration ()I
+#?}
+
+#? if >=1.21.11 && <26.3 {
+#accessible field net/minecraft/client/renderer/GameRenderer spinningEffectTime F
+#accessible field net/minecraft/client/renderer/GameRenderer spinningEffectSpeed F
+#?}
+
+#? if >=26.4 {
+accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lnet/minecraft/client/gui/GuiPipeline;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lcom/mojang/renderpearl/api/textures/GpuSampler;IIIIFFFFI)V
+#?}
+
+#? if >=26.3 && <26.4 {
+#accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lcom/mojang/renderpearl/api/textures/GpuSampler;IIIIFFFFI)V
+#?}
+
+#? if >=26.1 && <26.3 {
+#accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;IIIIFFFFI)V
+#?}
+
+#? if >=1.21.11 && <26.1 {
+#accessible method net/minecraft/client/gui/GuiGraphics submitBlit (Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lcom/mojang/blaze3d/textures/GpuTextureView;Lcom/mojang/blaze3d/textures/GpuSampler;IIIIFFFFI)V
+#?}
+
+#? if >=1.21.11 && <26.2 {
+#accessible field com/mojang/blaze3d/opengl/GlBuffer handle I
 #?}

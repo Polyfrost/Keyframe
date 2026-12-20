@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import org.polyfrost.keyframe.export.Export;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -18,3 +19,4 @@ abstract class Mixin_PhosphorBlur_PolyBlur {
 		if (Export.discardsFrame()) ci.cancel();
 	}
 }
+//?}

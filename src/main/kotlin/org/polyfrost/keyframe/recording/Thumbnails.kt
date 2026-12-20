@@ -3,7 +3,10 @@ package org.polyfrost.keyframe.recording
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+//? if >=1.21.1
 import com.mojang.blaze3d.systems.RenderSystem
+//? if <1.21.11
+/*import org.polyfrost.keyframe.compat.GlDevice*/
 //? if >=1.21.11 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.commands.GpuFence
@@ -16,7 +19,27 @@ import org.lwjgl.opengl.GL15
 import org.lwjgl.opengl.GL21
 import org.lwjgl.opengl.GL30
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.glBufferId
+import org.polyfrost.keyframe.compat.glTextureId
+import org.polyfrost.keyframe.compat.supportsGl32
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.execute
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if <1.21.11 {
+/*import org.polyfrost.keyframe.compat.GpuBuffer
+import org.polyfrost.keyframe.compat.GpuFence
+import org.polyfrost.keyframe.compat.GpuTexture
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.overlay
+*///?}
+//? if >=1.21.1 <1.21.11 {
+/*import org.polyfrost.keyframe.compat.init
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.map
+*///?}
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.playback.FreeCamera

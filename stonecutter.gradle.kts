@@ -1,19 +1,23 @@
 plugins {
-    id("dev.kikugie.stonecutter")
-    id("org.jetbrains.kotlin.jvm") version "2.4.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
+    id("org.polyfrost.mod.root")
 }
 
-stonecutter active "26.4"
+stonecutter active "26.4-fabric" /* [SC] DO NOT EDIT */
+
+polyfrost {
+    replacements {
+        legacyNames()
+        classTweakerNamed()
+    }
+}
 
 stonecutter parameters {
     replacements {
-        string(current.parsed >= "26.1") {
-            replace("classTweaker v1 named", "classTweaker v1 official")
-        }
-        string(current.parsed < "1.21.11" && current.parsed >= "1.21.1") {
+        string(current.parsed < "1.21.11") {
             replace("Identifier", "ResourceLocation")
             replace("net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceLocation")
+        }
+        string(current.parsed < "1.21.11" && current.parsed >= "1.21.1") {
             replace("net.minecraft.util.Util", "net.minecraft.Util")
             replace("InputConstants.MOD_SUPER", "org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER")
             replace("InputConstants.MOD_SHIFT", "org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT")
@@ -75,6 +79,7 @@ stonecutter parameters {
             replace(" minecraft.gui.screen()", " minecraft.screen")
         }
         string(current.parsed < "26.1") {
+            replace("innerBlit(", "submitBlit(")
             replace("MixinGuiGraphicsExtractor", "MixinGuiGraphicsExtractor")
             replace("GuiGraphicsExtractor", "GuiGraphics")
             replace("clientboundPlay()", "playS2C()")
@@ -112,15 +117,9 @@ stonecutter parameters {
             replace("\"charTyped\", \"preeditCallback\"", "\"charTyped\"")
         }
         string(current.parsed < "1.21.1") {
-            replace("com.mojang.blaze3d.platform.InputConstants", "org.polyfrost.oneconfig.internal.legacy.InputConstants")
             replace("com.mojang.blaze3d.platform.NativeImage", "org.polyfrost.keyframe.compat.NativeImage")
-            replace("import com.mojang.blaze3d.systems.RenderSystem", "import org.polyfrost.keyframe.compat.GlDevice")
             replace("net.minecraft.SharedConstants", "org.polyfrost.keyframe.compat.SharedConstants")
             replace("net.minecraft.client.DeltaTracker", "org.polyfrost.keyframe.compat.DeltaTracker")
-            replace("net.minecraft.client.gui.screens.Screen", "net.minecraft.client.gui.screen.Screen")
-            replace("net.minecraft.client.gui.screens.TitleScreen", "net.minecraft.client.gui.screen.menu.TitleScreen")
-            replace("net.minecraft.client.renderer.texture.DynamicTexture", "net.minecraft.client.render.texture.DynamicTexture")
-            replace("net.minecraft.resources.Identifier", "net.minecraft.resource.Identifier")
             replace("net.minecraft.util.TimeSource", "org.polyfrost.keyframe.compat.TimeSource")
             replace("net.minecraft.util.Util", "org.polyfrost.keyframe.compat.Util")
             replace("mc.window", "mc.gameWindow")

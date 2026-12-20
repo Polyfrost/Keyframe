@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 //? if >=1.21.11 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -35,3 +36,4 @@ abstract class Mixin_ClientPacketListener_Core {
 	}
 	//?}
 }
+//?}

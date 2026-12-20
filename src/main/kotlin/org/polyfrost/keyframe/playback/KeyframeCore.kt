@@ -3,11 +3,11 @@ package org.polyfrost.keyframe.playback
 import io.netty.channel.embedded.EmbeddedChannel
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
-//? if >=1.21.1 {
-import net.minecraft.client.gui.screens.LevelLoadingScreen
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
+//? if >=1.21.1 {
 import net.minecraft.network.chat.Component
+import net.minecraft.client.gui.screens.LevelLoadingScreen
 //?}
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
@@ -16,7 +16,19 @@ import org.polyfrost.compose.minecraft.screen.ComposeScreen
 import org.polyfrost.keyframe.Channels
 import org.polyfrost.keyframe.decodeChannel
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.Component
+import org.polyfrost.keyframe.compat.LevelLoadingScreen
+import org.polyfrost.keyframe.compat.disconnect
+import org.polyfrost.keyframe.compat.open
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.hud
+import org.polyfrost.keyframe.compat.overlay
+import org.polyfrost.keyframe.compat.screen
+import org.polyfrost.keyframe.compat.setScreen
+*///?}
 import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.editor.EditorScreen
 import org.polyfrost.keyframe.export.AudioCapture
@@ -92,7 +104,7 @@ internal fun deflate(bytes: ByteArray): ByteArray {
 	val deflater = Deflater(Deflater.BEST_SPEED)
 	deflater.setInput(bytes)
 	deflater.finish()
-	val out = java.io.ByteArrayOutputStream(bytes.size / 4)
+	val out = ByteArrayOutputStream(bytes.size / 4)
 	val buffer = ByteArray(64 * 1024)
 	while (!deflater.finished()) out.write(buffer, 0, deflater.deflate(buffer))
 	deflater.end()
@@ -186,7 +198,7 @@ private fun carryKey(record: ReplayRecord): String? = when (record.type) {
 }
 
 abstract class KeyframeCore {
-	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
+	private val logger = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 
 	protected abstract val blockedConfig: BitSet?
 	protected abstract val blockedPlay: BitSet
@@ -389,7 +401,7 @@ abstract class KeyframeCore {
 		val frames = try {
 			restoreWorld(session.channel, checkpoint.world)
 		} catch (e: Exception) {
-			LOGGER.warn("Could not restore checkpoint at tick {}", checkpoint.tick, e)
+			logger.warn("Could not restore checkpoint at tick {}", checkpoint.tick, e)
 			null
 		} ?: return false
 		val readers = openReaders(session, checkpoint.tick + 1, checkpoint.tick) ?: return false
@@ -441,7 +453,7 @@ abstract class KeyframeCore {
 			val world = decodeWorld(record.world) ?: throw IOException("Unreadable world snapshot at tick $at")
 			Triple(record, world, restoreWorld(session.channel, world) ?: throw IOException("Could not restore world snapshot at tick $at"))
 		} catch (e: Exception) {
-			LOGGER.warn("Skipping recorded snapshot at tick {}", at, e)
+			logger.warn("Skipping recorded snapshot at tick {}", at, e)
 			readers.forEach(ReplayReader::close)
 			session.badWorlds += at
 			return false
@@ -469,7 +481,7 @@ abstract class KeyframeCore {
 			listOf(ReplayReader(session.file, protocol).apply { if (mainFrom > 0) skipBefore(mainFrom) }) +
 				List(3) { ReplayReader(session.file, protocol).apply { skipBefore(sideFrom) } }
 		} catch (e: IOException) {
-			LOGGER.warn("Could not reopen {}", session.file, e)
+			logger.warn("Could not reopen {}", session.file, e)
 			null
 		}
 	}
@@ -494,7 +506,7 @@ abstract class KeyframeCore {
 		val world = try {
 			captureWorld(session.channel, previous?.world)
 		} catch (e: Exception) {
-			LOGGER.warn("Could not capture a checkpoint at tick {}, rewinds will replay from the session start", session.tick, e)
+			logger.warn("Could not capture a checkpoint at tick {}, rewinds will replay from the session start", session.tick, e)
 			session.captureFailed = true
 			null
 		} ?: return
@@ -675,7 +687,7 @@ abstract class KeyframeCore {
 	}
 
 	fun onChannelException(cause: Throwable) {
-		LOGGER.error("Replayed packet failed", cause)
+		logger.error("Replayed packet failed", cause)
 	}
 
 	private fun skipsPlay(session: Session, id: Int): Boolean {
@@ -702,7 +714,7 @@ abstract class KeyframeCore {
 				replayingChat = false
 			}
 		} catch (e: Exception) {
-			LOGGER.error("Could not replay frame at tick {}", record.tick, e)
+			logger.error("Could not replay frame at tick {}", record.tick, e)
 		}
 	}
 

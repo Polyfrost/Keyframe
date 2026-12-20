@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 //? if >=1.21.11 <26.4 {
 /*import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import org.polyfrost.keyframe.export.Export;
@@ -16,3 +17,4 @@ public abstract class Mixin_RenderSection_Export {
 	}
 }
 *///?}
+//?}

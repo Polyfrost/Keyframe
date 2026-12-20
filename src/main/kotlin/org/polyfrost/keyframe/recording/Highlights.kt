@@ -1,21 +1,31 @@
 package org.polyfrost.keyframe.recording
 
+//? if 1.8.9 {
+/*import net.minecraft.block.BedBlock
+import net.minecraft.world.entity.Entity
+*///?}
+
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.keyframe.compat.*
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if >=1.21.1 <26.2 {
+/*import org.polyfrost.keyframe.compat.overlay
+*///?}
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.playback.Keyframe
 
 
+import net.minecraft.core.BlockPos
+import net.minecraft.world.entity.player.Player
 //? if >=1.21.1 {
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback
-import net.minecraft.core.BlockPos
 import net.minecraft.tags.BlockTags
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.entity.player.Player
 //?}
 
 private const val HIT_CONFIRM_TICKS = 10
@@ -156,3 +166,49 @@ object Highlights {
 	}
 }
 //?}
+
+//? if 1.8.9 {
+/*object Highlights {
+	private var detector = HighlightDetector(::record)
+
+	@JvmStatic
+	fun tick() {
+		val world = Minecraft.getInstance().level
+		if (world != null && !Keyframe.active) {
+			detector.tick(
+				Recorder.currentTick,
+				{ (world.getEntity(it) as? Player)?.let { player -> player.health <= 0f } == true },
+				{ world.getBlockState(BlockPos.fromLong(it)).block is BedBlock },
+			)
+		}
+	}
+
+	@JvmStatic
+	fun onAttack(entity: Entity) {
+		if (entity is Player && !Keyframe.active) detector.attacked(entity.id, Recorder.currentTick)
+	}
+
+	@JvmStatic
+	fun onBreak(pos: BlockPos) {
+		val world = Minecraft.getInstance().level ?: return
+		if (world.getBlockState(pos).block is BedBlock && !Keyframe.active) detector.bedBroken(pos.toLong(), Recorder.currentTick)
+	}
+
+	@JvmStatic
+	fun onMessage(message: String) {
+		val name = Minecraft.getInstance().player?.name
+		if (name != null && !Keyframe.active) detector.message(message, name, Recorder.currentTick)
+	}
+
+	@JvmStatic
+	fun onDamage(entity: Int) {
+		val self = Minecraft.getInstance().player ?: return
+		if (!Keyframe.active) detector.damaged(entity, self.id, Recorder.currentTick)
+	}
+
+	@JvmStatic
+	fun reset() {
+		detector = HighlightDetector(::record)
+	}
+}
+*///?}

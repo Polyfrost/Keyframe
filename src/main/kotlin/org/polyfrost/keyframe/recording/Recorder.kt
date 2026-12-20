@@ -17,7 +17,22 @@ import net.minecraft.network.protocol.PacketFlow
 import org.polyfrost.keyframe.Channels
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.PolyPlusCompat
+import org.polyfrost.keyframe.compat.currentWorldName
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.execute
+import org.polyfrost.keyframe.compat.gameWindow
+import org.polyfrost.keyframe.compat.isMemoryConnection
+import org.polyfrost.keyframe.compat.open
+import org.polyfrost.keyframe.compat.tick
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.screen
+import org.polyfrost.keyframe.compat.toggle
+*///?}
+//? if >=1.21.11 <26.2 {
+/*import org.polyfrost.keyframe.compat.submit
+*///?}
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.playback.CapturedWorld
 import org.polyfrost.keyframe.playback.ChangedPayload

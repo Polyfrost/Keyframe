@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.Connection;
@@ -27,3 +28,4 @@ abstract class Mixin_ClientHandshakePacketListenerImpl_Core {
 		Recorder.INSTANCE.open(connection, packet.gameProfile(), serverData != null ? serverData.name : null);
 	}
 }
+//?}

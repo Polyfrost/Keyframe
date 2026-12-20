@@ -41,7 +41,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.minecraft.client.Minecraft
-import org.polyfrost.keyframe.compat.*
+import org.polyfrost.keyframe.compat.videoOptionsScreen
+//? if <1.21.1 {
+/*import org.polyfrost.keyframe.compat.open
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.setScreen
+*///?}
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
 import org.polyfrost.oneconfig.api.ui.v1.components.onClick

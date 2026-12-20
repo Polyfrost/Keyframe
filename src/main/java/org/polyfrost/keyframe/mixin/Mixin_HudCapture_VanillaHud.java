@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9 {
 //? if >=1.21.11 {
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import org.joml.Matrix3x2fStack;
@@ -28,4 +29,5 @@ abstract class Mixin_HudCapture_VanillaHud {
 		return keyframe$unfitted;
 	}
 }
+//?}
 //?}

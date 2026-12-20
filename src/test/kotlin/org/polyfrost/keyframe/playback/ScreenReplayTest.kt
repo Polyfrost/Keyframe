@@ -117,7 +117,7 @@ class ScreenReplayTest {
 		constructor(name: Int, flag: Boolean) : this("$name $flag")
 	}
 
-	abstract class Unbuildable
+	interface Unbuildable
 
 	@Test
 	fun constructPicksTheSmallestConstructorItCanFill() {

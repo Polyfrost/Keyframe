@@ -532,7 +532,7 @@ internal fun ColumnScope.RecordingList() {
 		Editor.scanning -> Label("Reading your recordings", color = muted())
 		Editor.library.isNotEmpty() -> Label(emptyTab(Editor.libraryTab), color = muted(), lines = 4)
 		else -> Label(
-			"No recordings yet. Join a world and run /keyframe-record to start one.",
+			"No recordings yet. Join a world and press your Toggle recording key (F9 by default) to start one.",
 			color = muted(),
 			lines = 4,
 		)

@@ -7,8 +7,6 @@ import org.polyfrost.keyframe.recording.Highlights
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.RecordingHud
 //? if >=1.21.1 {
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
@@ -30,11 +28,7 @@ import org.polyfrost.keyframe.compat.setScreen
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
 *///?}
-//?} else {
-/*import com.mojang.brigadier.builder.LiteralArgumentBuilder
-import org.polyfrost.oneconfig.internal.legacy.command.ClientCommandRegistrationCallback
-import org.polyfrost.oneconfig.internal.legacy.command.FabricClientCommandSource
-*///?}
+//?}
 
 object KeyframeMod : ClientModInitializer {
 	const val MOD_ID: String = "keyframe"
@@ -45,12 +39,6 @@ object KeyframeMod : ClientModInitializer {
 		Channels.install()
 		//? if >=1.21.1 {
 		Highlights.register()
-		ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
-			dispatcher.register(ClientCommands.literal("keyframe-record").executes {
-				Recorder.toggle()
-				1
-			})
-		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register { Recorder.finish() }
 		ClientTickEvents.END_CLIENT_TICK.register {
 			Editor.tick()
@@ -74,13 +62,6 @@ object KeyframeMod : ClientModInitializer {
 					.build())
 			}
 		}
-		//?} else {
-		/*ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
-			dispatcher.register(LiteralArgumentBuilder.literal<FabricClientCommandSource>("keyframe-record").executes {
-				Recorder.toggle()
-				1
-			})
-		}
-		*///?}
+		//?}
 	}
 }

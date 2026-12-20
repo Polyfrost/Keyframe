@@ -89,6 +89,7 @@ internal fun formatProblem(encoder: VideoEncoder, container: Container, colorFor
 }
 
 private val FASTEST_FIRST = listOf(
+	VideoEncoder.VT_H264, VideoEncoder.VT_HEVC,
 	VideoEncoder.NVENC_H264, VideoEncoder.AMF_H264, VideoEncoder.QSV_H264, VideoEncoder.VAAPI_H264,
 	VideoEncoder.NVENC_HEVC, VideoEncoder.AMF_HEVC, VideoEncoder.QSV_HEVC, VideoEncoder.VAAPI_HEVC,
 	VideoEncoder.NVENC_AV1, VideoEncoder.VAAPI_AV1,
@@ -96,7 +97,14 @@ private val FASTEST_FIRST = listOf(
 )
 
 internal fun ExportSettings.withBestEncoder(ffmpeg: Path): ExportSettings =
-	if (autoEncoder) copy(encoder = bestEncoder(Ffmpeg.supportedEncoders(ffmpeg), container, colorFormat, videoBitrate > 0) ?: encoder) else this
+	if (Ffmpeg.embedded) {
+		if (extraArgs.isNotBlank()) throw java.io.IOException("Custom FFmpeg arguments are unavailable on iOS")
+		val selected = if (!autoEncoder && encoder in Ffmpeg.mobileEncoders) encoder else VideoEncoder.VT_H264
+		formatProblem(selected, container, colorFormat)?.let { throw java.io.IOException(it) }
+		copy(encoder = selected)
+	} else if (autoEncoder) {
+		copy(encoder = bestEncoder(Ffmpeg.supportedEncoders(ffmpeg), container, colorFormat, videoBitrate > 0) ?: encoder)
+	} else this
 
 internal fun bestEncoder(supported: List<VideoEncoder>, container: Container, colorFormat: ColorFormat, targetsSize: Boolean = false): VideoEncoder? =
 	FASTEST_FIRST.firstOrNull { it in supported && formatProblem(it, container, colorFormat, targetsSize) == null }

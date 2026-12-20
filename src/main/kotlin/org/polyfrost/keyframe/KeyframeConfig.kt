@@ -50,7 +50,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Dropdown(
 		title = "Encoder",
 		description = "Encoders that do not work on this PC are hidden",
-		options = ["H.264 (x264)", "HEVC (x265)", "AV1 (SVT-AV1)", "VP9", "H.264 (NVENC)", "HEVC (NVENC)", "AV1 (NVENC)", "H.264 (AMF)", "HEVC (AMF)", "H.264 (Quick Sync)", "HEVC (Quick Sync)", "H.264 (VAAPI)", "HEVC (VAAPI)", "AV1 (VAAPI)", "ProRes", "FFV1"],
+		options = ["H.264 (x264)", "HEVC (x265)", "AV1 (SVT-AV1)", "VP9", "H.264 (NVENC)", "HEVC (NVENC)", "AV1 (NVENC)", "H.264 (AMF)", "HEVC (AMF)", "H.264 (Quick Sync)", "HEVC (Quick Sync)", "H.264 (VAAPI)", "HEVC (VAAPI)", "AV1 (VAAPI)", "ProRes", "FFV1", "H.264 (VideoToolbox)", "HEVC (VideoToolbox)"],
 		category = "Export",
 	)
 	var encoder = VideoEncoder.X264

@@ -661,6 +661,7 @@ object Export {
 		val mc = Minecraft.getInstance()
 		val window = mc.window
 		val size = window.queryFramebufferSize()
+		if (size.width() <= 0 || size.height() <= 0) return
 		window.width = size.width()
 		window.height = size.height()
 		//? if >=26.1 || <1.21.1 {

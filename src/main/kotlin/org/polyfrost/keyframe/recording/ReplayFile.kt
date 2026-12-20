@@ -59,6 +59,7 @@ private const val MAX_PAYLOAD_LEN = 32 shl 20
 private const val MAX_RAW_LEN = 64 shl 20
 private const val MAX_COMPRESSED_LEN = MAX_RAW_LEN + (MAX_RAW_LEN shr 8)
 private const val CHUNK_HEADER_LEN = 16
+private const val COPY_QUEUE_CAPACITY = 4096
 private const val CLIP_PAYLOAD_LEN = 8
 private const val RESERVED_TIMEOUT_SECONDS = 30L
 private val EMPTY = ByteArray(0)
@@ -146,8 +147,8 @@ internal fun encodeHighlight(colour: Int, description: String): ByteArray {
 internal fun decodeHighlight(tick: Int, payload: ByteArray): Highlight =
 	DataInputStream(ByteArrayInputStream(payload)).run { Highlight(tick, readInt(), readUTF()) }
 
-class ReplayWriter(path: Path, header: ReplayHeader) : Closeable {
-	private val queue = LinkedBlockingQueue<Any>()
+class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VALUE) : Closeable {
+	private val queue = LinkedBlockingQueue<Any>(capacity)
 	private val output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
 	private val raw = ByteArrayOutputStream()
 	private val thread = Thread(::drain, "Keyframe Recorder")
@@ -171,18 +172,18 @@ class ReplayWriter(path: Path, header: ReplayHeader) : Closeable {
 
 	fun write(type: Int, tick: Int, payload: ByteArray) {
 		if (failure == null && payload.size <= MAX_PAYLOAD_LEN) {
-			queue.add(ReplayRecord(type, tick, payload))
+			queue.put(ReplayRecord(type, tick, payload))
 		}
 	}
 
-	fun reserve(): CompletableFuture<ReplayRecord?> = CompletableFuture<ReplayRecord?>().also { if (failure == null) queue.add(it) else it.complete(null) }
+	fun reserve(): CompletableFuture<ReplayRecord?> = CompletableFuture<ReplayRecord?>().also { if (failure == null) queue.put(it) else it.complete(null) }
 
 	fun afterFlush(action: Runnable) {
-		if (failure == null) queue.add(action)
+		if (failure == null) queue.put(action)
 	}
 
 	override fun close() {
-		queue.add(END)
+		queue.put(END)
 		thread.join()
 	}
 
@@ -204,6 +205,7 @@ class ReplayWriter(path: Path, header: ReplayHeader) : Closeable {
 			}
 		} catch (e: IOException) {
 			failure = e
+			queue.clear()
 		}
 	}
 
@@ -432,7 +434,7 @@ internal fun copyRecords(from: Path, to: Path, protocol: Int, keep: (ReplayRecor
 	val temp = to.resolveSibling("${to.fileName}.tmp")
 	Files.deleteIfExists(temp)
 	ReplayReader(from, protocol).use { reader ->
-		val writer = ReplayWriter(temp, reader.header)
+		val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
 		generateSequence(reader::next).filter(keep).forEach { writer.write(it.type, it.tick, it.payload) }
 		writer.close()
 		writer.failure?.let { throw it }

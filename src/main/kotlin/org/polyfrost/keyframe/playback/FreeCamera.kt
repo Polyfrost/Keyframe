@@ -17,10 +17,12 @@ import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.sin
 
-private const val BASE_SPEED = 6.0
-private const val BOOST = 4.0
-private const val MIN_SPEED = 0.25
-private const val MAX_SPEED = 128.0
+private const val SPECTATOR_FLYING_SPEED = 0.05
+private const val FLYING_SPEED_STEP = 0.005
+private const val MAX_FLYING_SPEED = 0.2
+private const val INPUT_SCALE = 0.98
+private const val VERTICAL_IMPULSE = 3.0
+private const val BOOST = 2.0
 private const val MAX_FRAME_SECONDS = 0.1
 private const val TILT_DEGREES_PER_SECOND = 45.0
 private const val ZOOM_DEGREES_PER_SECOND = 30.0
@@ -49,8 +51,11 @@ object FreeCamera {
 		private set
 	var steering = false
 		private set
-	var speed = BASE_SPEED
-		private set
+	private var flyingSpeed = SPECTATOR_FLYING_SPEED
+	val speed: Double
+		get() = flyingSpeed * INPUT_SCALE / (1 - HORIZONTAL_DRAG) * TICKS_PER_SECOND
+	private val verticalSpeed: Double
+		get() = flyingSpeed * VERTICAL_IMPULSE / (1 - VERTICAL_DRAG) * TICKS_PER_SECOND
 	val held = HashSet<FlyInput>()
 
 	var seen: CameraPose? = null
@@ -119,7 +124,7 @@ object FreeCamera {
 	}
 
 	fun changeSpeed(steps: Float) {
-		speed = Math.clamp(speed * Math.pow(1.25, steps.toDouble()), MIN_SPEED, MAX_SPEED)
+		flyingSpeed = Math.clamp(flyingSpeed + steps * FLYING_SPEED_STEP, 0.0, MAX_FLYING_SPEED)
 	}
 
 	fun reset() {
@@ -153,7 +158,7 @@ object FreeCamera {
 		val target = speed * boost / maxOf(hypot(forward, right), 1.0)
 		val yaw = Math.toRadians(pose.yaw.toDouble())
 		val dx = glide(vx, (-sin(yaw) * forward - cos(yaw) * right) * target, HORIZONTAL_DRAG, seconds).also { vx = it.first }.second
-		val dy = glide(vy, axis(FlyInput.UP, FlyInput.DOWN) * speed * boost, VERTICAL_DRAG, seconds).also { vy = it.first }.second
+		val dy = glide(vy, axis(FlyInput.UP, FlyInput.DOWN) * verticalSpeed, VERTICAL_DRAG, seconds).also { vy = it.first }.second
 		val dz = glide(vz, (cos(yaw) * forward - sin(yaw) * right) * target, HORIZONTAL_DRAG, seconds).also { vz = it.first }.second
 		return pose.copy(
 			x = pose.x + dx,

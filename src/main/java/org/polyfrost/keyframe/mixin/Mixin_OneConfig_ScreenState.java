@@ -31,5 +31,10 @@ abstract class Mixin_OneConfig_ScreenState {
 	private static void keyframe$submitHud(GuiGraphicsExtractor graphics, Operation<Void> original) {
 		if (Export.renderHud()) PreviewFrame.INSTANCE.unfitted(() -> original.call(graphics));
 	}
+
+	@WrapMethod(method = "submitHudLayer", require = 0)
+	private static void keyframe$submitHudLayer(GuiGraphicsExtractor graphics, int layer, Operation<Void> original) {
+		if (Export.renderHud()) PreviewFrame.INSTANCE.unfitted(() -> original.call(graphics, layer));
+	}
 	//?}
 }

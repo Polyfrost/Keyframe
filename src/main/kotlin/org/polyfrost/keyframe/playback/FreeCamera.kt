@@ -1,0 +1,172 @@
+package org.polyfrost.keyframe.playback
+
+import org.polyfrost.keyframe.compat.CursorLock
+import org.polyfrost.keyframe.compat.mouseSensitivity
+import org.polyfrost.keyframe.compat.realNanos
+import org.polyfrost.keyframe.editor.CameraEase
+import org.polyfrost.keyframe.editor.CameraKey
+import org.polyfrost.keyframe.editor.CameraPose
+import org.polyfrost.keyframe.editor.MAX_FOV
+import org.polyfrost.keyframe.editor.MIN_FOV
+import org.polyfrost.keyframe.editor.cameraPose
+import org.polyfrost.keyframe.export.PreviewTexture
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.ln
+import kotlin.math.sin
+
+private const val BASE_SPEED = 6.0
+private const val BOOST = 4.0
+private const val MIN_SPEED = 0.25
+private const val MAX_SPEED = 128.0
+private const val MAX_FRAME_SECONDS = 0.1
+private const val TILT_DEGREES_PER_SECOND = 45.0
+private const val ZOOM_DEGREES_PER_SECOND = 30.0
+private const val TICKS_PER_SECOND = 20.0
+private const val HORIZONTAL_DRAG = 0.91
+private const val VERTICAL_DRAG = 0.6
+private const val STILL = 1e-3
+
+internal fun lookDegreesPerPixel(sensitivity: Float): Float {
+	val scale = sensitivity * 0.6f + 0.2f
+	return scale * scale * scale * 8f * 0.15f
+}
+
+enum class FlyInput { FORWARD, BACK, LEFT, RIGHT, UP, DOWN, BOOST, TILT_LEFT, TILT_RIGHT, ZOOM_IN, ZOOM_OUT }
+
+object FreeCamera {
+	private var keys: List<CameraKey> = emptyList()
+	private var ease = CameraEase.SMOOTH
+	private var lastFrame = 0L
+	private var startFov = 70f
+	private var vx = 0.0
+	private var vy = 0.0
+	private var vz = 0.0
+
+	var fly: CameraPose? = null
+		private set
+	var steering = false
+		private set
+	var speed = BASE_SPEED
+		private set
+	val held = HashSet<FlyInput>()
+
+	var seen: CameraPose? = null
+		private set
+	var current: CameraPose? = null
+		private set
+
+	val engaged: Boolean
+		get() = current != null || Keyframe.active && fly != null
+
+	fun load(keys: List<CameraKey>, ease: CameraEase) {
+		this.keys = keys
+		this.ease = ease
+	}
+
+	fun startFlying(from: CameraPose?) {
+		val pose = from ?: seen ?: return
+		fly = pose
+		startFov = pose.fov
+		vx = 0.0
+		vy = 0.0
+		vz = 0.0
+		grabMouse()
+	}
+
+	fun grabMouse() {
+		if (fly == null || steering) return
+		val spot = PreviewTexture.bounds?.center
+		CursorLock.lock(spot?.x ?: 0.5f, spot?.y ?: 0.5f)
+		lastFrame = 0L
+		steering = true
+	}
+
+	fun releaseMouse() {
+		if (steering) CursorLock.unlock()
+		steering = false
+		held.clear()
+	}
+
+	fun resetLens() {
+		fly = fly?.copy(roll = 0f, fov = startFov)
+	}
+
+	fun stopFlying() {
+		releaseMouse()
+		fly = null
+	}
+
+	fun look(dx: Float, dy: Float) {
+		val pose = fly ?: return
+		val degreesPerPixel = lookDegreesPerPixel(mouseSensitivity())
+		fly = pose.copy(
+			yaw = pose.yaw + dx * degreesPerPixel,
+			pitch = Math.clamp(pose.pitch + dy * degreesPerPixel, -90f, 90f),
+		)
+	}
+
+	fun zoom(steps: Float) {
+		val pose = fly ?: return
+		fly = pose.copy(fov = Math.clamp(pose.fov + steps * 2f, MIN_FOV, MAX_FOV))
+	}
+
+	fun roll(degrees: Float) {
+		val pose = fly ?: return
+		fly = pose.copy(roll = pose.roll + degrees)
+	}
+
+	fun changeSpeed(steps: Float) {
+		speed = Math.clamp(speed * Math.pow(1.25, steps.toDouble()), MIN_SPEED, MAX_SPEED)
+	}
+
+	fun reset() {
+		keys = emptyList()
+		releaseMouse()
+		seen = null
+		current = null
+	}
+
+	fun frame(time: Double): CameraPose? {
+		if (steering) CursorLock.motion(::look)
+		val pose = fly?.let(::move) ?: cameraPose(keys, ease, time)
+		current = pose.takeIf { Keyframe.active }
+		return current
+	}
+
+	fun saw(pose: CameraPose) {
+		seen = pose
+	}
+
+	private fun move(pose: CameraPose): CameraPose {
+		val now = realNanos()
+		val seconds = if (lastFrame == 0L) 0.0 else minOf((now - lastFrame) / 1e9, MAX_FRAME_SECONDS)
+		lastFrame = now
+		val still = abs(vx) < STILL && abs(vy) < STILL && abs(vz) < STILL
+		if (seconds <= 0.0 || held.isEmpty() && still) return pose
+		val boost = if (FlyInput.BOOST in held) BOOST else 1.0
+		fun axis(plus: FlyInput, minus: FlyInput) = (if (plus in held) 1.0 else 0.0) - (if (minus in held) 1.0 else 0.0)
+		val forward = axis(FlyInput.FORWARD, FlyInput.BACK)
+		val right = axis(FlyInput.RIGHT, FlyInput.LEFT)
+		val target = speed * boost / maxOf(hypot(forward, right), 1.0)
+		val yaw = Math.toRadians(pose.yaw.toDouble())
+		val dx = glide(vx, (-sin(yaw) * forward - cos(yaw) * right) * target, HORIZONTAL_DRAG, seconds).also { vx = it.first }.second
+		val dy = glide(vy, axis(FlyInput.UP, FlyInput.DOWN) * speed * boost, VERTICAL_DRAG, seconds).also { vy = it.first }.second
+		val dz = glide(vz, (cos(yaw) * forward - sin(yaw) * right) * target, HORIZONTAL_DRAG, seconds).also { vz = it.first }.second
+		return pose.copy(
+			x = pose.x + dx,
+			y = pose.y + dy,
+			z = pose.z + dz,
+			roll = (pose.roll + axis(FlyInput.TILT_RIGHT, FlyInput.TILT_LEFT) * TILT_DEGREES_PER_SECOND * seconds * boost).toFloat(),
+			fov = Math.clamp(pose.fov + axis(FlyInput.ZOOM_OUT, FlyInput.ZOOM_IN) * ZOOM_DEGREES_PER_SECOND * seconds * boost, MIN_FOV.toDouble(), MAX_FOV.toDouble()).toFloat(),
+		).also { fly = it }
+	}
+
+	private fun glide(velocity: Double, goal: Double, drag: Double, seconds: Double): Pair<Double, Double> {
+		val rate = -ln(drag) * TICKS_PER_SECOND
+		val fade = exp(-rate * seconds)
+		return goal + (velocity - goal) * fade to goal * seconds + (velocity - goal) * (1 - fade) / rate
+	}
+}

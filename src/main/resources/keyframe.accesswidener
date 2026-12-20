@@ -1,0 +1,64 @@
+classTweaker v1 official
+accessible field net/minecraft/client/MouseHandler xpos D
+accessible field net/minecraft/client/MouseHandler ypos D
+
+#? if >=26.3 {
+accessible field net/minecraft/client/renderer/Panorama spin F
+accessible field net/minecraft/client/player/FirstPersonHandsAndItems mainHandItem Lnet/minecraft/world/item/ItemStack;
+accessible field net/minecraft/client/player/FirstPersonHandsAndItems offHandItem Lnet/minecraft/world/item/ItemStack;
+accessible field net/minecraft/client/player/FirstPersonHandsAndItems mainHandHeight F
+accessible field net/minecraft/client/player/FirstPersonHandsAndItems oMainHandHeight F
+accessible field net/minecraft/client/player/FirstPersonHandsAndItems offHandHeight F
+accessible field net/minecraft/client/player/FirstPersonHandsAndItems oOffHandHeight F
+#?}
+accessible field net/minecraft/world/entity/LivingEntity attackStrengthTicker I
+accessible field net/minecraft/client/multiplayer/ClientLevel lightUpdateQueue Ljava/util/Deque;
+accessible method net/minecraft/client/multiplayer/ClientLevel getBlockStatePredictionHandler ()Lnet/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler;
+accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler currentSequenceNr I
+accessible field net/minecraft/client/multiplayer/prediction/BlockStatePredictionHandler serverVerifiedStates Lit/unimi/dsi/fastutil/longs/Long2ObjectOpenHashMap;
+#? if >=26.2
+accessible method net/minecraft/client/gui/Hud extractSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
+#? if >=26.1 && <26.2
+#accessible method net/minecraft/client/gui/Gui extractSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
+#? if <26.1
+#accessible method net/minecraft/client/gui/Gui renderSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
+accessible field net/minecraft/network/protocol/game/ClientboundSetCameraPacket cameraId I
+#? if <26.3 {
+#accessible field net/minecraft/client/renderer/ItemInHandRenderer mainHandItem Lnet/minecraft/world/item/ItemStack;
+#accessible field net/minecraft/client/renderer/ItemInHandRenderer offHandItem Lnet/minecraft/world/item/ItemStack;
+#accessible field net/minecraft/client/renderer/ItemInHandRenderer mainHandHeight F
+#accessible field net/minecraft/client/renderer/ItemInHandRenderer oMainHandHeight F
+#accessible field net/minecraft/client/renderer/ItemInHandRenderer offHandHeight F
+#accessible field net/minecraft/client/renderer/ItemInHandRenderer oOffHandHeight F
+#?}
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen leftPos I
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen topPos I
+accessible field net/minecraft/world/inventory/AbstractContainerMenu dataSlots Ljava/util/List;
+accessible field net/minecraft/world/inventory/AbstractContainerMenu menuType Lnet/minecraft/world/inventory/MenuType;
+accessible method net/minecraft/client/gui/screens/MenuScreens getConstructor (Lnet/minecraft/world/inventory/MenuType;)Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;
+#? if >=1.21.11
+accessible field net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen recipeBookComponent Lnet/minecraft/client/gui/screens/recipebook/RecipeBookComponent;
+#? if >=26.3
+accessible field net/minecraft/client/gui/Gui guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
+#? if >=1.21.11
+accessible class net/minecraft/client/gui/components/AbstractSelectionList$Entry
+#? if >=26.4 {
+accessible class com/mojang/renderpearl/backend/opengl/GlBuffer
+accessible class com/mojang/renderpearl/backend/opengl/GlTexture
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseX I
+mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseX I
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
+mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
+#?}
+#? if >=26.2 && <26.4 {
+#accessible class net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask
+#accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection lastCompileTask Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask;
+#accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$SectionTask isCompleted Ljava/util/concurrent/atomic/AtomicBoolean;
+#accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$SectionTask isCancelled Ljava/util/concurrent/atomic/AtomicBoolean;
+#?}
+#? if >=1.21.11 && <26.2 {
+#accessible class net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$RebuildTask
+#accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection lastRebuildTask Lnet/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$RebuildTask;
+#accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask isCompleted Ljava/util/concurrent/atomic/AtomicBoolean;
+#accessible field net/minecraft/client/renderer/chunk/SectionRenderDispatcher$RenderSection$CompileTask isCancelled Ljava/util/concurrent/atomic/AtomicBoolean;
+#?}

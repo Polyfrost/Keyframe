@@ -174,7 +174,7 @@ class RecordingHud : Hud("keyframe_recording.json", "Recording", Category.INFO) 
 		@JvmStatic
 		fun register(configId: String, recording: BooleanSupplier) {
 			this.recording = recording
-			HudManager.register(RecordingHud(), configId, "/assets/keyframe/icon.png")
+			HudManager.register(RecordingHud(), configId, "/assets/keyframe/icon.svg")
 		}
 	}
 }

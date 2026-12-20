@@ -28,7 +28,7 @@ import org.polyfrost.oneconfig.api.ui.v1.OptionWidgets
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindHelper
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 
-object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon.png", "Keyframe", Category.UTILITY) {
+object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon.svg", "Keyframe", Category.UTILITY) {
 	@MasterToggle
 	var enabled = true
 

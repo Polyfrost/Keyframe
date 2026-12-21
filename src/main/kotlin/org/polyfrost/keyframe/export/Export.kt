@@ -315,6 +315,9 @@ object Export {
 	@JvmStatic
 	fun renderHud(): Boolean = FreeCamera.current == null && (session?.settings?.hud ?: (!Keyframe.previewing || KeyframeConfig.hud))
 
+	@JvmStatic
+	fun hides(shown: Boolean): Boolean = !shown && Keyframe.active
+
 	private fun problem(settings: ExportSettings, totalFrames: Int): String? {
 		val maxSize = maxTextureSize()
 		return when {

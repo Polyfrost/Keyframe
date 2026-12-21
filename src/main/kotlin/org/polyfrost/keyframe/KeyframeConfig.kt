@@ -95,6 +95,30 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Switch(title = "Show HUD and hand", category = "Export")
 	var hud = true
 
+	@Switch(title = "Show chat", category = "Export", subcategory = "Replay view")
+	var showChat = true
+
+	@Switch(title = "Show scoreboard", category = "Export", subcategory = "Replay view")
+	var showScoreboard = true
+
+	@Switch(title = "Show boss bars", category = "Export", subcategory = "Replay view")
+	var showBossBars = true
+
+	@Switch(title = "Show titles", category = "Export", subcategory = "Replay view")
+	var showTitles = true
+
+	@Switch(title = "Show action bar", category = "Export", subcategory = "Replay view")
+	var showActionBar = true
+
+	@Switch(title = "Show hotbar", description = "Also hides health, hunger and experience", category = "Export", subcategory = "Replay view")
+	var showHotbar = true
+
+	@Switch(title = "Show name tags", category = "Export", subcategory = "Replay view")
+	var showNameTags = true
+
+	@Switch(title = "Show particles", description = "Particles that already exist stay until they fade", category = "Export", subcategory = "Replay view")
+	var showParticles = true
+
 	@Switch(title = "Show preview while exporting", description = "Off shows only the status text", category = "Export")
 	var preview = true
 

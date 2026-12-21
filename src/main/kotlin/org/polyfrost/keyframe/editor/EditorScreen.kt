@@ -707,7 +707,8 @@ private fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier)
 private fun recordingDetail(info: RecordingInfo): String {
 	val ticks = info.clips.sumOf { it.end - it.start }.takeIf { it > 0 } ?: (info.lastTick - info.firstTick)
 	val count = info.clips.size
-	return if (count > 1) "${formatTime(ticks)} in $count clips" else formatTime(ticks)
+	val length = if (count > 1) "${formatTime(ticks)} in $count clips" else formatTime(ticks)
+	return if (info.world.isEmpty()) length else "$length · ${info.world}"
 }
 
 @Composable

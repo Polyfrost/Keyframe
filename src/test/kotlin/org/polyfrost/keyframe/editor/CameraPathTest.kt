@@ -38,6 +38,17 @@ class CameraPathTest {
 	}
 
 	@Test
+	fun keyEaseShapesTheSegmentAfterIt() {
+		fun at(ease: KeyEase, time: Double) = cameraPose(listOf(key(0, 0.0).copy(ease = ease), key(10, 10.0)), CameraEase.LINEAR, time)!!.x
+		assertEquals(0.0, at(KeyEase.HOLD, 9.9))
+		assertEquals(10.0, at(KeyEase.HOLD, 10.0))
+		assertEquals(1.25, at(KeyEase.IN, 5.0), 1e-9)
+		assertEquals(8.75, at(KeyEase.OUT, 5.0), 1e-9)
+		assertEquals(5.0, at(KeyEase.IN_OUT, 5.0), 1e-9)
+		assertEquals(5.0, at(KeyEase.AUTO, 5.0), 1e-9)
+	}
+
+	@Test
 	fun yawTakesTheShortWayRound() {
 		val keys = listOf(key(0, 0.0, 170f), key(10, 0.0, -170f))
 		assertEquals(180f, cameraPose(keys, CameraEase.LINEAR, 5.0)!!.yaw, 1e-4f)

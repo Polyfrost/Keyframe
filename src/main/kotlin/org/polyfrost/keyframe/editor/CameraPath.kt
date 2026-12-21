@@ -32,7 +32,23 @@ data class CameraPose(
 	}
 }
 
-data class CameraKey(val tick: Int, val pose: CameraPose, val player: Boolean = false)
+data class CameraKey(val tick: Int, val pose: CameraPose, val player: Boolean = false, val ease: KeyEase = KeyEase.AUTO)
+
+enum class KeyEase(val label: String) {
+	AUTO("Auto"),
+	IN("Ease in"),
+	OUT("Ease out"),
+	IN_OUT("Ease in/out"),
+	HOLD("Hold");
+
+	fun apply(t: Double): Double = when (this) {
+		AUTO -> t
+		IN -> t * t * t
+		OUT -> 1 - (1 - t) * (1 - t) * (1 - t)
+		IN_OUT -> if (t < 0.5) 4 * t * t * t else 1 - 4 * (1 - t) * (1 - t) * (1 - t)
+		HOLD -> 0.0
+	}
+}
 
 enum class CameraEase(val label: String) {
 	SMOOTH("Smooth"),
@@ -59,7 +75,7 @@ private fun pathPose(keys: List<CameraKey>, ease: CameraEase, time: Double): Cam
 	val index = next - 1
 	val from = keys[index]
 	val to = keys[next]
-	val t = (time - from.tick) / (to.tick - from.tick)
+	val t = from.ease.apply((time - from.tick) / (to.tick - from.tick))
 	return when (ease) {
 		CameraEase.LINEAR -> CameraPose(
 			lerp(from.pose.x, to.pose.x, t),

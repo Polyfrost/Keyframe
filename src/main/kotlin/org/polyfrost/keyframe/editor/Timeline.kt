@@ -36,7 +36,7 @@ data class TimelineClip(
 	internal fun normalized(): TimelineClip = copy(
 		speed = if (speed in SPEEDS) speed else 1f,
 		volumes = volumes ?: emptyMap(),
-		camera = camera.orEmpty().filter { it.pose != null }.sortedBy { it.tick },
+		camera = camera.orEmpty().filter { it.pose != null }.map { if (it.ease == null) it.copy(ease = KeyEase.AUTO) else it }.sortedBy { it.tick },
 		cameraEase = cameraEase ?: CameraEase.SMOOTH,
 	)
 }

@@ -272,6 +272,10 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 	}
 	SmallHeading("Field of view")
 	PoseField("FOV", pose.fov, MIN_FOV..MAX_FOV, 0, Modifier.fillMaxWidth()) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(fov = v)) } }
+	SmallHeading("Easing to the next keyframe")
+	ChipRow {
+		KeyEase.entries.forEach { ease -> Chip(ease.label, key.ease == ease, { Editor.changeCameraKey(ref) { it.copy(ease = ease) } }) }
+	}
 	Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 		ActionButton("Use this view", "eye") { Editor.setKeyToView(ref) }
 		ActionButton("Delete", "trash") { Editor.deleteSelected() }

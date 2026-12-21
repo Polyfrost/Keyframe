@@ -585,7 +585,7 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
 			.clip(shape)
 			.background(background)
 			.hoverable(source)
-			.pointerInput(info) {
+			.pointerInput(info.key) {
 				detectTapGestures(
 					onTap = {
 						val mc = Minecraft.getInstance()

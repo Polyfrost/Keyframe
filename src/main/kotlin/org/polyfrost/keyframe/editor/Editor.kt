@@ -877,7 +877,7 @@ object Editor {
 
 	private fun keepsFile(info: RecordingInfo): Boolean {
 		val clip = info.clip ?: return false
-		return scans[info.path]?.clips.orEmpty().any { it != clip }
+		return scans[info.path]?.clips.orEmpty().any { it.start !in clip.start..clip.end }
 	}
 
 	fun clipsUsing(infos: List<RecordingInfo>): Int {
@@ -926,10 +926,15 @@ object Editor {
 
 	private fun removeClip(path: Path, clip: Clip) {
 		val file = scans.getValue(path)
+		val span = clip.start..clip.end
 		copyRecords(path, path, protocol()) {
-			it.type != ReplayFile.CLIP || decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
+			when (it.type) {
+				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
+				ReplayFile.MARKER -> maxOf(it.tick, file.firstTick) !in span
+				else -> true
+			}
 		}
-		scans[path] = file.withClips(file.clips.filter { it != clip })
+		scans[path] = file.withClips(file.clips.filter { it.start !in span })
 	}
 
 	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), projectName))

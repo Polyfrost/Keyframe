@@ -128,6 +128,9 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Text(title = "ffmpeg path", description = "Empty uses your system ffmpeg if it can encode on the GPU, and otherwise installs one", category = "Export")
 	var ffmpegPath = ""
 
+	@Switch(title = "Free camera collision", description = "Stops the free camera from flying through blocks", category = "Editor")
+	var freeCameraCollision = false
+
 	@Switch(title = "Keep recording through the main menu", description = "Leaving a server doesn't finish the recording, so the main menu and the next server you join end up in the same replay", category = "Recording")
 	var recordMainMenu = true
 

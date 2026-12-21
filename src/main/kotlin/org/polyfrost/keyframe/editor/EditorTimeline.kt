@@ -584,7 +584,7 @@ private suspend fun AwaitPointerEventScope.dragKey(ref: KeyRef, start: Offset, l
 		if (!moved && (change.position - start).getDistance() < DRAG_SLOP) continue
 		moved = true
 		val delta = ((change.position.x - start.x) / pixelsPerTick * clip.speed).toInt()
-		val tick = Math.clamp((key.tick + delta).toLong(), clip.start, clip.end)
+		val tick = Math.clamp((key.tick + delta).toLong(), clip.start, clip.lastPlayable)
 		val others = clip.camera.filterIndexed { i, _ -> i != ref.key }
 		if (others.any { it.tick == tick }) continue
 		placed = key.copy(tick = tick)

@@ -488,7 +488,7 @@ object Editor {
 	private fun target(): Triple<Int, Path, Int>? {
 		val (index, offset) = locate(clips, playhead) ?: return null
 		val clip = clips[index]
-		return Triple(index, Recorder.replayFile(clip.file), clip.sourceTick(offset).coerceAtMost(maxOf(clip.end - 1, clip.start)))
+		return Triple(index, Recorder.replayFile(clip.file), clip.sourceTick(offset).coerceAtMost(clip.lastPlayable))
 	}
 
 	fun seek(time: Int) {
@@ -716,7 +716,7 @@ object Editor {
 			Notifications.info("Keyframe", "Wait for the preview to catch up, then add the keyframe")
 			return
 		}
-		val tick = clips[index].sourceTick(offset)
+		val tick = clips[index].sourceTick(offset).coerceAtMost(clips[index].lastPlayable)
 		val camera = clips[index].camera
 		val player = FreeCamera.fly == null && camera.any { !it.player && it.tick < tick }
 		val keys = withKey(camera, CameraKey(tick, pose, player))

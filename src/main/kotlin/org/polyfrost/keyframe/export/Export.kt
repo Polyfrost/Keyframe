@@ -107,6 +107,10 @@ internal fun audioSamples(frame: Long, fps: Int): Int =
 
 internal fun preRollFrames(startTick: Int, fps: Int): Int = minOf(startTick, MAX_PRE_ROLL_TICKS) * fps / 20
 
+private val HOME = System.getProperty("user.home").orEmpty().trimEnd('/', '\\')
+
+internal fun hideHome(text: String): String = if (HOME.length < 2) text else text.replace(HOME, "~", ignoreCase = true)
+
 object Export {
 	private val LOGGER = LoggerFactory.getLogger("Keyframe")
 	private val READINESS_TIMEOUT = TimeUnit.SECONDS.toNanos(30)
@@ -693,7 +697,8 @@ object Export {
 		report(message, success)
 	}
 
-	private fun report(message: String, success: Boolean) {
+	private fun report(raw: String, success: Boolean) {
+		val message = hideHome(raw)
 		if (success) LOGGER.info(message) else LOGGER.warn(message)
 		Minecraft.getInstance().execute {
 			if (success) Notifications.success("Keyframe", message) else Notifications.error("Keyframe", message)

@@ -32,6 +32,7 @@ import org.polyfrost.keyframe.export.PreviewTexture
 import org.polyfrost.keyframe.export.SizeTarget
 import org.polyfrost.keyframe.export.ffmpegInstallRoot
 import org.polyfrost.keyframe.export.formatProblem
+import org.polyfrost.keyframe.export.hideHome
 import org.polyfrost.keyframe.playback.FreeCamera
 import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.playback.Voice
@@ -265,7 +266,7 @@ object Editor {
 			return
 		}
 		EditorExport.start(project, settings)?.let { problem ->
-			Notifications.error("Keyframe", problem)
+			Notifications.error("Keyframe", hideHome(problem))
 			return
 		}
 		leave()
@@ -417,7 +418,7 @@ object Editor {
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
-			Notifications.error("Keyframe", "This recording could not be loaded: ${e.message}")
+			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
 		}
 	}
 
@@ -902,7 +903,7 @@ object Editor {
 			}
 		} catch (e: IOException) {
 			LOGGER.warn("Could not delete {}", info.path, e)
-			Notifications.error("Keyframe", "Could not delete ${label(info)}: ${e.message}")
+			Notifications.error("Keyframe", hideHome("Could not delete ${label(info)}: ${e.message}"))
 			return
 		}
 		library = library - info
@@ -954,7 +955,7 @@ object Editor {
 			if (projectFile.exists()) Files.move(projectFile, projectFileOf(clean))
 		} catch (e: IOException) {
 			LOGGER.warn("Could not rename {}", projectFile, e)
-			Notifications.error("Keyframe", "Could not rename the project: ${e.message}")
+			Notifications.error("Keyframe", hideHome("Could not rename the project: ${e.message}"))
 			return
 		}
 		projectName = clean

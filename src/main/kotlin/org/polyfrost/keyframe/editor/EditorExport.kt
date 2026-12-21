@@ -17,6 +17,7 @@ import org.polyfrost.keyframe.export.ExportSettings
 import org.polyfrost.keyframe.export.Ffmpeg
 import org.polyfrost.keyframe.export.TitleSpan
 import org.polyfrost.keyframe.export.ffmpegInstallRoot
+import org.polyfrost.keyframe.export.hideHome
 import org.polyfrost.keyframe.export.exportFrames
 import org.polyfrost.keyframe.export.roughExportBytes
 import org.polyfrost.keyframe.export.sizedTo
@@ -82,7 +83,7 @@ object EditorExport {
 			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty())
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
-			Notifications.error("Keyframe", "Could not render part ${index + 1}: ${e.message}")
+			Notifications.error("Keyframe", hideHome("Could not render part ${index + 1}: ${e.message}"))
 			abort(job)
 		}
 	}
@@ -126,12 +127,12 @@ object EditorExport {
 			} catch (e: IOException) {
 				e.message ?: e.toString()
 			}
-			if (failure == null) clean(job) else LOGGER.warn("Could not join the parts in {}: {}", job.parts, failure)
+			if (failure == null) clean(job) else LOGGER.warn(hideHome("Could not join the parts in ${job.parts}: $failure"))
 			mc.execute {
 				if (failure == null) {
 					Notifications.send("Keyframe", "Saved ${output.fileName}. Click to open the folder", NotificationType.SUCCESS, onClick = Runnable { DesktopHelper.open(output.parent.toFile()) })
 				} else {
-					Notifications.error("Keyframe", "Could not join the parts: $failure. They are in ${job.parts}")
+					Notifications.error("Keyframe", hideHome("Could not join the parts: ${failure.lines().last().take(200)}. They are in ${job.parts}"))
 				}
 				Editor.open()
 			}
@@ -157,7 +158,7 @@ object EditorExport {
 			.start()
 		process.outputStream.close()
 		val exit = process.waitFor()
-		if (exit != 0) return Files.readString(log).trim().takeLast(300).ifEmpty { "ffmpeg exited with code $exit" }
+		if (exit != 0) return Files.readString(log).trim().ifEmpty { "ffmpeg exited with code $exit" }
 		Files.move(joined, output, StandardCopyOption.ATOMIC_MOVE)
 		return null
 	}

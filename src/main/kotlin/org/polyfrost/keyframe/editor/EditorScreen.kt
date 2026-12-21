@@ -734,7 +734,12 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 			drawRect(surround, Offset(x + w, y), Size(size.width - x - w, h))
 		}
 		val flyFocus = remember { FocusRequester() }
-		LaunchedEffect(Editor.steering) { if (Editor.steering) flyFocus.requestFocus() else FreeCamera.held.clear() }
+		val dialog = Editor.shortcuts || Editor.deleting != null
+		LaunchedEffect(Editor.steering, dialog) {
+			if (dialog) Editor.releaseMouse()
+			else if (Editor.steering) flyFocus.requestFocus()
+			else FreeCamera.held.clear()
+		}
 		Box(
 			Modifier.offset(left, top)
 				.size(frameWidth, frameHeight)

@@ -1,7 +1,6 @@
 package org.polyfrost.keyframe.editor
 
 import net.minecraft.client.Minecraft
-import net.minecraft.util.Util
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
 //? if <1.21.1 {
@@ -53,7 +52,7 @@ object EditorExport {
 		val needed = roughExportBytes(settings, seconds)
 		val free = freeBytes(settings.outputDir)
 		if (free < needed) return "Not enough disk space: this video needs about ${needed shr 20} MB and only ${free shr 20} MB is free. Free some up or pick another output folder"
-		val stem = "keyframe-${Util.getFilenameFormattedDateTime()}"
+		val stem = Editor.projectName
 		job = Job(project, settings, stem, settings.outputDir.resolve(".$stem-parts"))
 		return null
 	}
@@ -121,7 +120,8 @@ object EditorExport {
 		val settings = job.settings
 		val mc = Minecraft.getInstance()
 		val parts = job.clips.indices.map { partFile(job, it)!! }
-		val output = settings.outputDir.resolve("${job.stem}.${settings.container.extension}")
+		val extension = settings.container.extension
+		val output = generateSequence(1) { it + 1 }.map { settings.outputDir.resolve(if (it == 1) "${job.stem}.$extension" else "${job.stem} $it.$extension") }.first { !Files.exists(it) }
 		thread(name = "Keyframe Export", isDaemon = true) {
 			val failure = try {
 				join(Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot), job, parts, output)

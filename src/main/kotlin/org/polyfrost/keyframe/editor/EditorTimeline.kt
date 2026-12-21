@@ -103,6 +103,7 @@ private val HIGHLIGHT_WIDTH = 2.dp
 private val HIGHLIGHT_HEIGHT = 8.dp
 private val ACTIVITY_STEP = 3.dp
 private val RULER_LABEL_GAP = 64.dp
+private val TICK_MARK_GAP = 4.dp
 private const val ACTIVITY_HEIGHT = 0.7f
 private const val ACTIVITY_OVER_THUMBNAILS = 0.35f
 private const val SELECT_MILLIS = 150
@@ -384,7 +385,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 						},
 				) {
 					val visible = Editor.scroll.value.toFloat()..Editor.scroll.value + viewportPx
-					drawRuler(layout, secondary, density.density)
+					drawRuler(layout, secondary, density.density, visible)
 					layout.titles.forEachIndexed { index, title ->
 						val highlight = if (Editor.selectedTitle == index) selection.value else 0f
 						drawTitle(layout, title, clipShape, highlight, accent)
@@ -606,7 +607,7 @@ private suspend fun AwaitPointerEventScope.reorder(start: Offset, layout: () -> 
 	}
 }
 
-private fun DrawScope.drawRuler(layout: Layout, color: Color, density: Float) {
+private fun DrawScope.drawRuler(layout: Layout, color: Color, density: Float, visible: ClosedFloatingPointRange<Float>) {
 	val step = rulerStep(layout, density)
 	val minor = maxOf(step / 5, 1)
 	var second = 0
@@ -616,6 +617,12 @@ private fun DrawScope.drawRuler(layout: Layout, color: Color, density: Float) {
 		val tall = if (major) 6 else 3
 		drawRect(color.copy(alpha = if (major) 0.6f else 0.3f), Offset(x, layout.rulerHeight - tall * density), Size(density, tall * density))
 		second += minor
+	}
+	if (layout.pixelsPerTick < TICK_MARK_GAP.value * density) return
+	var tick = (visible.start / layout.pixelsPerTick).toInt()
+	while (tick * layout.pixelsPerTick < minOf(visible.endInclusive, size.width)) {
+		if (tick % TICKS_PER_SECOND != 0) drawRect(color.copy(alpha = 0.2f), Offset(tick * layout.pixelsPerTick, layout.rulerHeight - 2 * density), Size(density, 2 * density))
+		tick++
 	}
 }
 

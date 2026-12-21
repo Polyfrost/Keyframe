@@ -477,6 +477,9 @@ object ScreenReplay : ScreenReplayCore() {
 	var extractingPreview = false
 		private set
 
+	@JvmField
+	var bookScale = 1f
+
 	override fun applyToScreen(screen: Screen, state: ScreenState) {
 		val creative = screen as? CreativeModeInventoryScreen
 		if (creative != null) {

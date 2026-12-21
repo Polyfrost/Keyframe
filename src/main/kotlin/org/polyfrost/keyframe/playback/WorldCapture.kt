@@ -423,7 +423,10 @@ object WorldCapture {
 			for (score in scoreboard.getScores(objective)) add(ScoreboardScoreS2CPacket(score))
 		}
 		for (slot in 0 until DISPLAY_SLOTS) scoreboard.getDisplayObjective(slot)?.let { add(ScoreboardDisplayS2CPacket(slot, it)) }
-		for (team in scoreboard.teams) add(TeamS2CPacket(team, 0))
+		for (team in scoreboard.teams) {
+			if (team.color == null) team.color = net.minecraft.ChatFormatting.RESET
+			add(TeamS2CPacket(team, 0))
+		}
 
 		add(WorldBorderS2CPacket(level.worldBorder, WorldBorderS2CPacket.Type.INITIALIZE))
 		mc.gameMode?.let { add(GameEventS2CPacket(3, it.gameMode.id.toFloat())) }

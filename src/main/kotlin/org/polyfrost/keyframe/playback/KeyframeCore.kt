@@ -64,6 +64,7 @@ private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSIT
 private const val CHECKPOINT_TICKS = 200
 private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
+const val DAY_TICKS = 24_000
 
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
 
@@ -319,6 +320,14 @@ abstract class KeyframeCore {
 		set(value) {
 			session?.clipSpeed = value
 		}
+
+	var timeOfDay: Int?
+		get() = session?.timeOfDay
+		set(value) {
+			session?.timeOfDay = value
+		}
+
+	fun dayTime(original: Long): Long = timeOfDay?.let { original - Math.floorMod(original, DAY_TICKS.toLong()) + it } ?: original
 
 	@JvmOverloads
 	fun start(
@@ -734,6 +743,7 @@ abstract class KeyframeCore {
 		var playing = false
 		var speed = 1
 		var clipSpeed = 1f
+		var timeOfDay = export?.timeOfDay
 		var carry = 0f
 		var slowed = false
 		var settle = SETTLE_TICKS

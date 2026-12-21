@@ -102,6 +102,7 @@ object EditorExport {
 			trackVolumes = clip.volumes,
 			camera = clip.camera,
 			cameraEase = clip.cameraEase,
+			timeOfDay = clip.timeOfDay,
 			blurSamples = if (clip.skipBlur) 1 else job.settings.blurSamples,
 			part = if (job.clips.size > 1) "Rendering clip ${index + 1} of ${job.clips.size}" else null,
 		)

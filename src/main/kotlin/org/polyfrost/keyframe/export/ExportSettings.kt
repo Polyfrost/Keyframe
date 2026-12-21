@@ -37,6 +37,7 @@ data class ExportSettings(
 	val videoBitrate: Long = 0,
 	val camera: List<CameraKey> = emptyList(),
 	val cameraEase: CameraEase = CameraEase.SMOOTH,
+	val timeOfDay: Int? = null,
 	val part: String? = null,
 ) {
 	val renderFps: Int get() = fps * blurSamples

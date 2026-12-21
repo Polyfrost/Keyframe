@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.KeyframeConfig
+import org.polyfrost.keyframe.playback.DAY_TICKS
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.components.Chip
 import org.polyfrost.oneconfig.api.ui.v1.components.Icon
@@ -72,6 +73,8 @@ private const val MAX_TRACK_VOLUME = 2f
 private const val TRACK_VOLUME_STEP = 0.05f
 private const val WORLD_LIMIT = 30_000_000f
 private const val ANGLE_LIMIT = 3600f
+private const val TIME_OF_DAY_STEP = 250
+private val TIMES_OF_DAY = listOf(0 to "Sunrise", 6000 to "Noon", 12000 to "Sunset", 18000 to "Midnight")
 
 internal val inspecting: Boolean get() = Editor.selected != null || Editor.selectedTitle != null || Editor.selectedKey != null
 
@@ -151,6 +154,12 @@ private fun ClipInspector(index: Int, clip: TimelineClip) {
 		}
 		ActionButton("Use the player's view", "eye", Modifier.padding(top = 6.dp)) { Editor.clearCamera(index) }
 	}
+	SmallHeading("Time of day")
+	ChipRow {
+		Chip("Recorded", clip.timeOfDay == null, { Editor.changeClip(index) { it.copy(timeOfDay = null) } })
+		TIMES_OF_DAY.forEach { (ticks, label) -> Chip(label, clip.timeOfDay == ticks, { Editor.changeClip(index) { it.copy(timeOfDay = ticks) } }) }
+	}
+	clip.timeOfDay?.let { TimeOfDaySlider(index, it) }
 	settingsVersion
 	if (KeyframeConfig.motionBlur) {
 		SmallHeading("Motion blur")
@@ -163,6 +172,25 @@ private fun ClipInspector(index: Int, clip: TimelineClip) {
 		ActionButton("Duplicate", "copy-plus") { Editor.duplicate(index) }
 		ActionButton("Delete", "trash") { Editor.deleteSelected() }
 	}
+}
+
+@Composable
+private fun TimeOfDaySlider(index: Int, saved: Int) {
+	var ticks by remember(saved) { mutableStateOf(saved.toFloat()) }
+	Slider(
+		ticks,
+		{ ticks = it },
+		Modifier.fillMaxWidth().padding(top = 6.dp),
+		range = 0f..(DAY_TICKS - TIME_OF_DAY_STEP).toFloat(),
+		step = TIME_OF_DAY_STEP.toFloat(),
+		valueText = { formatTimeOfDay(it.roundToInt()) },
+		onValueChangeFinished = { Editor.changeClip(index) { it.copy(timeOfDay = ticks.roundToInt()) } },
+	)
+}
+
+private fun formatTimeOfDay(ticks: Int): String {
+	val minutes = (ticks + DAY_TICKS / 4) % DAY_TICKS * 60 / 1000
+	return "%02d:%02d".format(minutes / 60, minutes % 60)
 }
 
 @Composable

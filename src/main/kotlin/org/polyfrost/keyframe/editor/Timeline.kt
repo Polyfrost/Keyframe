@@ -22,6 +22,7 @@ data class TimelineClip(
 	val camera: List<CameraKey> = emptyList(),
 	val cameraEase: CameraEase = CameraEase.SMOOTH,
 	val skipBlur: Boolean = false,
+	val timeOfDay: Int? = null,
 ) {
 	val length: Int get() = end - start
 

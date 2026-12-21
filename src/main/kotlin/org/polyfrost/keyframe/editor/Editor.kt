@@ -331,6 +331,7 @@ object Editor {
 		Keyframe.playing = playing && !scrubbing
 		Keyframe.speed = speed
 		Keyframe.clipSpeed = clips.getOrNull(playingIndex)?.speed ?: 1f
+		Keyframe.timeOfDay = clips.getOrNull(playingIndex)?.timeOfDay
 		Voice.volumes = clips.getOrNull(playingIndex)?.volumes.orEmpty()
 		val cameraClip = clips.getOrNull(playingIndex)?.takeIf { detour == null }
 		FreeCamera.load(cameraClip?.camera.orEmpty(), cameraClip?.cameraEase ?: CameraEase.SMOOTH)

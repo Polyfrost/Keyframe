@@ -276,7 +276,7 @@ object Ffmpeg {
 		val streams = settings.audioStreams
 		fun label(name: String, stream: Int) = if (stream == 0) name else "${name}_$stream"
 		durations.indices.forEach { i ->
-			chains += "[$i:v]settb=AVTB,setpts=PTS-STARTPTS,fps=${settings.fps}[v$i]"
+			chains += "[$i:v]settb=AVTB,setpts=PTS-STARTPTS,fps=${settings.fps},settb=AVTB[v$i]"
 			for (s in 0 until streams) {
 				val input = if (streams == 1) "[$i:a]" else "[$i:a:$s]"
 				chains += "${input}aresample=$AUDIO_SAMPLE_RATE,asetpts=PTS-STARTPTS[${label("a$i", s)}]"

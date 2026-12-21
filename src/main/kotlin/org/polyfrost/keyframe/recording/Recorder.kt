@@ -438,14 +438,19 @@ object Recorder {
 	private fun split(path: Path, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
 		val clips = clipFile(path)
 		when {
-			lastClipTick < 0 && !hasRecording -> Files.deleteIfExists(path)
+			lastClipTick < 0 && !hasRecording -> {
+				Files.deleteIfExists(path)
+				Files.deleteIfExists(thumbnailFile(path))
+			}
 			lastClipTick < 0 -> {}
 			!hasRecording -> {
 				Files.createDirectories(clipsDirectory)
 				Files.move(path, clips, StandardCopyOption.REPLACE_EXISTING)
+				if (Files.exists(thumbnailFile(path))) Files.move(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
 			}
 			else -> {
 				Files.createDirectories(clipsDirectory)
+				if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
 				copyRecords(path, clips, protocol) { it.type != ReplayFile.MARKER && it.tick <= lastClipTick }
 				copyRecords(path, path, protocol) { it.type != ReplayFile.CLIP }
 			}

@@ -126,7 +126,7 @@ object EditorExport {
 			} catch (e: IOException) {
 				e.message ?: e.toString()
 			}
-			if (failure == null) clean(job)
+			if (failure == null) clean(job) else LOGGER.warn("Could not join the parts in {}: {}", job.parts, failure)
 			mc.execute {
 				if (failure == null) {
 					Notifications.send("Keyframe", "Saved ${output.fileName}. Click to open the folder", NotificationType.SUCCESS, onClick = Runnable { DesktopHelper.open(output.parent.toFile()) })

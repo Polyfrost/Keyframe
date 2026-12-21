@@ -32,7 +32,6 @@ import org.polyfrost.keyframe.compat.gameWindow
 import org.polyfrost.keyframe.compat.hasRenderedAllSections
 import org.polyfrost.keyframe.compat.open
 import org.polyfrost.keyframe.compat.tickRateManager
-import org.polyfrost.keyframe.compat.updateTitle
 *///?}
 //? if <1.21.11 {
 /*import org.polyfrost.keyframe.compat.GpuBuffer
@@ -153,14 +152,7 @@ object Export {
 		}
 		thread(name = "Keyframe Export", isDaemon = true) {
 			try {
-				var shown = -1
-				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot) { progress ->
-					val percent = (progress * 100).toInt()
-					if (percent != shown) {
-						shown = percent
-						mc.execute { mc.window.setTitle("Keyframe: installing ffmpeg $percent%") }
-					}
-				}
+				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
 				Files.createDirectories(settings.outputDir)
 				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, startTick, ffmpeg, nv12)
 				mc.execute { begin(session) }
@@ -402,7 +394,6 @@ object Export {
 		session.preview.draw(session.pixels, session.settings.width, session.settings.height, session.previewFrame, session.nv12 != null, lines)
 		session.previewDirty = true
 		session.previewDue = session.settings.preview
-		Minecraft.getInstance().window.setTitle("Keyframe: ${lines.joinToString(", ").take(100)}")
 
 		session.statusTime = now
 		session.statusFrames = session.captured
@@ -692,8 +683,6 @@ object Export {
 
 	private fun done(message: String, success: Boolean) {
 		busy = false
-		val mc = Minecraft.getInstance()
-		mc.execute { mc.updateTitle() }
 		report(message, success)
 	}
 

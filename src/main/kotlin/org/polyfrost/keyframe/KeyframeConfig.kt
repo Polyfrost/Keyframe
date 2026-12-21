@@ -206,6 +206,15 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 			if (container !in it.codec.containers) setOption("container") { container = it.codec.containers.first() }
 			false
 		}
+		addCallback<Boolean>("autoEncoder") { pickEncoder(auto = it); false }
+		addCallback<Container>("container") { pickEncoder(container = it); false }
+		addCallback<ColorFormat>("colorFormat") { pickEncoder(colorFormat = it); false }
+		addCallback<SizeTarget>("sizeTarget") { pickEncoder(sizeTarget = it); false }
+		listOf(
+			"width", "height", "fps", "keyframeInterval", "autoEncoder", "encoder", "quality", "colorFormat", "container", "sizeTarget",
+			"motionBlur", "blurSamples", "shutterAngle", "outputFolder", "audio", "hud", "showChat", "showScoreboard", "showBossBars",
+			"showTitles", "showActionBar", "showHotbar", "showNameTags", "showParticles", "preview", "extraArgs", "ffmpegPath",
+		).forEach { hideIf(it) { true } }
 	}
 
 	@OptIn(ExperimentalOneConfigUiApi::class)
@@ -228,8 +237,15 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		property.addMetadata("optionValues", supported)
 		property.addMetadata("optionLabels", supported.map { labels[it.ordinal] })
 		if (encoder !in supported) encoder = supported.first()
+		pickEncoder()
 		OptionWidgets.refresh(property)
 		settingsVersion++
+	}
+
+	private fun pickEncoder(auto: Boolean = autoEncoder, container: Container = this.container, colorFormat: ColorFormat = this.colorFormat, sizeTarget: SizeTarget = this.sizeTarget) {
+		if (!auto) return
+		val best = bestEncoder(supportedEncoders, container, colorFormat, sizeTarget != SizeTarget.BEST) ?: return
+		if (best != encoder) setOption("encoder") { encoder = best }
 	}
 
 	fun chosenEncoder(): VideoEncoder =

@@ -335,6 +335,9 @@ object LocalEvents {
 	private var muteUi = false
 
 	@JvmStatic
+	var modCue = false
+
+	@JvmStatic
 	fun <T> muted(block: () -> T): T = whileSet({ muteUi = it }, block)
 
 	@JvmStatic
@@ -359,7 +362,7 @@ object LocalEvents {
 
 	@JvmStatic
 	fun uiSound(instance: SoundInstance) {
-		if (instance.source != SoundSource.UI || mutes(instance) || Minecraft.getInstance().soundManager.getSoundEvent(instance.identifier) == null || !Recorder.writing) return
+		if (instance.source != SoundSource.UI && !modCue || mutes(instance) || Minecraft.getInstance().soundManager.getSoundEvent(instance.identifier) == null || !Recorder.writing) return
 		val sound = instance.identifier.toString()
 		val volume = instance.volume
 		if (instance is TickableSoundInstance || instance.isLooping) {
@@ -485,6 +488,9 @@ object LocalEvents {
 	private var muteUi = false
 
 	@JvmStatic
+	var modCue = false
+
+	@JvmStatic
 	fun <T> muted(block: () -> T): T = whileSet({ muteUi = it }, block)
 
 	private val watch = UiLoopWatch<SoundInstance>()
@@ -500,7 +506,7 @@ object LocalEvents {
 
 	@JvmStatic
 	fun uiSound(instance: SoundInstance) {
-		if (!Recorder.writing || !isUi(instance)) return
+		if (!Recorder.writing || !isUi(instance) && !modCue) return
 		val sound = instance.location.toString()
 		val volume = instance.volume
 		if (instance is TickableSoundInstance || instance.isLooping) {

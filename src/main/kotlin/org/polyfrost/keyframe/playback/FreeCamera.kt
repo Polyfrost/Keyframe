@@ -134,9 +134,9 @@ object FreeCamera {
 		current = null
 	}
 
-	fun frame(time: Double): CameraPose? {
+	fun frame(time: Double, view: CameraPose?): CameraPose? {
 		if (steering) CursorLock.motion(::look)
-		val pose = fly?.let(::move) ?: cameraPose(keys, ease, time)
+		val pose = fly?.let(::move) ?: cameraPose(keys, ease, time, view)
 		current = pose.takeIf { Keyframe.active }
 		return current
 	}

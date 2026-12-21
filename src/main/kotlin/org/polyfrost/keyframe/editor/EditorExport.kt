@@ -43,7 +43,9 @@ object EditorExport {
 
 	private var job: Job? = null
 
-	fun start(project: Project, base: ExportSettings): String? {
+	fun start(full: Project, base: ExportSettings): String? {
+		val project = cropped(full)
+		if (project.clips.isEmpty()) return "The export range is too short to render"
 		val seconds = totalTicks(project.clips).toDouble() / TICKS_PER_SECOND
 		val tracks = project.clips.flatMap { Editor.info(it)?.tracks.orEmpty() }.distinct()
 		val settings = base.copy(tracks = tracks).sizedTo(KeyframeConfig.sizeTarget.megabytes, seconds)

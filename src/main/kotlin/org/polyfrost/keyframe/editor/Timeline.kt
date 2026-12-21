@@ -84,8 +84,42 @@ data class TimelineTitle(
 	)
 }
 
-data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList()) {
-	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() })
+data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList(), val range: Clip? = null) {
+	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() }, range)
+}
+
+internal fun exportRange(project: Project): Clip {
+	val total = totalTicks(project.clips)
+	val range = project.range ?: return Clip(0, total)
+	val start = Math.clamp(range.start.toLong(), 0, total)
+	val end = Math.clamp(range.end.toLong(), 0, total)
+	return if (start < end) Clip(start, end) else Clip(0, total)
+}
+
+internal fun cropped(project: Project): Project {
+	val clips = project.clips
+	val range = exportRange(project)
+	if (clips.isEmpty() || range == Clip(0, totalTicks(clips))) return project
+	val starts = starts(clips)
+	val first = locate(clips, range.start)!!.index
+	val last = locate(clips, range.end - 1)!!.index
+	val kept = (first..last).map { i ->
+		val clip = clips[i]
+		val from = if (i == first) range.start - starts[i] else 0
+		val to = if (i == last) range.end - starts[i] else clip.duration
+		val whole = to >= clip.duration
+		clip.copy(
+			start = clip.sourceTick(from),
+			end = clip.sourceTick(to),
+			fadeIn = if (from == 0) clip.fadeIn else 0,
+			fadeOut = if (whole) clip.fadeOut else 0,
+			crossfade = if (whole) clip.crossfade else 0,
+		)
+	}.filter { it.length > 0 }
+	val titles = project.titles.filter { it.end > range.start && it.start < range.end }.map {
+		it.copy(start = maxOf(it.start, range.start) - range.start, end = minOf(it.end, range.end) - range.start)
+	}
+	return Project(kept, titles)
 }
 
 internal data class Located(val index: Int, val offset: Int)

@@ -45,6 +45,19 @@ class TimelineTest {
 	}
 
 	@Test
+	fun croppingKeepsOnlyTheExportRange() {
+		val title = TimelineTitle("t", 90, 130)
+		val project = Project(listOf(a.copy(fadeIn = 5, fadeOut = 5), b.copy(fadeOut = 5)), listOf(title), Clip(80, 120))
+		val result = cropped(project)
+		assertEquals(listOf(TimelineClip("a", 180, 200, fadeIn = 0, fadeOut = 5), TimelineClip("b", 0, 20)), result.clips)
+		assertEquals(listOf(title.copy(start = 10, end = 40)), result.titles)
+		assertEquals(40, totalTicks(result.clips))
+		assertEquals(project.copy(range = Clip(0, 150)).clips, cropped(project.copy(range = Clip(0, 150))).clips)
+		assertEquals(Clip(0, 150), exportRange(project.copy(range = Clip(120, 120))))
+		assertEquals(Clip(80, 150), exportRange(project.copy(range = Clip(80, 999))))
+	}
+
+	@Test
 	fun bladePreviewSitsWhereTheSplitLands() {
 		val clips = listOf(a, a.copy(speed = 0.25f))
 		val layout = Layout(clips, emptyList(), 3f, 10f, 0f, 0f, 5f, 20f, 4f)

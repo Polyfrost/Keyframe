@@ -342,7 +342,9 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_S -> Editor.cutAt(Editor.playhead)
 			InputConstants.KEY_T -> Editor.addTitle()
 			InputConstants.KEY_F -> Editor.toggleFlying()
-			InputConstants.KEY_I -> Editor.addCameraKey()
+			InputConstants.KEY_I -> if (shift) Editor.markIn() else Editor.addCameraKey()
+			InputConstants.KEY_O -> if (shift) Editor.markOut() else return false
+			InputConstants.KEY_X -> if (shift) Editor.clearRange() else return false
 			InputConstants.KEY_LBRACKET -> Editor.previousKey()
 			InputConstants.KEY_RBRACKET -> Editor.nextKey()
 			InputConstants.KEY_C, InputConstants.KEY_B -> Editor.blade = true
@@ -873,7 +875,7 @@ internal fun ExportFooter() {
 	val problem = Editor.exportProblem
 	Crossfade(problem, Modifier.padding(vertical = PANEL_GAP), tween(FADE_MILLIS)) {
 		Label(
-			it ?: "${Editor.exportWidth} × ${Editor.exportHeight}, ${formatTime(Editor.total)} long",
+			it ?: "${Editor.exportWidth} × ${Editor.exportHeight}, ${formatTime(Editor.exportRange.end - Editor.exportRange.start)} long",
 			color = if (it != null) theme.textColor else muted(),
 			size = 12.sp,
 			lines = 2,

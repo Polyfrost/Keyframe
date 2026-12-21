@@ -78,6 +78,7 @@ import org.polyfrost.keyframe.compat.hasShiftDown
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
 *///?}
+import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.Thumbnail
 import org.polyfrost.keyframe.recording.Thumbnails
@@ -394,6 +395,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 					}
 					drawCrossfades(layout, accent)
 					drawCameraLane(layout, Editor.selectedKey, selection.value, accent, secondary)
+					if (Editor.project.range != null) drawExportRange(layout, Editor.exportRange, accent)
 					band?.let {
 						drawRect(accent.copy(alpha = 0.2f), Offset(it.start, layout.clipTop), Size(it.endInclusive - it.start, size.height - layout.clipTop))
 					}
@@ -659,6 +661,15 @@ private fun DrawScope.drawCameraLane(layout: Layout, selected: KeyRef?, highligh
 			if (isSelected) drawPath(diamond, Color.White.copy(alpha = highlight), style = Stroke(1.dp.toPx()))
 		}
 	}
+}
+
+private fun DrawScope.drawExportRange(layout: Layout, range: Clip, accent: Color) {
+	val from = range.start * layout.pixelsPerTick
+	val to = range.end * layout.pixelsPerTick
+	val shade = Color.Black.copy(alpha = 0.4f)
+	drawRect(shade, size = Size(from, size.height))
+	drawRect(shade, Offset(to, 0f), Size(size.width - to, size.height))
+	drawRect(accent, Offset(from, 0f), Size(to - from, 3.dp.toPx()))
 }
 
 private fun DrawScope.drawCrossfades(layout: Layout, accent: Color) {

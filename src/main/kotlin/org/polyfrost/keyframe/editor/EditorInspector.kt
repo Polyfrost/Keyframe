@@ -323,6 +323,9 @@ private fun entries(menu: ContextMenu): List<MenuEntry> = when {
 		MenuEntry("Add a camera keyframe at the playhead", KEYFRAME_ICON, Editor.clips.isNotEmpty()) { Editor.addCameraKey() },
 		MenuEntry("Paste", "clipboard", Editor.canPaste) { Editor.paste() },
 		MenuEntry("Cut out menus", "eye-off", Editor.hasMenuTime) { Editor.removeMenus() },
+		MenuEntry("Set export start here", null, Editor.clips.isNotEmpty()) { Editor.markIn(menu.time) },
+		MenuEntry("Set export end here", null, Editor.clips.isNotEmpty()) { Editor.markOut(menu.time) },
+		MenuEntry("Clear export range", null, Editor.project.range != null) { Editor.clearRange() },
 	)
 }
 

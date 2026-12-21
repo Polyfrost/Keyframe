@@ -218,6 +218,7 @@ object Editor {
 	val scroll = ScrollState(0)
 
 	val total: Int get() = totalTicks(clips)
+	val exportRange: Clip get() = exportRange(project)
 	val canExport: Boolean get() = clips.isNotEmpty() && exportProblem == null
 
 	private val recordings: Path get() = Recorder.directory
@@ -592,6 +593,24 @@ object Editor {
 		if (titles == before) return
 		history.push(project.copy(titles = before))
 		afterEdit()
+	}
+
+	fun markIn(at: Int = playhead) {
+		val end = exportRange.end
+		setRange(Clip(at, if (end > at) end else total))
+	}
+
+	fun markOut(at: Int = playhead) {
+		val start = exportRange.start
+		setRange(Clip(if (start < at) start else 0, at))
+	}
+
+	fun clearRange() = commit(project.copy(range = null))
+
+	private fun setRange(range: Clip) {
+		val end = minOf(range.end, total)
+		if (range.start >= end) return
+		commit(project.copy(range = Clip(range.start, end).takeIf { it != Clip(0, total) }))
 	}
 
 	fun trimToPlayhead(atEnd: Boolean) {

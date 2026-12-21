@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -243,12 +245,17 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 	val clipShape = OneConfigTheme.current.backgroundShape.concentric(PANEL_PADDING)
 	BoxWithConstraints(modifier.clip(clipShape)) {
 		val density = LocalDensity.current
-		val total = maxOf(Editor.total, 1)
+		val project by remember {
+			derivedStateOf(structuralEqualityPolicy()) {
+				Editor.project.let { it.copy(titles = it.titles.map { title -> TimelineTitle(title.text, title.start, title.end) }) }
+			}
+		}
+		val total = maxOf(totalTicks(project.clips), 1)
 		val viewportPx = with(density) { maxWidth.toPx() }
 		val zoom by animateFloatAsState(Editor.zoom, panelMotion())
 		val pixelsPerTick = viewportPx / total * zoom
 		val layout = with(density) {
-			Layout(Editor.clips, Editor.titles, pixelsPerTick, RULER_HEIGHT.toPx(), TITLE_LANE.toPx(), CAMERA_LANE.toPx(), EDGE_GRAB.toPx(), GRIP_HEIGHT.toPx(), KEY_GRAB.toPx())
+			Layout(project.clips, project.titles, pixelsPerTick, RULER_HEIGHT.toPx(), TITLE_LANE.toPx(), CAMERA_LANE.toPx(), EDGE_GRAB.toPx(), GRIP_HEIGHT.toPx(), KEY_GRAB.toPx())
 		}
 		val current by rememberUpdatedState(layout)
 		var dragging by remember { mutableStateOf<Int?>(null) }
@@ -395,7 +402,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 					}
 					drawCrossfades(layout, accent)
 					drawCameraLane(layout, Editor.selectedKey, selection.value, accent, secondary)
-					if (Editor.project.range != null) drawExportRange(layout, Editor.exportRange, accent)
+					if (project.range != null) drawExportRange(layout, exportRange(project), accent)
 					band?.let {
 						drawRect(accent.copy(alpha = 0.2f), Offset(it.start, layout.clipTop), Size(it.endInclusive - it.start, size.height - layout.clipTop))
 					}

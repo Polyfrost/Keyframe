@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -240,8 +241,19 @@ private fun TitleSlider(index: Int, value: Float, range: ClosedFloatingPointRang
 @Composable
 private fun TitleInspector(index: Int, title: TimelineTitle) {
 	SmallHeading("Text")
-	TextInput(title.text, Modifier.fillMaxWidth(), filter = { it.take(MAX_TITLE_LENGTH) }) { text ->
-		Editor.changeTitle(index) { it.copy(text = text) }
+	var before by remember { mutableStateOf<List<TimelineTitle>?>(null) }
+	DisposableEffect(Unit) { onDispose { before?.let(Editor::finishTitleEdit) } }
+	TextInput(
+		title.text,
+		Modifier.fillMaxWidth(),
+		filter = { it.take(MAX_TITLE_LENGTH) },
+		onChange = { text ->
+			if (before == null) before = Editor.titles
+			Editor.previewTitles(Editor.titles.toMutableList().apply { set(index, this[index].copy(text = text)) })
+		},
+	) { text ->
+		before?.let(Editor::finishTitleEdit)
+		before = null
 		text
 	}
 	SmallHeading("Position")

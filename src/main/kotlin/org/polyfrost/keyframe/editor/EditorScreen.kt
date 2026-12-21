@@ -957,6 +957,7 @@ internal fun TextInput(
 	unit: String? = null,
 	focusNow: Boolean = false,
 	filter: (String) -> String = { it },
+	onChange: ((String) -> Unit)? = null,
 	commit: (String) -> String,
 ) {
 	val theme = OneConfigTheme.current
@@ -965,6 +966,7 @@ internal fun TextInput(
 	val requester = remember { FocusRequester() }
 	var field by remember { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
 	var focused by remember { mutableStateOf(false) }
+	var original by remember { mutableStateOf(value) }
 	if (focusNow) LaunchedEffect(Unit) { requester.requestFocus() }
 	Row(
 		modifier.height(CONTROL_HEIGHT)
@@ -977,11 +979,16 @@ internal fun TextInput(
 	) {
 		BasicTextField(
 			field,
-			{ field = it.copy(text = filter(it.text)) },
+			{
+				val text = filter(it.text)
+				if (text != field.text) onChange?.invoke(text)
+				field = it.copy(text = text)
+			},
 			Modifier.weight(1f)
 				.focusRequester(requester)
 				.trackTextInputFocus()
 				.onFocusChanged {
+					if (!focused && it.isFocused) original = value
 					if (focused && !it.isFocused) field = TextFieldValue(commit(field.text))
 					focused = it.isFocused
 				}
@@ -990,7 +997,8 @@ internal fun TextInput(
 					when (it.key) {
 						Key.Enter, Key.NumPadEnter -> focus.clearFocus()
 						Key.Escape -> {
-							field = TextFieldValue(value)
+							field = TextFieldValue(original)
+							onChange?.invoke(original)
 							focus.clearFocus()
 						}
 						else -> return@onPreviewKeyEvent false

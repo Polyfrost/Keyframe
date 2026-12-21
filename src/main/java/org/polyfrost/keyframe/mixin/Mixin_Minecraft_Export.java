@@ -46,7 +46,7 @@ public abstract class Mixin_Minecraft_Export {
 		at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;acquireNextTexture()V")
 	)
 	private boolean keyframe$acquireSurface(GpuSurface surface) {
-		return Export.acquireSurface() || surface.isAcquired();
+		return Export.acquireSurface();
 	}
 
 	@WrapOperation(

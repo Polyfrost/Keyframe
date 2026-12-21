@@ -35,11 +35,11 @@ data class CameraPose(
 data class CameraKey(val tick: Int, val pose: CameraPose, val player: Boolean = false, val ease: KeyEase = KeyEase.AUTO)
 
 enum class KeyEase(val label: String) {
-	AUTO("Auto"),
+	AUTO("Linear"),
 	IN("Ease in"),
 	OUT("Ease out"),
 	IN_OUT("Ease in/out"),
-	HOLD("Hold");
+	HOLD("Cut");
 
 	fun apply(t: Double): Double = when (this) {
 		AUTO -> t

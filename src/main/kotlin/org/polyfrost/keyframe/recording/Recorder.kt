@@ -284,7 +284,7 @@ object Recorder {
 	fun writeVoice(stream: Int, pcm: ShortArray?, stereo: Boolean, position: VoicePosition? = null, track: String = VOICE_CHAT_TRACK) {
 		val writer = writer ?: return
 		if (pcm == null || pcm.all { it == 0.toShort() }) return
-		if (track == VOICE_CHAT_TRACK && !KeyframeConfig.recordVoice) return
+		if ((track == VOICE_CHAT_TRACK || track == OWN_VOICE_TRACK) && !KeyframeConfig.recordVoice) return
 		val tick = currentTick
 		val opus = OpusFrames.encode(stream, pcm, stereo) ?: return
 		writer.write(ReplayFile.VOICE, tick, encodeVoice(VoiceFrame(stream, track, stereo, position, opus)))

@@ -307,6 +307,9 @@ abstract class KeyframeCore {
 	val rolling: Boolean
 		get() = session?.let { it.preview && it.tick < it.rollTo } == true
 
+	val quietLeadIn: Boolean
+		get() = session?.let { it.export?.quietLeadIn == true && it.tick < it.clip.start } == true
+
 	val canRewind: Boolean
 		get() = session?.let { !it.worldChanged || it.checkpoints.any { checkpoint -> checkpoint.tick < it.tick } || fileWorld(it, it.tick - 1) != null } == true
 
@@ -617,7 +620,7 @@ abstract class KeyframeCore {
 			return
 		}
 
-		if (settled) LocalEvents.settleLoops()
+		if (settled && !quietLeadIn) LocalEvents.settleLoops()
 
 		if (session.preview) {
 			if (session.settle > 0) session.settle--

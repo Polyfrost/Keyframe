@@ -380,7 +380,7 @@ object LocalEvents {
 	fun forgetLoops() = watch.clear()
 
 	@JvmStatic
-	fun mutes(instance: SoundInstance): Boolean = Keyframe.silentExport || Keyframe.rolling ||
+	fun mutes(instance: SoundInstance): Boolean = Keyframe.silentExport || Keyframe.rolling || Keyframe.quietLeadIn ||
 		Keyframe.active && instance.source == SoundSource.UI && instance !is ReplayedUiSound && (muteUi || !Keyframe.previewing)
 
 	fun settleLoops() = loops.settle()
@@ -529,7 +529,7 @@ object LocalEvents {
 	fun forgetLoops() = watch.clear()
 
 	@JvmStatic
-	fun mutes(instance: SoundInstance): Boolean = Keyframe.silentExport || Keyframe.rolling ||
+	fun mutes(instance: SoundInstance): Boolean = Keyframe.silentExport || Keyframe.rolling || Keyframe.quietLeadIn ||
 		Keyframe.active && instance !is ReplayedUiSound && isUi(instance) && (muteUi || !Keyframe.previewing)
 
 	fun settleLoops() = loops.settle()

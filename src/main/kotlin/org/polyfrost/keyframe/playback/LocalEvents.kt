@@ -387,6 +387,11 @@ object LocalEvents {
 
 	fun clearLoops() = loops.clear()
 
+	fun stopWorldSounds() {
+		val sounds = Minecraft.getInstance().soundManager
+		SoundSource.entries.filter { it != SoundSource.UI && it != SoundSource.MUSIC && it != SoundSource.MASTER }.forEach { sounds.stop(null, it) }
+	}
+
 	@JvmStatic
 	fun levelEvent(type: Int, pos: BlockPos, data: Int) = write(LocalLevelEvent(type, pos.asLong(), data))
 
@@ -530,6 +535,8 @@ object LocalEvents {
 	fun settleLoops() = loops.settle()
 
 	fun clearLoops() = loops.clear()
+
+	fun stopWorldSounds() {}
 
 	@JvmStatic
 	fun levelEvent(type: Int, pos: BlockPos, data: Int) = write(LocalLevelEvent(type, pos.toLong(), data))

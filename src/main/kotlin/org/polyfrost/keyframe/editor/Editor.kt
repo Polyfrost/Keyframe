@@ -35,6 +35,7 @@ import org.polyfrost.keyframe.export.formatProblem
 import org.polyfrost.keyframe.export.hideHome
 import org.polyfrost.keyframe.playback.FreeCamera
 import org.polyfrost.keyframe.playback.Keyframe
+import org.polyfrost.keyframe.playback.LocalEvents
 import org.polyfrost.keyframe.playback.Voice
 import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.HighlightKind
@@ -402,7 +403,11 @@ object Editor {
 		val time = start + clip.timelineOffset(Keyframe.tick)
 		when {
 			Keyframe.tick < clip.end && time < next -> playhead = time
-			playingIndex < clips.lastIndex -> seek(next)
+			playingIndex < clips.lastIndex -> {
+				val after = clips[playingIndex + 1]
+				if (after.file != clip.file || after.start != clip.end) LocalEvents.stopWorldSounds()
+				seek(next)
+			}
 			else -> {
 				playhead = total
 				play(false)

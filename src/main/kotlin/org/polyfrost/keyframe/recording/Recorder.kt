@@ -111,6 +111,9 @@ object Recorder {
 	var recording = false
 		private set
 
+	var paused = false
+		private set
+
 	val writing: Boolean
 		get() = writer != null
 
@@ -307,7 +310,6 @@ object Recorder {
 	@Synchronized
 	fun marker(kind: Byte) {
 		val writer = writer ?: return
-		hasRecording = true
 		writer.write(ReplayFile.MARKER, currentTick, byteArrayOf(kind))
 	}
 
@@ -315,8 +317,26 @@ object Recorder {
 	fun toggle() {
 		if (writer == null) return
 		recording = !recording
+		paused = false
+		if (!recording) hasRecording = true
 		marker(if (recording) ReplayFile.MARKER_START else ReplayFile.MARKER_STOP)
 		if (!recording && connection == null) finish()
+	}
+
+	@Synchronized
+	fun togglePause() {
+		if (writer == null || !recording) return
+		paused = !paused
+		marker(if (paused) ReplayFile.MARKER_PAUSE else ReplayFile.MARKER_RESUME)
+	}
+
+	@Synchronized
+	fun cancel() {
+		if (writer == null || !recording) return
+		recording = false
+		paused = false
+		marker(ReplayFile.MARKER_CANCEL)
+		if (connection == null) finish()
 	}
 
 	@Synchronized
@@ -381,8 +401,12 @@ object Recorder {
 	@JvmOverloads
 	fun finish(wait: Boolean = true) {
 		val writer = writer ?: return
-		if (recording) marker(ReplayFile.MARKER_STOP)
+		if (recording) {
+			marker(ReplayFile.MARKER_STOP)
+			hasRecording = true
+		}
 		recording = false
+		paused = false
 		writeHeldClips()
 		ExternalAudio.stop()
 		this.writer = null

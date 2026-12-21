@@ -437,6 +437,7 @@ object Editor {
 
 	fun shuttleForward() {
 		if (clips.isEmpty()) return
+		if (reversing && speed > 1) return run { speed /= 2 }
 		speed = if (playing) minOf(speed * 2, MAX_SHUTTLE) else 1
 		reversing = false
 		if (!playing && playhead >= total) seek(0)
@@ -445,6 +446,7 @@ object Editor {
 
 	fun shuttleBack() {
 		if (clips.isEmpty()) return
+		if (playing && speed > 1) return run { speed /= 2 }
 		speed = if (reversing) minOf(speed * 2, MAX_SHUTTLE) else 1
 		play(false)
 		reversing = true

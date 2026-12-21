@@ -117,6 +117,9 @@ object Recorder {
 	val writing: Boolean
 		get() = writer != null
 
+	internal val file: Path?
+		get() = path.takeIf { writer != null }
+
 	@Synchronized
 	@JvmOverloads
 	fun open(connection: Connection, profile: GameProfile, server: String? = null) {

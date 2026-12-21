@@ -167,6 +167,7 @@ import org.polyfrost.compose.minecraft.screen.ComposeScreen
 private const val PLAY_ICON = "/assets/keyframe/ico/play.svg"
 private const val PAUSE_ICON = "/assets/keyframe/ico/pause.svg"
 private const val CAMERA_ICON = "/assets/keyframe/ico/camera.svg"
+private const val GRID_ICON = "/assets/keyframe/ico/grid.svg"
 internal const val KEYFRAME_ICON = "/assets/keyframe/ico/keyframe.svg"
 private val FLY_KEYS = setOf(
 	InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D,
@@ -753,6 +754,7 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 				},
 			contentAlignment = Alignment.Center,
 		) {
+			if (Editor.guides && Editor.live) FrameGuides(Modifier.fillMaxSize())
 			TitleHandles(crop.aspect, Modifier.fillMaxSize())
 			val message = when {
 				Editor.clips.isEmpty() -> "Add a recording to start editing"
@@ -805,6 +807,21 @@ private suspend fun PointerInputScope.flyGestures(focus: FocusRequester) {
 			}
 			change.consume()
 		}
+	}
+}
+
+@Composable
+private fun FrameGuides(modifier: Modifier) {
+	Canvas(modifier) {
+		val line = 1.dp.toPx()
+		val third = Color.White.copy(alpha = 0.4f)
+		for (at in listOf(1f / 3, 2f / 3)) {
+			drawLine(third, Offset(size.width * at, 0f), Offset(size.width * at, size.height), line)
+			drawLine(third, Offset(0f, size.height * at), Offset(size.width, size.height * at), line)
+		}
+		val arm = 8.dp.toPx()
+		drawLine(Color.White.copy(alpha = 0.7f), center - Offset(arm, 0f), center + Offset(arm, 0f), line)
+		drawLine(Color.White.copy(alpha = 0.7f), center - Offset(0f, arm), center + Offset(0f, arm), line)
 	}
 }
 
@@ -1031,6 +1048,9 @@ internal fun EditTools() {
 		}
 		Tooltip({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", lines = 3) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
+		}
+		Tooltip({ Label("Show rule-of-thirds and center guides on the preview. They never show up in exports", lines = 2) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Guides", GRID_ICON, primary = Editor.guides) { Editor.guides = !Editor.guides }
 		}
 	}
 }

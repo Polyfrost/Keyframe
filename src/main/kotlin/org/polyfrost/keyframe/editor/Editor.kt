@@ -190,6 +190,7 @@ object Editor {
 	var blade by mutableStateOf(false)
 	var deleting by mutableStateOf<List<RecordingInfo>?>(null)
 	var shortcuts by mutableStateOf(false)
+	var guides by mutableStateOf(false)
 	var libraryTab by mutableStateOf(LibraryTab.ALL)
 	internal var clipFilter by mutableStateOf(ClipFilter.ALL)
 	var worldFilter by mutableStateOf<String?>(null)

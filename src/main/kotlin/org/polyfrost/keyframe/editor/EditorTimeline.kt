@@ -95,7 +95,6 @@ private val TITLE_LANE = 20.dp
 private val CAMERA_LANE = 16.dp
 private val KEY_SIZE = 9.dp
 private val KEY_GRAB = 6.dp
-private val CAMERA_COLOR = Color(0xFFE0A33A)
 private val CLIP_GAP = 2.dp
 private val GRIP_HEIGHT = 22.dp
 private val MENU_FLOOR = 2.dp
@@ -651,7 +650,7 @@ private fun DrawScope.drawCameraLane(layout: Layout, selected: KeyRef?, highligh
 		val edges = listOf(left) + keys.map { layout.keyX(clipIndex, it.tick) } + right
 		for (i in 0 until edges.lastIndex) {
 			val player = if (i == 0) keys.first().player else keys[i - 1].player
-			if (!player) drawLine(CAMERA_COLOR.copy(alpha = 0.45f), Offset(edges[i], middle), Offset(edges[i + 1], middle), 2.dp.toPx())
+			if (!player) drawLine(accent.copy(alpha = 0.45f), Offset(edges[i], middle), Offset(edges[i + 1], middle), 2.dp.toPx())
 		}
 		shown.forEach { (keyIndex, key) ->
 			val x = layout.keyX(clipIndex, key.tick)
@@ -663,8 +662,7 @@ private fun DrawScope.drawCameraLane(layout: Layout, selected: KeyRef?, highligh
 				lineTo(x - half, middle)
 				close()
 			}
-			val color = if (isSelected) lerp(CAMERA_COLOR, accent, highlight) else CAMERA_COLOR
-			drawPath(diamond, color, style = if (key.player) Stroke(2.dp.toPx()) else Fill)
+			drawPath(diamond, accent, style = if (key.player) Stroke(2.dp.toPx()) else Fill)
 			if (isSelected) drawPath(diamond, Color.White.copy(alpha = highlight), style = Stroke(1.dp.toPx()))
 		}
 	}

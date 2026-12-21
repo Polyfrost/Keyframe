@@ -277,7 +277,13 @@ internal class ChangedPayload {
 internal fun <N> flattened(nodes: List<N>, children: (N) -> List<N>): List<N> =
 	nodes.flatMap { listOf(it) + flattened(children(it), children) }
 
-internal fun redactCommand(text: String): String = if (text.startsWith("/")) "/" else text
+private val AUTH_COMMANDS = setOf("login", "l", "log", "register", "reg", "changepassword", "changepw", "cp", "unregister", "unreg", "premium")
+
+internal fun redactCommand(text: String): String {
+	if (!text.startsWith("/")) return text
+	val name = text.substring(1).substringBefore(' ')
+	return if (name.lowercase().substringAfter(':') in AUTH_COMMANDS) text.substring(0, minOf(text.length, name.length + 2)) else text
+}
 
 internal fun construct(type: Class<*>, context: List<Any>): Any? {
 	if (Modifier.isAbstract(type.modifiers)) return null

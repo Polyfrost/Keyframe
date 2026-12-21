@@ -14,7 +14,10 @@ import kotlin.test.assertTrue
 class ScreenReplayTest {
 	@Test
 	fun commandsAreRedacted() {
-		assertEquals("/", redactCommand("/login hunter2"))
+		assertEquals("/login ", redactCommand("/login hunter2"))
+		assertEquals("/authme:reg ", redactCommand("/authme:reg a a"))
+		assertEquals("/L", redactCommand("/L"))
+		assertEquals("/gamemode creative", redactCommand("/gamemode creative"))
 		assertEquals("hello /there", redactCommand("hello /there"))
 	}
 

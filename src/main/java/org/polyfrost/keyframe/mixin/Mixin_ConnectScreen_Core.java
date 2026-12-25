@@ -1,25 +1,18 @@
 package org.polyfrost.keyframe.mixin;
 
 //? if >1.8.9 {
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.TransferState;
-import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import org.polyfrost.keyframe.playback.Keyframe;
-import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ConnectScreen.class)
 abstract class Mixin_ConnectScreen_Core {
-	@WrapMethod(method = "startConnecting")
-	private static void keyframe$gateConnect(Screen parent, Minecraft minecraft, ServerAddress address, ServerData data, boolean quickPlay, @Nullable TransferState transfer, Operation<Void> original) {
-		if (!Keyframe.INSTANCE.getActive()) {
-			original.call(parent, minecraft, address, data, quickPlay, transfer);
-		}
+	@Inject(method = "startConnecting", at = @At("HEAD"), cancellable = true, order = 1100)
+	private static void keyframe$gateConnect(CallbackInfo ci) {
+		if (Keyframe.INSTANCE.getActive()) ci.cancel();
 	}
 }
 //?}

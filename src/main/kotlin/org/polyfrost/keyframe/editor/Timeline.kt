@@ -25,6 +25,8 @@ data class TimelineClip(
 ) {
 	val length: Int get() = end - start
 
+	val lastPlayable: Int get() = maxOf(end - 1, start)
+
 	val duration: Int get() = if (speed == 1f) length else ceil(length / speed.toDouble()).toInt()
 
 	fun sourceTick(offset: Int): Int = start + Math.clamp((offset * speed.toDouble()).toLong(), 0, length)
@@ -36,7 +38,7 @@ data class TimelineClip(
 	internal fun normalized(): TimelineClip = copy(
 		speed = if (speed in SPEEDS) speed else 1f,
 		volumes = volumes ?: emptyMap(),
-		camera = camera.orEmpty().filter { it.pose != null }.sortedBy { it.tick },
+		camera = camera.orEmpty().filter { it.pose != null }.map { if (it.ease == null) it.copy(ease = KeyEase.AUTO) else it }.sortedBy { it.tick },
 		cameraEase = cameraEase ?: CameraEase.SMOOTH,
 	)
 }
@@ -84,8 +86,42 @@ data class TimelineTitle(
 	)
 }
 
-data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList()) {
-	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() })
+data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList(), val range: Clip? = null) {
+	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() }, range)
+}
+
+internal fun exportRange(project: Project): Clip {
+	val total = totalTicks(project.clips)
+	val range = project.range ?: return Clip(0, total)
+	val start = Math.clamp(range.start.toLong(), 0, total)
+	val end = Math.clamp(range.end.toLong(), 0, total)
+	return if (start < end) Clip(start, end) else Clip(0, total)
+}
+
+internal fun cropped(project: Project): Project {
+	val clips = project.clips
+	val range = exportRange(project)
+	if (clips.isEmpty() || range == Clip(0, totalTicks(clips))) return project
+	val starts = starts(clips)
+	val first = locate(clips, range.start)!!.index
+	val last = locate(clips, range.end - 1)!!.index
+	val kept = (first..last).map { i ->
+		val clip = clips[i]
+		val from = if (i == first) range.start - starts[i] else 0
+		val to = if (i == last) range.end - starts[i] else clip.duration
+		val whole = to >= clip.duration
+		clip.copy(
+			start = clip.sourceTick(from),
+			end = clip.sourceTick(to),
+			fadeIn = if (from == 0) clip.fadeIn else 0,
+			fadeOut = if (whole) clip.fadeOut else 0,
+			crossfade = if (whole) clip.crossfade else 0,
+		)
+	}.filter { it.length > 0 }
+	val titles = project.titles.filter { it.end > range.start && it.start < range.end }.map {
+		it.copy(start = maxOf(it.start, range.start) - range.start, end = minOf(it.end, range.end) - range.start)
+	}
+	return Project(kept, titles)
 }
 
 internal data class Located(val index: Int, val offset: Int)
@@ -118,6 +154,27 @@ internal fun split(clips: List<TimelineClip>, time: Int): List<TimelineClip> {
 	val cut = clip.sourceTick(offset)
 	if (cut <= clip.start || cut >= clip.end) return clips
 	return clips.take(index) + clip.copy(end = cut, fadeOut = 0, crossfade = 0) + clip.copy(start = cut, fadeIn = 0) + clips.drop(index + 1)
+}
+
+internal fun linkedCamera(clips: List<TimelineClip>, index: Int): List<CameraKey> {
+	fun joined(i: Int) = clips[i].file == clips[i + 1].file && clips[i].end == clips[i + 1].start
+	var first = index
+	while (first > 0 && joined(first - 1)) first--
+	var last = index
+	while (last < clips.lastIndex && joined(last)) last++
+	val clip = clips[index]
+	val span = clips[first].start..clips[last].end
+	val linked = if (first == last) clip.camera else {
+		(clip.shownCamera + (first..last).filter { it != index }.flatMap { clips[it].shownCamera } + clip.camera.filter { it.tick !in span })
+			.distinctBy { it.tick }.sortedBy { it.tick }
+	}
+	val head = linked.firstOrNull() ?: return linked
+	val before = clips.getOrNull(first - 1)
+	if (before == null || before.cameraEase != CameraEase.MOMENTUM || clip.cameraEase != CameraEase.MOMENTUM || head.player || head.tick < span.first) return linked
+	val beforeKeys = linkedCamera(clips, first - 1)
+	val exit = minOf(before.end, beforeKeys.lastOrNull()?.tick ?: return linked).toDouble()
+	val velocity = cameraVelocity(beforeKeys, CameraEase.MOMENTUM, exit, before.speed / clips[first].speed.toDouble()) ?: return linked
+	return listOf(head.copy(velocity = velocity)) + linked.drop(1)
 }
 
 internal fun withoutSpans(clip: TimelineClip, spans: List<Clip>): List<TimelineClip> {

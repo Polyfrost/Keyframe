@@ -1,8 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
 //? if >1.8.9 {
-//? if >=26.2
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.DeltaTracker;
@@ -26,6 +24,12 @@ import org.polyfrost.keyframe.export.PreviewFrame;
 import org.polyfrost.keyframe.editor.TitleOverlay;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+//? if <1.21.11
+/*import org.polyfrost.keyframe.export.PreviewTexture;*/
+//? if >=26.2 || <1.21.11 {
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+//?}
 
 //? if >=26.2 {
 @Mixin(Gui.class)
@@ -33,11 +37,9 @@ import org.spongepowered.asm.mixin.injection.At;
 /*@Mixin(GameRenderer.class)*/
 abstract class Mixin_Gui_Editor {
 	//? if >=26.2 {
-	@WrapMethod(method = "setScreen")
-	private void keyframe$gateScreen(Screen screen, Operation<Void> original) {
-		if (Keyframe.INSTANCE.allowsScreen(screen)) {
-			original.call(screen);
-		}
+	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, order = 1100)
+	private void keyframe$gateScreen(Screen screen, CallbackInfo ci) {
+		if (!Keyframe.INSTANCE.allowsScreen(screen)) ci.cancel();
 	}
 
 	//?}
@@ -104,5 +106,15 @@ abstract class Mixin_Gui_Editor {
 			if (Export.renderHud()) original.call(toasts, graphics);
 		});
 	}
+
+	//? if <1.21.11 {
+	/*@Inject(
+		method = "render(Lnet/minecraft/client/DeltaTracker;Z)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderLevel(Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER)
+	)
+	private void keyframe$captureRecordingThumbnail(CallbackInfo ci) {
+		PreviewTexture.captureRecording();
+	}
+	*///?}
 }
 //?}

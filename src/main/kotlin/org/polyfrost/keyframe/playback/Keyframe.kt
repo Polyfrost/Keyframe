@@ -64,6 +64,7 @@ import net.minecraft.client.multiplayer.chat.GuiMessageTag
 //?} else {
 /*import net.minecraft.client.GuiMessage
 *///?}
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.minecraft.client.multiplayer.chat.ChatListener
 import net.minecraft.network.chat.ChatType
 import net.minecraft.network.chat.PlayerChatMessage
@@ -106,6 +107,14 @@ object Keyframe : KeyframeCore() {
 	override val blockedConfig by lazy { packetIds(ConfigurationProtocols.CLIENTBOUND_TEMPLATE.details(), BLOCKED_TYPES) }
 	override val blockedPlay by lazy { playIds(BLOCKED_TYPES) }
 	override val loginPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_LOGIN)) }
+	override val chunkPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT, GamePacketTypes.CLIENTBOUND_CHUNK_BATCH_START)) }
+	override val spawnPlay by lazy {
+		//? if >=1.21.11 {
+		playIds(setOf(GamePacketTypes.CLIENTBOUND_ADD_ENTITY))
+		//?} else
+		//playIds(setOf(GamePacketTypes.CLIENTBOUND_ADD_ENTITY, GamePacketTypes.CLIENTBOUND_ADD_EXPERIENCE_ORB))
+	}
+	override val positionPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_PLAYER_POSITION)) }
 	override val worldChangePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_RESPAWN, GamePacketTypes.CLIENTBOUND_START_CONFIGURATION)) }
 	override val noisyPlay by lazy {
 		playIds(
@@ -151,7 +160,7 @@ object Keyframe : KeyframeCore() {
 
 	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as SavedWorld)
 
-	override fun captureLive(previous: CapturedWorld?): CapturedWorld? = WorldCapture.captureLive(previous as SavedWorld?)
+	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.captureLive(previous as SavedWorld?)
 
 	override fun worldKey(): String? = Minecraft.getInstance().level?.dimension()?.toString()
 
@@ -159,6 +168,10 @@ object Keyframe : KeyframeCore() {
 		ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { it.writeSavedWorld(world as SavedWorld) } }.toByteArray()
 
 	override fun decodeWorld(bytes: ByteArray): CapturedWorld = DataInputStream(bytes.inputStream()).use { it.readSavedWorld() }
+
+	override fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld> = (world as SavedWorld).let { saved ->
+		saved.chunks.values.map(SavedChunk::inflate) + saved.frames to SavedWorld(saved.players, emptyMap(), emptyList(), saved.titleTime)
+	}
 
 	override fun started() = WorldCapture.reset()
 
@@ -203,13 +216,10 @@ object Keyframe : KeyframeCore() {
 		Minecraft.getInstance().gui.hud.onDisconnected()
 	}
 
-	override fun playRate(session: KeyframeCore.Session): Float {
-		val rate = TICKS_PER_SECOND * minOf(session.clipSpeed, 1f)
-		if (session.slowed || rate < TICKS_PER_SECOND) {
-			Minecraft.getInstance().level?.tickRateManager()?.setTickRate(rate)
-			session.slowed = rate < TICKS_PER_SECOND
-		}
-		return maxOf(session.clipSpeed, 1f)
+	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
+		if (!session.scaled && rate == 1f) return
+		Minecraft.getInstance().level?.tickRateManager()?.setTickRate(TICKS_PER_SECOND * rate)
+		session.scaled = rate != 1f
 	}
 
 	override fun stopped() {
@@ -254,7 +264,16 @@ object Keyframe : KeyframeCore() {
 		hud.chat.rescaleChat()
 	}
 
-	fun showSystemChat(message: Component, overlay: Boolean) {
+	private fun allowGame(message: Component, overlay: Boolean): Component? =
+		if (ClientReceiveMessageEvents.ALLOW_GAME.invoker().allowReceiveGameMessage(message, overlay))
+			ClientReceiveMessageEvents.MODIFY_GAME.invoker().modifyReceivedGameMessage(message, overlay)
+		else null
+
+	private fun allowChat(message: Component, signed: PlayerChatMessage?, sender: GameProfile?, bound: ChatType.Bound): Boolean =
+		ClientReceiveMessageEvents.ALLOW_CHAT.invoker().allowReceiveChatMessage(message, signed, sender, bound, Instant.now())
+
+	fun showSystemChat(original: Component, overlay: Boolean) {
+		val message = allowGame(original, overlay) ?: return
 		val hud = Minecraft.getInstance().gui.hud
 		//? if >=26.1 {
 		hud.chat.addServerSystemMessage(message)
@@ -262,11 +281,14 @@ object Keyframe : KeyframeCore() {
 		//if (overlay) hud.setOverlayMessage(message, false) else hud.chat.addMessage(message)
 	}
 
-	fun showOverlay(message: Component) = Minecraft.getInstance().gui.hud.setOverlayMessage(message, false)
+	fun showOverlay(message: Component) {
+		Minecraft.getInstance().gui.hud.setOverlayMessage(allowGame(message, true) ?: return, false)
+	}
 
-	fun showPlayerChat(listener: ChatListener, message: PlayerChatMessage, bound: ChatType.Bound) {
+	fun showPlayerChat(listener: ChatListener, message: PlayerChatMessage, sender: GameProfile, bound: ChatType.Bound) {
 		if (message.isFullyFiltered) return
 		val decorated = bound.decorate(message.decoratedContent())
+		if (!allowChat(decorated, message, sender, bound)) return
 		val tag = listener.evaluateTrustLevel(message, decorated, Instant.now()).createTag(message)
 		//? if >=26.1 {
 		Minecraft.getInstance().gui.hud.chat.addPlayerMessage(decorated, message.signature(), tag)
@@ -276,6 +298,7 @@ object Keyframe : KeyframeCore() {
 
 	fun showDisguisedChat(message: Component, bound: ChatType.Bound) {
 		val decorated = bound.decorate(message)
+		if (!allowChat(decorated, null, null, bound)) return
 		//? if >=26.1 {
 		Minecraft.getInstance().gui.hud.chat.addPlayerMessage(decorated, null, GuiMessageTag.system())
 		//?} else
@@ -348,6 +371,9 @@ import net.minecraft.network.packet.s2c.play.AddEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.AddExperienceOrbS2CPacket
 import net.minecraft.network.packet.s2c.play.AddGlobalEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.MapDataS2CPacket
+import net.minecraft.network.packet.s2c.play.PlayerMoveS2CPacket
+import net.minecraft.network.packet.s2c.play.WorldChunkS2CPacket
+import net.minecraft.network.packet.s2c.play.WorldChunksS2CPacket
 import net.minecraft.network.packet.s2c.play.AddMobS2CPacket
 import net.minecraft.network.packet.s2c.play.AddPaintingS2CPacket
 import net.minecraft.network.packet.s2c.play.AddPlayerS2CPacket
@@ -397,29 +423,38 @@ object Keyframe : KeyframeCore() {
 				it is TabListS2CPacket || it is SpawnPointS2CPacket || it is DifficultyS2CPacket
 		}
 	}
-	private val spawnPlay by lazy {
+	override val spawnPlay by lazy {
 		playIds {
 			it is AddEntityS2CPacket || it is AddMobS2CPacket || it is AddPlayerS2CPacket ||
 			it is AddPaintingS2CPacket || it is AddExperienceOrbS2CPacket || it is AddGlobalEntityS2CPacket
 		}
 	}
 	private val mapPlay by lazy { playIds { it is MapDataS2CPacket } }
+	override val chunkPlay by lazy { playIds { it is WorldChunkS2CPacket || it is WorldChunksS2CPacket } }
+	override val positionPlay by lazy { playIds { it is PlayerMoveS2CPacket } }
 	private var keepChunks = false
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)?.invoke()
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }
 
 	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as LegacyWorld)
 
-	override fun captureLive(previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)
+	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
 
 	override fun worldKey(): String? = Minecraft.getInstance().level?.dimension?.id?.toString()
 
 	override fun encodeWorld(world: CapturedWorld): ByteArray = WorldCapture.encode(world as LegacyWorld)
 
 	override fun decodeWorld(bytes: ByteArray): CapturedWorld = WorldCapture.decode(bytes)
+
+	override fun seedWorld(world: CapturedWorld) = WorldCapture.seed(world as LegacyWorld)
+
+	override fun seeded(world: CapturedWorld) {
+		WorldCapture.applyHud(world as LegacyWorld)
+		restored(world)
+	}
 
 	override fun observeRecorded(payload: ByteArray, id: Int) {
 		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
@@ -451,7 +486,10 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun clearWorld(level: ClientLevel, player: LocalPlayer) {
-		level.entities.toList().filter { it !== player }.forEach { level.removeEntity(it.id) }
+		level.entities.toList().filter { it !== player }.forEach {
+			level.removeEntity(it.id)
+			level.removeEntityNow(it)
+		}
 		level.globalEntities.clear()
 		if (player.inChunk) level.getChunkAt(player.chunkX, player.chunkZ).removeEntity(player)
 		player.inChunk = false
@@ -468,7 +506,12 @@ object Keyframe : KeyframeCore() {
 		gui.chat.clearMessages()
 	}
 
-	override fun playRate(session: KeyframeCore.Session) = session.clipSpeed
+	var tickScale = 1f
+		private set
+
+	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
+		tickScale = rate
+	}
 
 	override fun started() {
 		WorldCapture.reset()
@@ -477,6 +520,7 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
+		tickScale = 1f
 		ArgentumCompat.forceUnbatchedFont(false)
 		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()

@@ -1,7 +1,5 @@
 package org.polyfrost.keyframe.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 //? if 1.8.9 {
@@ -46,12 +44,11 @@ abstract class Mixin_Connection_Core {
 		Recorder.INSTANCE.close((Connection) (Object) this);
 	}
 
-	@WrapMethod(method = "exceptionCaught")
-	private void keyframe$logDuringKeyframe(ChannelHandlerContext ctx, Throwable cause, Operation<Void> original) {
+	@Inject(method = "exceptionCaught", at = @At("HEAD"), cancellable = true, order = 1100)
+	private void keyframe$logDuringKeyframe(ChannelHandlerContext ctx, Throwable cause, CallbackInfo ci) {
 		if (Keyframe.INSTANCE.getActive()) {
 			Keyframe.INSTANCE.onChannelException(cause);
-		} else {
-			original.call(ctx, cause);
+			ci.cancel();
 		}
 	}
 }

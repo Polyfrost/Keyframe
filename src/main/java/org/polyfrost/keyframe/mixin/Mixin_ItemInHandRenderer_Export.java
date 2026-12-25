@@ -24,6 +24,6 @@ abstract class Mixin_ItemInHandRenderer_Export {
 	*///?} else
 	//@Inject(method = "renderInFirstPerson", at = @At("HEAD"), cancellable = true)
 	private void keyframe$hideHand(CallbackInfo ci) {
-		if (!Export.renderHud()) ci.cancel();
+		if (!Export.renderHand()) ci.cancel();
 	}
 }

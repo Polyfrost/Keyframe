@@ -20,9 +20,6 @@ import org.polyfrost.keyframe.compat.TextureFormat
 import org.polyfrost.keyframe.compat.scale
 import org.polyfrost.keyframe.compat.setPixelABGR
 *///?}
-//? if >=1.21.1 <26.2 {
-/*import org.polyfrost.keyframe.compat.queryFramebufferSize
-*///?}
 //? if >=26.2 {
 import com.mojang.renderpearl.api.GpuFormat
 //?} elif >=1.21.11 {
@@ -73,10 +70,12 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 	fun draw(pixels: ByteArray, frameWidth: Int, frameHeight: Int, hasFrame: Boolean, nv12: Boolean, lines: List<String>) {
 		//? if >=26.2 {
 		val size = Minecraft.getInstance().windowSurface().currentConfiguration().orElse(null) ?: return
-		//?} else
-		/*val size = Minecraft.getInstance().window.queryFramebufferSize()*/
 		val width = size.width()
 		val height = size.height()
+		//?} else {
+		/*val width = Export.screenWidth
+		val height = Export.screenHeight
+		*///?}
 		if (width <= 0 || height <= 0) return
 		val image = target(width, height)
 

@@ -1,6 +1,12 @@
 classTweaker v1 official
 
 #? if >=1.21.1 {
+accessible field net/minecraft/client/gui/screens/inventory/AbstractSignEditScreen messages [Ljava/lang/String;
+accessible field net/minecraft/client/gui/screens/advancements/AdvancementsScreen tabs Ljava/util/Map;
+accessible field net/minecraft/client/gui/screens/advancements/AdvancementsScreen selectedTab Lnet/minecraft/client/gui/screens/advancements/AdvancementTab;
+accessible field net/minecraft/client/gui/screens/advancements/AdvancementTab scrollX D
+accessible field net/minecraft/client/gui/screens/advancements/AdvancementTab scrollY D
+accessible field net/minecraft/client/gui/screens/advancements/AdvancementTab centered Z
 accessible field net/minecraft/client/MouseHandler xpos D
 accessible field net/minecraft/client/MouseHandler ypos D
 accessible field net/minecraft/world/entity/LivingEntity attackStrengthTicker I
@@ -29,6 +35,10 @@ accessible field net/minecraft/world/entity/LivingEntity useItemRemaining I
 accessible field net/minecraft/network/PacketDecoder protocolInfo Lnet/minecraft/network/ProtocolInfo;
 accessible field com/mojang/blaze3d/platform/Window guiScaledWidth I
 accessible field com/mojang/blaze3d/platform/Window guiScaledHeight I
+accessible method com/mojang/blaze3d/platform/Window refreshFramebufferSize ()V
+accessible class net/minecraft/client/multiplayer/ClientChunkCache$Storage
+accessible field net/minecraft/client/multiplayer/ClientChunkCache storage Lnet/minecraft/client/multiplayer/ClientChunkCache$Storage;
+accessible field net/minecraft/client/multiplayer/ClientChunkCache$Storage chunks Ljava/util/concurrent/atomic/AtomicReferenceArray;
 #?}
 
 #? if >=26.3 {
@@ -92,6 +102,12 @@ accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseX I
 mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseX I
 accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
 mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
+accessible field net/minecraft/client/gui/screens/inventory/MerchantScreen selectedOfferIndex I
+#?}
+
+#? if >=1.21.1 && <26.4 {
+#accessible field net/minecraft/client/gui/screens/inventory/MerchantScreen shopItem I
+#accessible field net/minecraft/client/gui/screens/inventory/MerchantScreen scrollOff I
 #?}
 
 #? if >=26.2 && <26.4 {
@@ -113,6 +129,8 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 
 #? if <1.21.1 {
 #inject-interface net/minecraft/client/gui/screens/Screen org/polyfrost/keyframe/playback/ScreenWidgets
+#accessible method net/minecraft/client/gui/screens/Screen mouseClicked (III)V
+#accessible method net/minecraft/client/gui/screens/Screen mouseReleased (III)V
 #accessible field net/minecraft/client/render/world/ChunkRenderDispatcher pendingTasks Ljava/util/concurrent/BlockingQueue;
 #accessible field net/minecraft/client/render/world/ChunkRenderDispatcher pendingUploads Ljava/util/Queue;
 #accessible field net/minecraft/client/world/chunk/ClientChunkCache chunks Ljava/util/List;
@@ -123,6 +141,9 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible class net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen$CreativePlayerMenu
 #accessible method net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen$CreativePlayerMenu scrollItems (F)V
 #accessible field net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen scrollPosition F
+#accessible field net/minecraft/client/gui/screen/game/inventory/VillagerScreen currentPage I
+#accessible field net/minecraft/client/gui/screen/game/SignEditScreen sign Lnet/minecraft/block/entity/SignBlockEntity;
+#accessible field net/minecraft/client/render/block/entity/BlockEntityRenderDispatcher textRenderer Lnet/minecraft/client/gui/Font;
 #accessible field net/minecraft/client/gui/Gui title Ljava/lang/String;
 #accessible field net/minecraft/client/gui/Gui subtitle Ljava/lang/String;
 #accessible field net/minecraft/client/gui/Gui titleDuration I
@@ -134,11 +155,22 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible field net/minecraft/client/render/ItemInHandRenderer handHeight F
 #accessible field net/minecraft/client/render/ItemInHandRenderer lastHandHeight F
 #accessible field net/minecraft/client/gui/widget/ListWidget scrollAmount F
+#accessible field net/minecraft/client/gui/widget/OptionSliderWidget value F
+#accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scale F
+#accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen mouseX D
+#accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen mouseY D
+#accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scaledMouseDx D
+#accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scaledMouseDy D
+#accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scrollX D
+#accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scrollY D
+#accessible field net/minecraft/client/gui/screen/menu/StatsScreen selectedStatsList Lnet/minecraft/client/gui/widget/ListWidget;
 #accessible field net/minecraft/client/Minecraft cameraEntity Lnet/minecraft/world/entity/Entity;
 #accessible field net/minecraft/world/entity/player/Player itemInUse Lnet/minecraft/world/item/ItemStack;
 #accessible field net/minecraft/world/entity/player/Player itemUseTimer I
 #accessible field net/minecraft/client/sounds/SoundEngine started Z
 #accessible field net/minecraft/client/sounds/SoundManager engine Lnet/minecraft/client/sounds/SoundEngine;
+#accessible field net/minecraft/client/sounds/SoundEngine eventsByChannel Ljava/util/Map;
+#accessible field net/minecraft/client/sounds/SoundEngine channelsByCategory Lcom/google/common/collect/Multimap;
 #accessible field net/minecraft/world/effect/MobEffectInstance duration I
 #accessible field net/minecraft/client/renderer/LevelRenderer dirtyChunks Ljava/util/Set;
 #accessible field net/minecraft/client/renderer/LevelRenderer chunkRenderDispatcher Lnet/minecraft/client/render/world/ChunkRenderDispatcher;
@@ -183,4 +215,26 @@ accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lnet/
 
 #? if >=1.21.11 && <26.2 {
 #accessible field com/mojang/blaze3d/opengl/GlBuffer handle I
+#?}
+
+#? if >=1.21.11 {
+accessible field net/minecraft/client/gui/screens/achievement/StatsScreen tabManager Lnet/minecraft/client/gui/components/tabs/TabManager;
+#?}
+
+#? if >=1.21.11 && <26.2 {
+#accessible field net/minecraft/client/gui/screens/achievement/StatsScreen tabNavigationBar Lnet/minecraft/client/gui/components/tabs/TabNavigationBar;
+#?}
+
+#? if >=26.2 {
+accessible field net/minecraft/client/gui/screens/achievement/StatsScreen tabNavigationBar Lnet/minecraft/client/gui/components/tabs/MenuTabBar;
+#?}
+
+#? if >=1.21.1 && <1.21.11 {
+#accessible field net/minecraft/client/gui/screens/achievement/StatsScreen activeList Lnet/minecraft/client/gui/components/ObjectSelectionList;
+#accessible field net/minecraft/client/gui/screens/achievement/StatsScreen statsList Lnet/minecraft/client/gui/screens/achievement/StatsScreen$GeneralStatisticsList;
+#accessible field net/minecraft/client/gui/screens/achievement/StatsScreen itemStatsList Lnet/minecraft/client/gui/screens/achievement/StatsScreen$ItemStatisticsList;
+#accessible field net/minecraft/client/gui/screens/achievement/StatsScreen mobsStatsList Lnet/minecraft/client/gui/screens/achievement/StatsScreen$MobsStatisticsList;
+#accessible class net/minecraft/client/gui/screens/achievement/StatsScreen$GeneralStatisticsList
+#accessible class net/minecraft/client/gui/screens/achievement/StatsScreen$ItemStatisticsList
+#accessible class net/minecraft/client/gui/screens/achievement/StatsScreen$MobsStatisticsList
 #?}

@@ -38,6 +38,26 @@ class CameraPathTest {
 	}
 
 	@Test
+	fun momentumKeepsSpeedAtTheEnds() {
+		assertEquals(1.0, cameraPose(listOf(key(0, 0.0), key(10, 10.0)), CameraEase.MOMENTUM, 1.0)!!.x, 1e-9)
+		val keys = listOf(key(0, 0.0), key(10, 10.0), key(20, 30.0))
+		val speed = { time: Double -> (cameraPose(keys, CameraEase.MOMENTUM, time + 1e-4)!!.x - cameraPose(keys, CameraEase.MOMENTUM, time)!!.x) / 1e-4 }
+		assertEquals(1.0, speed(0.0), 1e-3)
+		assertEquals(2.0, speed(20.0 - 1e-4), 1e-3)
+	}
+
+	@Test
+	fun keyEaseShapesTheSegmentAfterIt() {
+		fun at(ease: KeyEase, time: Double) = cameraPose(listOf(key(0, 0.0).copy(ease = ease), key(10, 10.0)), CameraEase.LINEAR, time)!!.x
+		assertEquals(0.0, at(KeyEase.HOLD, 9.9))
+		assertEquals(10.0, at(KeyEase.HOLD, 10.0))
+		assertEquals(1.25, at(KeyEase.IN, 5.0), 1e-9)
+		assertEquals(8.75, at(KeyEase.OUT, 5.0), 1e-9)
+		assertEquals(5.0, at(KeyEase.IN_OUT, 5.0), 1e-9)
+		assertEquals(5.0, at(KeyEase.AUTO, 5.0), 1e-9)
+	}
+
+	@Test
 	fun yawTakesTheShortWayRound() {
 		val keys = listOf(key(0, 0.0, 170f), key(10, 0.0, -170f))
 		assertEquals(180f, cameraPose(keys, CameraEase.LINEAR, 5.0)!!.yaw, 1e-4f)
@@ -59,6 +79,21 @@ class CameraPathTest {
 		assertNull(cameraPose(keys, CameraEase.SMOOTH, 29.0))
 		assertEquals(35.0, cameraPose(keys, CameraEase.LINEAR, 35.0)!!.x, 1e-9)
 		assertNull(cameraPose(listOf(key(5, 0.0).copy(player = true), key(10, 10.0)), CameraEase.SMOOTH, 0.0))
+	}
+
+	@Test
+	fun easedKeysGlideToAndFromPlayerView() {
+		val view = CameraPose(100.0, 64.0, 0.0, 0f, 0f)
+		val player = key(10, 0.0).copy(player = true)
+		val into = listOf(key(0, 0.0).copy(ease = KeyEase.IN_OUT), player)
+		assertEquals(50.0, cameraPose(into, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
+		assertNull(cameraPose(into, CameraEase.LINEAR, 10.0, view))
+		assertEquals(50.0, cameraPose(into.map { it.copy(ease = KeyEase.AUTO) }, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
+		assertEquals(0.0, cameraPose(into.map { it.copy(ease = KeyEase.HOLD) }, CameraEase.LINEAR, 5.0, view)!!.x)
+		val out = listOf(player.copy(tick = 0, ease = KeyEase.IN_OUT), key(10, 0.0))
+		assertEquals(50.0, cameraPose(out, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
+		assertEquals(50.0, cameraPose(out.map { it.copy(ease = KeyEase.AUTO) }, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
+		assertNull(cameraPose(out.map { it.copy(ease = KeyEase.HOLD) }, CameraEase.LINEAR, 5.0, view))
 	}
 
 	@Test

@@ -26,10 +26,6 @@ repositories {
         forRepository { maven("https://maven.maxhenkel.de/repository/public") { name = "MaxHenkel" } }
         filter { includeGroup("de.maxhenkel.voicechat") }
     }
-    exclusiveContent {
-        forRepository { maven("https://maven.taumc.org/releases") { name = "TauMCCeleritas" } }
-        filter { includeGroup("org.embeddedt.celeritas") }
-    }
 }
 
 dependencies {

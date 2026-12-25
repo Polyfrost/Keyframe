@@ -89,9 +89,11 @@ object Recorder {
 	private var protocol = 0
 	private var hasRecording = false
 	private var lastClipTick = -1
+	private var savedClips = emptyList<Clip>()
 	private var windowSize: Pair<Int, Int>? = null
 	private val screenStates = ChangedPayload()
 	private var lastWorldTick = 0
+	@Volatile
 	private var lastWorld: CapturedWorld? = null
 	private var lastTransition: ByteArray? = null
 	private val recordedLatest = LinkedHashMap<Int, ByteArray>()
@@ -111,8 +113,20 @@ object Recorder {
 	var recording = false
 		private set
 
+	var paused = false
+		private set
+
+	var takeStart = 0
+		private set
+
+	var recordedTicks = 0
+		private set
+
 	val writing: Boolean
 		get() = writer != null
+
+	internal val file: Path?
+		get() = path.takeIf { writer != null }
 
 	@Synchronized
 	@JvmOverloads
@@ -150,6 +164,7 @@ object Recorder {
 			ShadowReplay.resumedAt = 0
 			hasRecording = false
 			lastClipTick = -1
+			savedClips = emptyList()
 			windowSize = null
 			lastWorldTick = 0
 			lastWorld = null
@@ -205,35 +220,45 @@ object Recorder {
 		val latest = synchronized(recordedLatest) { LinkedHashMap(recordedLatest) }
 		val slot = writer.reserve()
 		pendingWorld = slot
+		slot.whenComplete { _, _ -> pendingWorld = null }
 		Minecraft.getInstance().execute {
-			try {
-				slot.complete(captureWorld(latest))
+			val pack = try {
+				captureWorld(latest)
 			} catch (e: Exception) {
 				LOGGER.warn("Could not record a world snapshot", e)
-				slot.complete(null)
+				null
 			}
-			pendingWorld = null
+			if (pack == null) slot.complete(null)
+			else CompletableFuture.supplyAsync { pack() }.whenComplete { record, e ->
+				e?.let { LOGGER.warn("Could not record a world snapshot", it) }
+				slot.complete(record)
+			}
 		}
 	}
 
-	private fun captureWorld(latest: Map<Int, ByteArray>): ReplayRecord? {
+	private fun captureWorld(latest: Map<Int, ByteArray>): (() -> ReplayRecord?)? {
 		if (writer == null || connection == null) return null
 		val key = Keyframe.worldKey() ?: return null
-		val world = Keyframe.captureLive(lastWorld) ?: return null
-		val encoded = Keyframe.encodeWorld(world) ?: return null
-		lastWorld = world
-		val payload = WorldRecord(key, latest, lastTransition, runCatching { Keyframe.sampleChatHistory() }.getOrNull(), encoded).encode()
+		val pack = Keyframe.captureLive(lastWorld) ?: return null
+		val transition = lastTransition
+		val chat = runCatching { Keyframe.sampleChatHistory() }.getOrNull()
+		val tick = currentTick
 		Puppet.resetSampling()
 		screenStates.reset()
 		Channels.resetWritten()
 		writeSnapshot()
-		return ReplayRecord(ReplayFile.WORLD, currentTick, payload)
+		return {
+			val world = pack()
+			lastWorld = world
+			Keyframe.encodeWorld(world)?.let { ReplayRecord(ReplayFile.WORLD, tick, WorldRecord(key, latest, transition, chat, it).encode()) }
+		}
 	}
 
 	fun tick() {
 		if (writer == null) return
 		LocalEvents.pollLoops()
 		currentTick++
+		if (recording && !paused) recordedTicks++
 		if (pendingClips.isNotEmpty()) writeDueClips()
 		if (connection != null && pendingWorld == null && currentTick - lastWorldTick >= WORLD_TICKS) {
 			lastWorldTick = currentTick
@@ -284,7 +309,7 @@ object Recorder {
 	fun writeVoice(stream: Int, pcm: ShortArray?, stereo: Boolean, position: VoicePosition? = null, track: String = VOICE_CHAT_TRACK) {
 		val writer = writer ?: return
 		if (pcm == null || pcm.all { it == 0.toShort() }) return
-		if (track == VOICE_CHAT_TRACK && !KeyframeConfig.recordVoice) return
+		if ((track == VOICE_CHAT_TRACK || track == OWN_VOICE_TRACK) && !KeyframeConfig.recordVoice) return
 		val tick = currentTick
 		val opus = OpusFrames.encode(stream, pcm, stereo) ?: return
 		writer.write(ReplayFile.VOICE, tick, encodeVoice(VoiceFrame(stream, track, stereo, position, opus)))
@@ -292,6 +317,10 @@ object Recorder {
 
 	fun writeChatLine(payload: ByteArray) {
 		writer?.write(ReplayFile.CHAT_LINE, currentTick, payload)
+	}
+
+	fun writeConfigChange(payload: ByteArray) {
+		writer?.write(ReplayFile.CONFIG_CHANGE, currentTick, payload)
 	}
 
 	fun writeResourcePacks(payload: ByteArray) {
@@ -307,7 +336,6 @@ object Recorder {
 	@Synchronized
 	fun marker(kind: Byte) {
 		val writer = writer ?: return
-		hasRecording = true
 		writer.write(ReplayFile.MARKER, currentTick, byteArrayOf(kind))
 	}
 
@@ -315,8 +343,27 @@ object Recorder {
 	fun toggle() {
 		if (writer == null) return
 		recording = !recording
+		paused = false
+		if (recording) recordedTicks = 0
+		if (recording) takeStart = currentTick else hasRecording = true
 		marker(if (recording) ReplayFile.MARKER_START else ReplayFile.MARKER_STOP)
 		if (!recording && connection == null) finish()
+	}
+
+	@Synchronized
+	fun togglePause() {
+		if (writer == null || !recording) return
+		paused = !paused
+		marker(if (paused) ReplayFile.MARKER_PAUSE else ReplayFile.MARKER_RESUME)
+	}
+
+	@Synchronized
+	fun cancel() {
+		if (writer == null || !recording) return
+		recording = false
+		paused = false
+		marker(ReplayFile.MARKER_CANCEL)
+		if (connection == null) finish()
 	}
 
 	@Synchronized
@@ -341,14 +388,17 @@ object Recorder {
 		val protocol = protocol
 		val target = clipFile(path)
 		lastClipTick = tick
+		savedClips = savedClips + clip
+		val clips = savedClips
 		writer.write(ReplayFile.CLIP, tick, encodeClip(clip))
-		writer.afterFlush { saver.execute { saveClip(path, target, protocol, tick) } }
+		writer.afterFlush { saver.execute { saveClip(path, target, protocol, clips, tick) } }
 	}
 
-	private fun saveClip(path: Path, target: Path, protocol: Int, tick: Int) {
+	private fun saveClip(path: Path, target: Path, protocol: Int, clips: List<Clip>, tick: Int) {
 		try {
 			Files.createDirectories(target.parent)
-			copyRecords(path, target, protocol) { it.type != ReplayFile.MARKER && it.tick <= tick }
+			if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(target), StandardCopyOption.REPLACE_EXISTING)
+			trimClips(path, target, protocol, clips, tick, Keyframe.clipBoot)
 			ShadowReplay.announceSaved()
 		} catch (e: IOException) {
 			LOGGER.warn("Could not save clip from {}", path, e)
@@ -381,8 +431,12 @@ object Recorder {
 	@JvmOverloads
 	fun finish(wait: Boolean = true) {
 		val writer = writer ?: return
-		if (recording) marker(ReplayFile.MARKER_STOP)
+		if (recording) {
+			marker(ReplayFile.MARKER_STOP)
+			hasRecording = true
+		}
 		recording = false
+		paused = false
 		writeHeldClips()
 		ExternalAudio.stop()
 		this.writer = null
@@ -396,11 +450,12 @@ object Recorder {
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
 		val path = path!!
 		val lastClipTick = lastClipTick
+		val clips = savedClips
 		val hasRecording = hasRecording
 		val protocol = protocol
 		val saving = saver.submit {
 			try {
-				split(path, lastClipTick, hasRecording, protocol)
+				split(path, clips, lastClipTick, hasRecording, protocol)
 			} catch (e: IOException) {
 				LOGGER.warn("Could not sort {} into clips and recordings", path, e)
 			}
@@ -408,18 +463,24 @@ object Recorder {
 		if (wait) saving.get()
 	}
 
-	private fun split(path: Path, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
+	private fun split(path: Path, savedClips: List<Clip>, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
 		val clips = clipFile(path)
 		when {
-			lastClipTick < 0 && !hasRecording -> Files.deleteIfExists(path)
+			lastClipTick < 0 && !hasRecording -> {
+				Files.deleteIfExists(path)
+				Files.deleteIfExists(thumbnailFile(path))
+			}
 			lastClipTick < 0 -> {}
 			!hasRecording -> {
 				Files.createDirectories(clipsDirectory)
-				Files.move(path, clips, StandardCopyOption.REPLACE_EXISTING)
+				trimClips(path, clips, protocol, savedClips, lastClipTick, Keyframe.clipBoot)
+				Files.delete(path)
+				if (Files.exists(thumbnailFile(path))) Files.move(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
 			}
 			else -> {
 				Files.createDirectories(clipsDirectory)
-				copyRecords(path, clips, protocol) { it.type != ReplayFile.MARKER && it.tick <= lastClipTick }
+				if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
+				trimClips(path, clips, protocol, savedClips, lastClipTick, Keyframe.clipBoot)
 				copyRecords(path, path, protocol) { it.type != ReplayFile.CLIP }
 			}
 		}

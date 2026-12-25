@@ -116,14 +116,18 @@ import org.polyfrost.keyframe.compat.hasShiftDown
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
 *///?}
+//? if <26.2
+/*import org.polyfrost.keyframe.compat.setScreen*/
 import org.polyfrost.keyframe.export.PreviewFrame
 import org.polyfrost.keyframe.export.PreviewTexture
 import org.polyfrost.keyframe.playback.FlyInput
 import org.polyfrost.keyframe.playback.FreeCamera
 import org.polyfrost.keyframe.recording.RecordingInfo
+import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.Thumbnail
 import org.polyfrost.keyframe.recording.Thumbnails
 import org.polyfrost.keyframe.recording.dayLabel
+import java.nio.file.Path
 import java.time.LocalDate
 //? if >=1.21.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -131,8 +135,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 /*import net.minecraft.client.gui.GuiElement
 import org.lwjgl.input.Keyboard
 *///?}
-//? if >=1.21.11
-import net.minecraft.client.input.CharacterEvent
+//? if >=1.21.11 <26.3 {
+/*import net.minecraft.client.input.CharacterEvent
+*///?}
+//? if >=26.3
+import org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyFromScancode
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.config.v1.MetaKeys
 import org.polyfrost.oneconfig.api.config.v1.Property
@@ -167,6 +174,8 @@ import org.polyfrost.compose.minecraft.screen.ComposeScreen
 private const val PLAY_ICON = "/assets/keyframe/ico/play.svg"
 private const val PAUSE_ICON = "/assets/keyframe/ico/pause.svg"
 private const val CAMERA_ICON = "/assets/keyframe/ico/camera.svg"
+private const val GRID_ICON = "/assets/keyframe/ico/grid.svg"
+private const val PATH_ICON = "/assets/keyframe/ico/path.svg"
 internal const val KEYFRAME_ICON = "/assets/keyframe/ico/keyframe.svg"
 private val FLY_KEYS = setOf(
 	InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D,
@@ -199,8 +208,8 @@ private val SHAPES = listOf(
 	Shape("Classic", 4, 3),
 )
 private val SIZES = mapOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K")
-private val SETTINGS = listOf("sizeTarget", "motionBlur", "audio", "hud")
-private val MORE_SETTINGS = listOf("blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "outputFolder", "extraArgs", "ffmpegPath")
+private val SETTINGS = listOf("sizeTarget", "motionBlur", "audio", "hud", "hand")
+private val MORE_SETTINGS = listOf("blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "normalizeGuiScale", "outputFolder", "extraArgs", "ffmpegPath", "freeCameraCollision")
 private const val MAX_NAME_LENGTH = 64
 
 internal val PANEL_PADDING = 12.dp
@@ -274,15 +283,17 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 		return true
 	}
 
-	//? if >=1.21.11 {
-	override fun charTyped(event: CharacterEvent) = typed(event.codepoint()) || super.charTyped(event)
-	//?} else if >=1.21.1 {
+	//? if >=1.21.11 <26.3 {
+	/*override fun charTyped(event: CharacterEvent) = typed(event.codepoint()) || super.charTyped(event)
+	*///?} else if >=1.21.1 <1.21.11 {
 	/*override fun charTyped(chr: Char, modifiers: Int) = typed(chr.code) || super.charTyped(chr, modifiers)
 	*///?}
 
 	override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
 		//? if <1.21.1
 		/*if (typed(Keyboard.getEventCharacter().code)) return true*/
+		//? if >=26.3
+		if (typed(SDL_GetKeyFromScancode(key, modifiers.toShort(), false))) return true
 		if (Editor.deleting != null) {
 			if (key == InputConstants.KEY_ESCAPE) Editor.deleting = null
 			return true
@@ -342,7 +353,9 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_S -> Editor.cutAt(Editor.playhead)
 			InputConstants.KEY_T -> Editor.addTitle()
 			InputConstants.KEY_F -> Editor.toggleFlying()
-			InputConstants.KEY_I -> Editor.addCameraKey()
+			InputConstants.KEY_I -> if (shift) Editor.markIn() else Editor.addCameraKey()
+			InputConstants.KEY_O -> if (shift) Editor.markOut() else return false
+			InputConstants.KEY_X -> if (shift) Editor.clearRange() else return false
 			InputConstants.KEY_LBRACKET -> Editor.previousKey()
 			InputConstants.KEY_RBRACKET -> Editor.nextKey()
 			InputConstants.KEY_C, InputConstants.KEY_B -> Editor.blade = true
@@ -582,7 +595,7 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
 			.clip(shape)
 			.background(background)
 			.hoverable(source)
-			.pointerInput(info) {
+			.pointerInput(info.key) {
 				detectTapGestures(
 					onTap = {
 						val mc = Minecraft.getInstance()
@@ -676,7 +689,7 @@ private val PREVIEW_WIDTH = 64.dp
 internal fun previewThumbnail(info: RecordingInfo): Thumbnail? {
 	val range = info.clip?.let { it.start..it.end } ?: (info.firstTick..info.lastTick)
 	val target = info.clipHighlight?.tick ?: ((range.first + range.last) / 2)
-	return Thumbnails.of(info).filter { it.tick in range }.minByOrNull { abs(it.tick - target) }
+	return (Thumbnails.of(info).filter { it.tick in range }.ifEmpty { info.thumbnails.filter { it.tick in range } }).minByOrNull { abs(it.tick - target) }
 }
 
 @Composable
@@ -704,7 +717,8 @@ private fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier)
 private fun recordingDetail(info: RecordingInfo): String {
 	val ticks = info.clips.sumOf { it.end - it.start }.takeIf { it > 0 } ?: (info.lastTick - info.firstTick)
 	val count = info.clips.size
-	return if (count > 1) "${formatTime(ticks)} in $count clips" else formatTime(ticks)
+	val length = if (count > 1) "${formatTime(ticks)} in $count clips" else formatTime(ticks)
+	return if (info.world.isEmpty()) length else "$length · ${info.world}"
 }
 
 @Composable
@@ -730,7 +744,12 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 			drawRect(surround, Offset(x + w, y), Size(size.width - x - w, h))
 		}
 		val flyFocus = remember { FocusRequester() }
-		LaunchedEffect(Editor.steering) { if (Editor.steering) flyFocus.requestFocus() else FreeCamera.held.clear() }
+		val dialog = Editor.shortcuts || Editor.deleting != null
+		LaunchedEffect(Editor.steering, dialog) {
+			if (dialog) Editor.releaseMouse()
+			else if (Editor.steering) flyFocus.requestFocus()
+			else FreeCamera.held.clear()
+		}
 		Box(
 			Modifier.offset(left, top)
 				.size(frameWidth, frameHeight)
@@ -751,6 +770,8 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 				},
 			contentAlignment = Alignment.Center,
 		) {
+			if (Editor.guides && Editor.live) FrameGuides(Modifier.fillMaxSize())
+			if (Editor.path && Editor.live) PathOverlay(Modifier.fillMaxSize())
 			TitleHandles(crop.aspect, Modifier.fillMaxSize())
 			val message = when {
 				Editor.clips.isEmpty() -> "Add a recording to start editing"
@@ -807,6 +828,21 @@ private suspend fun PointerInputScope.flyGestures(focus: FocusRequester) {
 }
 
 @Composable
+private fun FrameGuides(modifier: Modifier) {
+	Canvas(modifier) {
+		val line = 1.dp.toPx()
+		val third = Color.White.copy(alpha = 0.4f)
+		for (at in listOf(1f / 3, 2f / 3)) {
+			drawLine(third, Offset(size.width * at, 0f), Offset(size.width * at, size.height), line)
+			drawLine(third, Offset(0f, size.height * at), Offset(size.width, size.height * at), line)
+		}
+		val arm = 8.dp.toPx()
+		drawLine(Color.White.copy(alpha = 0.7f), center - Offset(arm, 0f), center + Offset(arm, 0f), line)
+		drawLine(Color.White.copy(alpha = 0.7f), center - Offset(0f, arm), center + Offset(0f, arm), line)
+	}
+}
+
+@Composable
 private fun PreviewMessage(text: String) {
 	val theme = OneConfigTheme.current
 	Label(
@@ -845,7 +881,7 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 				Editor.setFrame(evenSize(width * scale), evenSize(height * scale))
 			}, label = SIZES::getValue)
 		}
-		PanelSection("Frame rate") {
+		PanelSection("Frame rate") { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 				NumberField(
 					Editor.exportFps.toFloat(),
@@ -855,10 +891,10 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 					unit = "fps",
 					commitOnType = false,
 				)
-				if (Editor.exportFps > SMOOTH_FRAME_RATE) Label("Above $SMOOTH_FRAME_RATE fps exports slowly and most players drop the extra frames", color = DANGER, size = 11.sp, lines = 3)
-				else Label("At least $MIN_FRAME_RATE", color = muted(), size = 11.sp)
+				if (Editor.exportFps <= SMOOTH_FRAME_RATE) Label("At least $MIN_FRAME_RATE", color = muted(), size = 11.sp)
 			}
-		}
+			if (Editor.exportFps > SMOOTH_FRAME_RATE) Label("Above $SMOOTH_FRAME_RATE fps exports slowly and most players drop the extra frames", color = DANGER, size = 12.sp, lines = 2)
+		} }
 		SETTINGS.forEach { Setting(it) }
 		SectionHeader("More settings", expanded = Editor.moreSettings, onToggle = { Editor.moreSettings = !Editor.moreSettings })
 		AnimatedVisibility(Editor.moreSettings) {
@@ -873,7 +909,7 @@ internal fun ExportFooter() {
 	val problem = Editor.exportProblem
 	Crossfade(problem, Modifier.padding(vertical = PANEL_GAP), tween(FADE_MILLIS)) {
 		Label(
-			it ?: "${Editor.exportWidth} × ${Editor.exportHeight}, ${formatTime(Editor.total)} long",
+			it ?: "${Editor.exportWidth} × ${Editor.exportHeight}, ${formatTime(Editor.exportRange.end - Editor.exportRange.start)} long",
 			color = if (it != null) theme.textColor else muted(),
 			size = 12.sp,
 			lines = 2,
@@ -937,6 +973,7 @@ internal fun TextInput(
 	unit: String? = null,
 	focusNow: Boolean = false,
 	filter: (String) -> String = { it },
+	onChange: ((String) -> Unit)? = null,
 	commit: (String) -> String,
 ) {
 	val theme = OneConfigTheme.current
@@ -945,6 +982,7 @@ internal fun TextInput(
 	val requester = remember { FocusRequester() }
 	var field by remember { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
 	var focused by remember { mutableStateOf(false) }
+	var original by remember { mutableStateOf(value) }
 	if (focusNow) LaunchedEffect(Unit) { requester.requestFocus() }
 	Row(
 		modifier.height(CONTROL_HEIGHT)
@@ -957,11 +995,16 @@ internal fun TextInput(
 	) {
 		BasicTextField(
 			field,
-			{ field = it.copy(text = filter(it.text)) },
+			{
+				val text = filter(it.text)
+				if (text != field.text) onChange?.invoke(text)
+				field = it.copy(text = text)
+			},
 			Modifier.weight(1f)
 				.focusRequester(requester)
 				.trackTextInputFocus()
 				.onFocusChanged {
+					if (!focused && it.isFocused) original = value
 					if (focused && !it.isFocused) field = TextFieldValue(commit(field.text))
 					focused = it.isFocused
 				}
@@ -970,7 +1013,8 @@ internal fun TextInput(
 					when (it.key) {
 						Key.Enter, Key.NumPadEnter -> focus.clearFocus()
 						Key.Escape -> {
-							field = TextFieldValue(value)
+							field = TextFieldValue(original)
+							onChange?.invoke(original)
 							focus.clearFocus()
 						}
 						else -> return@onPreviewKeyEvent false
@@ -1030,6 +1074,12 @@ internal fun EditTools() {
 		Tooltip({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", lines = 3) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
 		}
+		Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", lines = 2) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Guides", GRID_ICON, primary = Editor.guides) { Editor.guides = !Editor.guides }
+		}
+		Tooltip({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", lines = 3) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Path", PATH_ICON, primary = Editor.path) { Editor.path = !Editor.path }
+		}
 	}
 }
 
@@ -1054,5 +1104,43 @@ internal fun ViewTools() {
 internal fun TimelineTrack(modifier: Modifier = Modifier) {
 	Crossfade(Editor.clips.isNotEmpty(), modifier, tween(FADE_MILLIS)) {
 		if (it) Timeline(Modifier.fillMaxSize())
+	}
+}
+
+fun stopRecordingAndName() {
+	val file = Recorder.file
+	val start = Recorder.takeStart
+	Recorder.toggle()
+	if (file != null) Minecraft.getInstance().gui.setScreen(NameRecordingScreen(file, start))
+}
+
+private class NameRecordingScreen(private val file: Path, private val start: Int) : ComposeScreen(RenderMode.ON_DEMAND) {
+	private var done = false
+
+	private fun finish(name: String) {
+		if (done) return
+		done = true
+		Editor.nameTake(file, start, name)
+		Minecraft.getInstance().gui.setScreen(null)
+	}
+
+	@Composable
+	override fun compose() {
+		ProvideOneConfigTheme {
+			var name by remember { mutableStateOf("") }
+			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+				Panel(Modifier.width(DIALOG_WIDTH)) {
+					Label("Name this recording", size = 15.sp, weight = FontWeight.SemiBold)
+					Label("Press Esc to skip.", Modifier.padding(top = 4.dp), muted())
+					TextInput("", Modifier.fillMaxWidth().padding(top = PANEL_GAP), focusNow = true, filter = { it.take(MAX_NAME_LENGTH) }, onChange = { name = it }) {
+						finish(it)
+						it
+					}
+					Row(Modifier.fillMaxWidth().padding(top = PANEL_PADDING), horizontalArrangement = Arrangement.End) {
+						ActionButton("Save", null, primary = true) { finish(name) }
+					}
+				}
+			}
+		}
 	}
 }

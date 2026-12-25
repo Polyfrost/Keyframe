@@ -34,17 +34,10 @@ import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
 //?}
-//? if >=26.3 {
+//? if >=26.2 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.backend.opengl.GlBuffer
-import com.mojang.renderpearl.backend.opengl.GlTexture
-//?} elif >=26.2 {
-/*import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.blaze3d.opengl.GlBuffer
-import com.mojang.blaze3d.opengl.GlTexture
-*///?} elif >=1.21.11 {
-/*import com.mojang.blaze3d.opengl.GlBuffer
-import com.mojang.blaze3d.opengl.GlTexture
+//?} elif >=1.21.11 {
+/*import com.mojang.blaze3d.opengl.GlTexture
 *///?}
 import net.minecraft.client.Minecraft
 import java.nio.file.Path
@@ -62,6 +55,7 @@ import org.lwjgl.sdl.SDLMouse
 import org.lwjgl.sdl.SDLTimer
 import org.lwjgl.sdl.SDLVideo
 import org.lwjgl.system.MemoryStack
+import java.nio.FloatBuffer
 //?} else {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.Operation
 import com.mojang.blaze3d.platform.Window
@@ -91,6 +85,26 @@ import net.minecraft.client.renderer.BindGroupLayouts
 import net.minecraft.client.renderer.pipeline.RenderPipelines
 import net.minecraft.client.renderer.pipeline.variant.GuiRenderPipelineVariant
 //?}
+//? if >=1.21.11 <26.4 {
+/*import com.mojang.blaze3d.vertex.DefaultVertexFormat
+import com.mojang.renderpearl.api.pipeline.RenderPipeline
+*///?}
+//? if >=26.1 <26.4 {
+/*import com.mojang.renderpearl.api.pipeline.ColorTargetState
+*///?}
+//? if >=26.3 <26.4 {
+/*import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
+import net.minecraft.client.renderer.BindGroupLayouts
+*///?} elif >=26.2 {
+/*import com.mojang.blaze3d.PrimitiveTopology
+import net.minecraft.client.renderer.BindGroupLayouts
+*///?} elif >=1.21.11 {
+/*import com.mojang.blaze3d.vertex.VertexFormat
+*///?}
+//? if >=1.21.11 <26.1 {
+/*import com.mojang.blaze3d.platform.DepthTestFunction
+import com.mojang.blaze3d.shaders.UniformType
+*///?}
 //? if <1.21.11 {
 /*import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.client.resources.sounds.SoundInstance
@@ -148,15 +162,17 @@ internal object CursorLock {
 
 	private fun handle() = Minecraft.getInstance().window.handle()
 }
+
+internal fun heldMouseButtons(): Int {
+	val state = SDLMouse.SDL_GetMouseState(null as FloatBuffer?, null)
+	return (if (state and SDLMouse.SDL_BUTTON_LMASK != 0) 1 else 0) or
+		(if (state and SDLMouse.SDL_BUTTON_RMASK != 0) 2 else 0) or
+		(if (state and SDLMouse.SDL_BUTTON_MMASK != 0) 4 else 0)
+}
 //?} else {
 /*internal const val FENCE_NO_TIMEOUT = Long.MAX_VALUE
 
 internal fun realNanos(): Long = (GLFW.glfwGetTime() * 1.0E9).toLong()
-
-internal class FramebufferSize(private val width: Int, private val height: Int) {
-	fun width() = width
-	fun height() = height
-}
 
 internal object CursorLock {
 	private var x = 0.0
@@ -206,12 +222,8 @@ internal object CursorLock {
 	private fun handle() = Minecraft.getInstance().window.handle()
 }
 
-internal fun Window.queryFramebufferSize(): FramebufferSize = MemoryStack.stackPush().use { stack ->
-	val width = stack.mallocInt(1)
-	val height = stack.mallocInt(1)
-	GLFW.glfwGetFramebufferSize(handle(), width, height)
-	FramebufferSize(width[0], height[0])
-}
+internal fun heldMouseButtons(): Int =
+	(0..2).sumOf { if (GLFW.glfwGetMouseButton(Minecraft.getInstance().window.handle(), it) == GLFW.GLFW_PRESS) 1 shl it else 0 }
 
 internal fun ClientLevel.addBreakingBlockEffects(pos: BlockPos, direction: Direction, playSound: Boolean) =
 	//? if >=1.21.11 {
@@ -258,7 +270,9 @@ internal fun GameRenderer.mainRenderTarget(): RenderTarget = Minecraft.getInstan
 /*internal fun GpuBuffer.map(read: Boolean, write: Boolean): GpuBuffer.MappedView =
 	RenderSystem.getDevice().createCommandEncoder().mapBuffer(this, read, write)
 
-internal fun CommandEncoder.submit() {}
+internal fun CommandEncoder.submit() {
+	if (Minecraft.getInstance().mainRenderTarget.colorTexture is GlTexture) org.lwjgl.opengl.GL11.glFlush()
+}
 *///?}
 
 //? if >=26.1 {
@@ -281,10 +295,7 @@ private val PREVIEW_PIPELINE = GuiPipeline.of {
 
 internal fun GuiGraphicsExtractor.blitPreview(view: GpuTextureView, x0: Int, y0: Int, x1: Int, y1: Int, u0: Float, u1: Float, v0: Float, v1: Float) =
 	innerBlit(PREVIEW_PIPELINE, view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR), x0, y0, x1, y1, u0, u1, v0, v1, -1)
-//?} else {
-/*internal fun GuiGraphicsExtractor.blitPreview(view: GpuTextureView, x0: Int, y0: Int, x1: Int, y1: Int, u0: Float, u1: Float, v0: Float, v1: Float) =
-	innerBlit(GuiPipeline.OPAQUE_TEXTURED_BACKGROUND, view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR), x0, y0, x1, y1, u0, u1, v0, v1, -1)
-*///?}
+//?}
 //?} else {
 /*internal fun resizeRenderTargets(width: Int, height: Int) {
 	val mc = Minecraft.getInstance()
@@ -306,9 +317,55 @@ internal fun LocalPlayer.sendOverlayMessage(message: Component) = displayClientM
 
 internal fun LocalPlayer.sendOverlayMessage(message: String) = sendOverlayMessage(Component.literal(message))
 
-//? if >=1.21.11 <26.1 {
+//? if >=26.3 <26.4 {
+/*private val PREVIEW_PIPELINE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+	.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+	.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+	.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+	.withVertexShader("core/position_tex_color")
+	.withFragmentShader(identifier("keyframe", "core/preview"))
+	.withColorTargetState(ColorTargetState.DEFAULT)
+	.withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+	.withPrimitiveTopology(PrimitiveTopology.QUADS)
+	.withLocation(identifier("keyframe", "pipeline/preview"))
+	.build()
+*///?} elif >=26.2 {
+/*private val PREVIEW_PIPELINE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+	.withBindGroupLayout(BindGroupLayouts.MATRICES_PROJECTION)
+	.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+	.withVertexShader("core/position_tex_color")
+	.withFragmentShader(identifier("keyframe", "core/preview_legacy"))
+	.withColorTargetState(ColorTargetState.DEFAULT)
+	.withVertexBinding(0, DefaultVertexFormat.POSITION_TEX_COLOR)
+	.withPrimitiveTopology(PrimitiveTopology.QUADS)
+	.withLocation(identifier("keyframe", "pipeline/preview"))
+	.build()
+*///?} elif >=26.1 {
+/*private val PREVIEW_PIPELINE = RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+	.withVertexShader("core/position_tex_color")
+	.withFragmentShader(identifier("keyframe", "core/preview_legacy"))
+	.withSampler("Sampler0")
+	.withColorTargetState(ColorTargetState.DEFAULT)
+	.withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+	.withLocation(identifier("keyframe", "pipeline/preview"))
+	.build()
+*///?} elif >=1.21.11 {
+/*private val PREVIEW_PIPELINE = RenderPipeline.builder()
+	.withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+	.withUniform("Projection", UniformType.UNIFORM_BUFFER)
+	.withVertexShader("core/position_tex_color")
+	.withFragmentShader(identifier("keyframe", "core/preview_legacy"))
+	.withSampler("Sampler0")
+	.withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+	.withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+	.withoutBlend()
+	.withLocation(identifier("keyframe", "pipeline/preview"))
+	.build()
+*///?}
+
+//? if >=1.21.11 <26.4 {
 /*internal fun GuiGraphicsExtractor.blitPreview(view: GpuTextureView, x0: Int, y0: Int, x1: Int, y1: Int, u0: Float, u1: Float, v0: Float, v1: Float) =
-	innerBlit(GuiPipeline.OPAQUE_TEXTURED_BACKGROUND, view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR), x0, y0, x1, y1, u0, u1, v0, v1, -1)
+	innerBlit(PREVIEW_PIPELINE, view, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR), x0, y0, x1, y1, u0, u1, v0, v1, -1)
 *///?}
 
 //? if <1.21.11 {
@@ -526,17 +583,11 @@ internal object RenderSystem.getDevice() {
 }
 *///?}
 
-//? if >=1.21.11 {
-internal fun glTextureId(texture: GpuTexture): Int? = (texture as? GlTexture)?.glId()
-//?} else
-//internal fun glTextureId(texture: GpuTexture): Int? = texture.target.colorTextureId
+//? if <1.21.11 {
+/*internal fun glTextureId(texture: GpuTexture): Int? = texture.target.colorTextureId
 
-//? if >=26.2 {
-internal fun glBufferId(buffer: GpuBuffer): Int? = (buffer as? GlBuffer)?.handle()
-//?} elif >=1.21.11 {
-/*internal fun glBufferId(buffer: GpuBuffer): Int? = (buffer as? GlBuffer)?.handle
-*///?} else
-//internal fun glBufferId(buffer: GpuBuffer): Int? = buffer.id
+internal fun glBufferId(buffer: GpuBuffer): Int? = buffer.id
+*///?}
 
 internal fun supportsGl32() = true
 
@@ -668,8 +719,6 @@ internal fun Minecraft.execute(task: Runnable) {
 	submit(task)
 }
 
-internal fun Minecraft.updateTitle() = Display.setTitle("Minecraft 1.8.9")
-
 internal fun Minecraft.resizeGui() {
 	val window = Window(this)
 	screen?.resize(this, window.width, window.height)
@@ -684,7 +733,8 @@ internal fun Minecraft.hasAltDown() = Screen.isAltDown()
 internal fun Minecraft.hasShiftDown() = Screen.hasShiftDown()
 
 internal fun videoOptionsScreen(parent: Screen): Screen =
-	ArgentumCompat.videoOptionsScreen(parent) ?: VideoOptionsScreen(parent, Minecraft.getInstance().options)
+	(if (FabricLoader.getInstance().isModLoaded("polyplus")) null else ArgentumCompat.videoOptionsScreen(parent))
+		?: VideoOptionsScreen(parent, Minecraft.getInstance().options)
 
 internal fun Gui.screen(): Screen? = Minecraft.getInstance().screen
 
@@ -782,8 +832,6 @@ internal object GameWindow {
 		set(value) {
 			mc.height = value
 		}
-
-	fun setTitle(title: String) = Display.setTitle(title)
 
 	fun queryFramebufferSize() = FramebufferSize(Display.getWidth(), Display.getHeight())
 }

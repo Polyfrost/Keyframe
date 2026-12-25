@@ -32,8 +32,10 @@ import org.polyfrost.keyframe.export.PreviewTexture
 import org.polyfrost.keyframe.export.SizeTarget
 import org.polyfrost.keyframe.export.ffmpegInstallRoot
 import org.polyfrost.keyframe.export.formatProblem
+import org.polyfrost.keyframe.export.hideHome
 import org.polyfrost.keyframe.playback.FreeCamera
 import org.polyfrost.keyframe.playback.Keyframe
+import org.polyfrost.keyframe.playback.LocalEvents
 import org.polyfrost.keyframe.playback.Voice
 import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.HighlightKind
@@ -44,6 +46,7 @@ import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.copyRecords
 import org.polyfrost.keyframe.recording.decodeClip
 import org.polyfrost.keyframe.recording.THUMBNAIL_TICKS
+import org.polyfrost.keyframe.recording.recordedTime
 import org.polyfrost.keyframe.recording.scanRecording
 import org.polyfrost.keyframe.recording.thumbnailAt
 import org.polyfrost.keyframe.recording.thumbnailFile
@@ -102,6 +105,7 @@ object Editor {
 
 	private val history = History()
 	private val scans = HashMap<Path, RecordingInfo>()
+	private val stamps = HashMap<Path, List<Pair<Long, Long>?>>()
 	private var opened = false
 	var away = false
 		private set
@@ -136,6 +140,7 @@ object Editor {
 	private var selectedClip by mutableStateOf<Int?>(null)
 	private var selectedTitleIndex by mutableStateOf<Int?>(null)
 	private var selectedKeyRef by mutableStateOf<KeyRef?>(null)
+	var focusNewTitle = false
 	var marked by mutableStateOf(emptySet<Int>())
 		private set
 	val clipSelection: Set<Int> get() = marked.ifEmpty { setOfNotNull(selected) }
@@ -190,6 +195,8 @@ object Editor {
 	var blade by mutableStateOf(false)
 	var deleting by mutableStateOf<List<RecordingInfo>?>(null)
 	var shortcuts by mutableStateOf(false)
+	var guides by mutableStateOf(false)
+	var path by mutableStateOf(false)
 	var libraryTab by mutableStateOf(LibraryTab.ALL)
 	internal var clipFilter by mutableStateOf(ClipFilter.ALL)
 	var worldFilter by mutableStateOf<String?>(null)
@@ -218,6 +225,7 @@ object Editor {
 	val scroll = ScrollState(0)
 
 	val total: Int get() = totalTicks(clips)
+	val exportRange: Clip get() = exportRange(project)
 	val canExport: Boolean get() = clips.isNotEmpty() && exportProblem == null
 
 	private val recordings: Path get() = Recorder.directory
@@ -235,6 +243,20 @@ object Editor {
 		probeEncoders()
 		Minecraft.getInstance().gui.setScreen(EditorScreen())
 		seek(playhead)
+	}
+
+	fun open(recording: Path) {
+		open()
+		val name = recording.fileName.toString()
+		val existing = clips.indexOfFirst { it.file == name }
+		val index = if (existing >= 0) existing else {
+			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
+			if (!info.playable) return
+			add(info)
+			clips.lastIndex
+		}
+		selected = index
+		seek(startTime(clips, index))
 	}
 
 	fun openElsewhere(open: () -> Unit) {
@@ -263,11 +285,11 @@ object Editor {
 			return
 		}
 		EditorExport.start(project, settings)?.let { problem ->
-			Notifications.error("Keyframe", problem)
+			Notifications.error("Keyframe", hideHome(problem))
 			return
 		}
 		leave()
-		if (Keyframe.active) Keyframe.stop()
+		if (Keyframe.active) Keyframe.stop(EditorScreen())
 	}
 
 	private fun leave() {
@@ -332,7 +354,7 @@ object Editor {
 		Keyframe.clipSpeed = clips.getOrNull(playingIndex)?.speed ?: 1f
 		Voice.volumes = clips.getOrNull(playingIndex)?.volumes.orEmpty()
 		val cameraClip = clips.getOrNull(playingIndex)?.takeIf { detour == null }
-		FreeCamera.load(cameraClip?.camera.orEmpty(), cameraClip?.cameraEase ?: CameraEase.SMOOTH)
+		FreeCamera.load(if (cameraClip == null) emptyList() else linkedCamera(clips, playingIndex), cameraClip?.cameraEase ?: CameraEase.SMOOTH)
 		if (!Keyframe.settled) return
 		if (detour == null) frozen = false
 		when {
@@ -398,7 +420,11 @@ object Editor {
 		val time = start + clip.timelineOffset(Keyframe.tick)
 		when {
 			Keyframe.tick < clip.end && time < next -> playhead = time
-			playingIndex < clips.lastIndex -> seek(next)
+			playingIndex < clips.lastIndex -> {
+				val after = clips[playingIndex + 1]
+				if (after.file != clip.file || after.start != clip.end) LocalEvents.stopWorldSounds()
+				seek(next)
+			}
 			else -> {
 				playhead = total
 				play(false)
@@ -407,14 +433,14 @@ object Editor {
 	}
 
 	private fun startPreview(file: Path) {
-		val info = scans[file] ?: scanRecording(file, protocol())
+		val info = cachedScan(file) ?: scanRecording(file, protocol())
 		pendingFile = null
 		try {
 			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds)
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
-			Notifications.error("Keyframe", "This recording could not be loaded: ${e.message}")
+			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
 		}
 	}
 
@@ -434,6 +460,7 @@ object Editor {
 
 	fun shuttleForward() {
 		if (clips.isEmpty()) return
+		if (reversing && speed > 1) return run { speed /= 2 }
 		speed = if (playing) minOf(speed * 2, MAX_SHUTTLE) else 1
 		reversing = false
 		if (!playing && playhead >= total) seek(0)
@@ -442,6 +469,7 @@ object Editor {
 
 	fun shuttleBack() {
 		if (clips.isEmpty()) return
+		if (playing && speed > 1) return run { speed /= 2 }
 		speed = if (reversing) minOf(speed * 2, MAX_SHUTTLE) else 1
 		play(false)
 		reversing = true
@@ -477,7 +505,7 @@ object Editor {
 	private fun target(): Triple<Int, Path, Int>? {
 		val (index, offset) = locate(clips, playhead) ?: return null
 		val clip = clips[index]
-		return Triple(index, Recorder.replayFile(clip.file), clip.sourceTick(offset).coerceAtMost(maxOf(clip.end - 1, clip.start)))
+		return Triple(index, Recorder.replayFile(clip.file), clip.sourceTick(offset).coerceAtMost(clip.lastPlayable))
 	}
 
 	fun seek(time: Int) {
@@ -576,6 +604,7 @@ object Editor {
 		val start = at.coerceAtMost(maxOf(total - 1, 0))
 		val title = TimelineTitle("Title", start, maxOf(minOf(start + TITLE_TICKS, total), start + 1))
 		commit(project.copy(titles = titles + title))
+		focusNewTitle = true
 		selectedTitle = titles.lastIndex
 	}
 
@@ -592,6 +621,24 @@ object Editor {
 		if (titles == before) return
 		history.push(project.copy(titles = before))
 		afterEdit()
+	}
+
+	fun markIn(at: Int = playhead) {
+		val end = exportRange.end
+		setRange(Clip(at, if (end > at) end else total))
+	}
+
+	fun markOut(at: Int = playhead) {
+		val start = exportRange.start
+		setRange(Clip(if (start < at) start else 0, at))
+	}
+
+	fun clearRange() = commit(project.copy(range = null))
+
+	private fun setRange(range: Clip) {
+		val end = minOf(range.end, total)
+		if (range.start >= end) return
+		commit(project.copy(range = Clip(range.start, end).takeIf { it != Clip(0, total) }))
 	}
 
 	fun trimToPlayhead(atEnd: Boolean) {
@@ -687,7 +734,7 @@ object Editor {
 			Notifications.info("Keyframe", "Wait for the preview to catch up, then add the keyframe")
 			return
 		}
-		val tick = clips[index].sourceTick(offset)
+		val tick = clips[index].sourceTick(offset).coerceAtMost(clips[index].lastPlayable)
 		val camera = clips[index].camera
 		val player = FreeCamera.fly == null && camera.any { !it.player && it.tick < tick }
 		val keys = withKey(camera, CameraKey(tick, pose, player))
@@ -807,7 +854,18 @@ object Editor {
 
 	fun info(clip: TimelineClip): RecordingInfo? = scans[Recorder.replayFile(clip.file)]
 
-	fun label(info: RecordingInfo): String = names[info.key] ?: info.label
+	fun label(info: RecordingInfo): String = names[info.key] ?: names[takeKey(info)] ?: info.label
+
+	private fun takeKey(info: RecordingInfo) = takeKey(info.fileName, (info.clip ?: info.clips.firstOrNull())?.start)
+
+	private fun takeKey(fileName: String, start: Int?) = "$fileName@$start"
+
+	fun nameTake(file: Path, start: Int, name: String) {
+		val trimmed = name.trim().ifEmpty { return }
+		load()
+		names[takeKey(file.fileName.toString(), start)] = trimmed
+		savePrefs()
+	}
 
 	fun label(clip: TimelineClip, index: Int): String {
 		val info = info(clip) ?: return "Clip ${index + 1}"
@@ -842,13 +900,14 @@ object Editor {
 
 	fun rename(info: RecordingInfo, name: String) {
 		val trimmed = name.trim()
+		names.remove(takeKey(info))
 		if (trimmed.isEmpty() || trimmed == info.label) names.remove(info.key) else names[info.key] = trimmed
 		savePrefs()
 	}
 
 	private fun keepsFile(info: RecordingInfo): Boolean {
 		val clip = info.clip ?: return false
-		return scans[info.path]?.clips.orEmpty().any { it != clip }
+		return scans[info.path]?.clips.orEmpty().any { it.start !in clip.start..clip.end }
 	}
 
 	fun clipsUsing(infos: List<RecordingInfo>): Int {
@@ -879,11 +938,12 @@ object Editor {
 			}
 		} catch (e: IOException) {
 			LOGGER.warn("Could not delete {}", info.path, e)
-			Notifications.error("Keyframe", "Could not delete ${label(info)}: ${e.message}")
+			Notifications.error("Keyframe", hideHome("Could not delete ${label(info)}: ${e.message}"))
 			return
 		}
 		library = library - info
 		names.remove(info.key)
+		names.remove(takeKey(info))
 		starred -= info.key
 		if (keepFile) return
 		scans.remove(info.path)
@@ -897,10 +957,15 @@ object Editor {
 
 	private fun removeClip(path: Path, clip: Clip) {
 		val file = scans.getValue(path)
+		val span = clip.start..clip.end
 		copyRecords(path, path, protocol()) {
-			it.type != ReplayFile.CLIP || decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
+			when (it.type) {
+				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
+				ReplayFile.MARKER -> maxOf(it.tick, file.firstTick) !in span
+				else -> true
+			}
 		}
-		scans[path] = file.withClips(file.clips.filter { it != clip })
+		scans[path] = file.withClips(file.clips.filter { it.start !in span })
 	}
 
 	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), projectName))
@@ -931,7 +996,7 @@ object Editor {
 			if (projectFile.exists()) Files.move(projectFile, projectFileOf(clean))
 		} catch (e: IOException) {
 			LOGGER.warn("Could not rename {}", projectFile, e)
-			Notifications.error("Keyframe", "Could not rename the project: ${e.message}")
+			Notifications.error("Keyframe", hideHome("Could not rename the project: ${e.message}"))
 			return
 		}
 		projectName = clean
@@ -1013,6 +1078,9 @@ object Editor {
 		project = readProject(projectFile)
 	}
 
+	fun savedName(recording: Path): String? =
+		runCatching { GSON.fromJson(Files.readString(prefsFile), EditorPrefs::class.java)?.names?.get(recording.fileName.toString()) }.getOrNull()
+
 	private fun loadPrefs(): String? {
 		if (!prefsFile.exists()) return null
 		return try {
@@ -1052,16 +1120,19 @@ object Editor {
 				listOf(recordings, Recorder.clipsDirectory).flatMap { dir ->
 					Files.createDirectories(dir)
 					dir.listDirectoryEntries().filter { it.extension == ReplayFile.EXTENSION }
-				}.sortedByDescending { it.fileName }
+				}.sortedWith(compareBy(nullsLast(reverseOrder())) { recordedTime(it) })
 			} catch (e: IOException) {
 				LOGGER.warn("Could not list recordings", e)
 				emptyList()
 			}
 			for (path in found) {
-				if (path in scans) continue
+				if (cachedScan(path) != null) continue
+				val stamp = stamp(path)
 				val info = scanRecording(path, protocol)
 				mc.execute {
 					scans[path] = info
+					stamps[path] = stamp
+					Thumbnails.forget(path)
 					library = libraryOf(found)
 				}
 			}
@@ -1071,6 +1142,16 @@ object Editor {
 			}
 		}
 	}
+
+	private fun stamp(path: Path) = listOf(path, thumbnailFile(path)).map {
+		try {
+			Files.getLastModifiedTime(it).toMillis() to Files.size(it)
+		} catch (_: IOException) {
+			null
+		}
+	}
+
+	private fun cachedScan(path: Path) = scans[path]?.takeIf { stamps[path] == stamp(path) }
 
 	private fun libraryOf(found: List<Path>) = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 		.sortedWith(compareBy(nullsLast(reverseOrder())) { it.recordedAt })

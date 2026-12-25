@@ -14,17 +14,27 @@ import kotlin.test.assertTrue
 class ScreenReplayTest {
 	@Test
 	fun commandsAreRedacted() {
-		assertEquals("/", redactCommand("/login hunter2"))
+		assertEquals("/login ", redactCommand("/login hunter2"))
+		assertEquals("/authme:reg ", redactCommand("/authme:reg a a"))
+		assertEquals("/L", redactCommand("/L"))
+		assertEquals("/gamemode creative", redactCommand("/gamemode creative"))
 		assertEquals("hello /there", redactCommand("hello /there"))
 	}
 
 	@Test
 	fun cursorRoundTrip() {
-		val sample = decodeCursor(ReplayRecord(ReplayFile.INPUT, 7, encodeCursor(0.5f, -12.25f, 40f, 3)))!!
+		val sample = decodeCursor(ReplayRecord(ReplayFile.INPUT, 7, encodeCursor(0.5f, -12.25f, 40f, 3, 5)))!!
 		assertEquals(7.5, sample.time)
 		assertEquals(-12.25f, sample.x)
 		assertEquals(40f, sample.y)
 		assertEquals(3, sample.guiScale)
+		assertEquals(5, sample.buttons)
+	}
+
+	@Test
+	fun cursorWithoutButtonsStillDecodes() {
+		val legacy = encodeCursor(0f, 1f, 2f, 3).copyOf(16)
+		assertEquals(0, decodeCursor(ReplayRecord(ReplayFile.INPUT, 7, legacy))!!.buttons)
 	}
 
 	@Test
@@ -35,12 +45,13 @@ class ScreenReplayTest {
 
 	@Test
 	fun cursorInterpolatesBetweenSamples() {
-		val samples = listOf(CursorSample(10.0, 0f, 40f, 2), CursorSample(11.0, 100f, 20f, 3)).iterator()
+		val samples = listOf(CursorSample(10.0, 0f, 40f, 2, 1), CursorSample(11.0, 100f, 20f, 3, 0)).iterator()
 		val track = SampleTrack({ _, before, after, _, time -> interpolateCursor(before, after, time) }) { if (samples.hasNext()) samples.next() else null }
 		val middle = track.at(10.5)!!
 		assertEquals(50f, middle.x)
 		assertEquals(30f, middle.y)
 		assertEquals(3, middle.guiScale)
+		assertEquals(1, middle.buttons)
 	}
 
 	private val state = ScreenState(
@@ -59,6 +70,13 @@ class ScreenReplayTest {
 		page = "oneconfig:keybinds",
 		dragMode = 1,
 		dragSlots = listOf(3, 7, 12),
+		tradePage = 2,
+		recipeBook = true,
+		selectedList = 2,
+		mapView = listOf(-40.5, 12.0, 1.25),
+		buttons = listOf("FOV: 105", "Cape: ON"),
+		sliders = listOf(0.75f),
+		tradeScroll = 3,
 	)
 
 	@Test
@@ -66,14 +84,26 @@ class ScreenReplayTest {
 		assertEquals(state, decodeScreenState(encodeScreenState(state)))
 		val empty = ScreenState(false, false, false, "", "", 0f, emptyList(), emptyList())
 		assertEquals(empty, decodeScreenState(encodeScreenState(empty)))
-		val noDrag = state.copy(dragMode = -1, dragSlots = emptyList())
-		val beforeDrag = encodeScreenState(noDrag).let { it.copyOf(it.size - 8) }
+		val noTradeScroll = state.copy(tradeScroll = 0)
+		val beforeTradeScroll = encodeScreenState(noTradeScroll).let { it.copyOf(it.size - 4) }
+		assertEquals(noTradeScroll, decodeScreenState(beforeTradeScroll))
+		val noControls = noTradeScroll.copy(buttons = emptyList(), sliders = emptyList())
+		val beforeControls = encodeScreenState(noControls).let { it.copyOf(it.size - 12) }
+		assertEquals(noControls, decodeScreenState(beforeControls))
+		val noView = noControls.copy(selectedList = -1, mapView = emptyList())
+		val beforeView = encodeScreenState(noView).let { it.copyOf(it.size - 20) }
+		assertEquals(noView, decodeScreenState(beforeView))
+		val noTradePage = noView.copy(tradePage = 0)
+		val beforeTradePage = encodeScreenState(noTradePage).let { it.copyOf(it.size - 24) }
+		assertEquals(noTradePage, decodeScreenState(beforeTradePage))
+		val noDrag = noTradePage.copy(dragMode = -1, dragSlots = emptyList())
+		val beforeDrag = encodeScreenState(noDrag).let { it.copyOf(it.size - 32) }
 		assertEquals(noDrag, decodeScreenState(beforeDrag))
 		val noPage = noDrag.copy(page = "")
-		val beforePage = encodeScreenState(noPage).let { it.copyOf(it.size - 12) }
+		val beforePage = encodeScreenState(noPage).let { it.copyOf(it.size - 36) }
 		assertEquals(noPage, decodeScreenState(beforePage))
 		val noHudKeys = noPage.copy(hudKeys = emptyList())
-		val beforeHudKeys = encodeScreenState(noHudKeys).let { it.copyOf(it.size - 16) }
+		val beforeHudKeys = encodeScreenState(noHudKeys).let { it.copyOf(it.size - 40) }
 		assertEquals(noHudKeys, decodeScreenState(beforeHudKeys))
 		val beforeChatScroll = beforeHudKeys.copyOf(beforeHudKeys.size - 4)
 		assertEquals(noHudKeys.copy(chatScroll = 0), decodeScreenState(beforeChatScroll))
@@ -136,6 +166,11 @@ class ScreenReplayTest {
 	fun constructGivesUpWithoutMatchingArguments() {
 		assertNull(construct(Rebuilt::class.java, listOf(6)))
 		assertNull(construct(Unbuildable::class.java, listOf(6)))
+	}
+
+	@Test
+	fun constructFillsMissingArgumentsWithPlaceholders() {
+		assertEquals("6 false", (construct(Rebuilt::class.java, listOf(6)) { if (it == Boolean::class.java) false else null } as Rebuilt).parent)
 	}
 
 	@Test

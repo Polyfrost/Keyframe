@@ -1,9 +1,7 @@
 package org.polyfrost.keyframe.mixin;
 
 //? if 1.8.9 {
-/*import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.minecraft.client.Minecraft;
+/*import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import org.polyfrost.keyframe.playback.Keyframe;
@@ -20,11 +18,9 @@ abstract class Mixin_SoundManager_Events {
 		LocalEvents.uiSound(instance);
 	}
 
-	@WrapMethod(method = "resume")
-	private void keyframe$keepPaused(Operation<Void> original) {
-		if (!Keyframe.INSTANCE.getActive() || !Minecraft.getInstance().isPaused()) {
-			original.call();
-		}
+	@Inject(method = "resume", at = @At("HEAD"), cancellable = true, order = 1100)
+	private void keyframe$keepPaused(CallbackInfo ci) {
+		if (Keyframe.INSTANCE.getActive() && Minecraft.getInstance().isPaused()) ci.cancel();
 	}
 }
 *///?}

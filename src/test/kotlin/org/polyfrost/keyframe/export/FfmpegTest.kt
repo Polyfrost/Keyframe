@@ -205,7 +205,7 @@ class FfmpegTest {
 		container: Container = Container.MP4,
 		keyframeInterval: Float = 2f,
 		extraArgs: String = "",
-	) = ExportSettings(1920, 1080, 60, keyframeInterval, encoder, 18, colorFormat, container, extraArgs, false, true, true, "", Path.of("exports"))
+	) = ExportSettings(1920, 1080, 60, keyframeInterval, encoder, 18, colorFormat, container, extraArgs, false, true, true, true, "", Path.of("exports"))
 
 	@Test
 	fun `video command matches the plan`() {
@@ -336,6 +336,23 @@ class FfmpegTest {
 		assertEquals(VideoEncoder.VAAPI_AV1, bestEncoder(amd, Container.WEBM, ColorFormat.YUV420))
 		assertEquals(VideoEncoder.X264, bestEncoder(amd, Container.MP4, ColorFormat.YUV444))
 		assertNull(bestEncoder(listOf(VideoEncoder.X264), Container.WEBM, ColorFormat.YUV420))
+	}
+
+	@Test
+	fun `best encoder uses videotoolbox on macs`() {
+		val mac = listOf(VideoEncoder.X264, VideoEncoder.X265, VideoEncoder.VIDEOTOOLBOX_H264, VideoEncoder.VIDEOTOOLBOX_HEVC)
+		assertEquals(VideoEncoder.VIDEOTOOLBOX_H264, bestEncoder(mac, Container.MP4, ColorFormat.YUV420))
+		val command = Ffmpeg.videoCommand(Path.of("ffmpeg"), settings(VideoEncoder.VIDEOTOOLBOX_H264), Path.of("out.mkv")).joinToString(" ")
+		assertTrue("-c:v h264_videotoolbox" in command)
+		assertTrue("-q:v 64" in command)
+	}
+
+	@Test
+	fun `auto encoder skips one that cannot encode the export size and frame rate`() {
+		val intel = listOf(VideoEncoder.QSV_H264, VideoEncoder.QSV_HEVC, VideoEncoder.X264)
+		assertEquals(VideoEncoder.QSV_HEVC, bestEncoder(intel, Container.MP4, ColorFormat.YUV420) { it != VideoEncoder.QSV_H264 })
+		val probe = Ffmpeg.probeCommand(Path.of("ffmpeg"), VideoEncoder.QSV_H264, 2560, 1440, 240).joinToString(" ")
+		assertContains(probe, "color=black:s=2560x1440:r=240")
 	}
 
 	@Test

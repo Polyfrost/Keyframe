@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,7 +72,6 @@ private val MENU_ITEM_HEIGHT = 28.dp
 private const val MAX_TRACK_VOLUME = 2f
 private const val TRACK_VOLUME_STEP = 0.05f
 private const val WORLD_LIMIT = 30_000_000f
-private const val ANGLE_LIMIT = 3600f
 
 internal val inspecting: Boolean get() = Editor.selected != null || Editor.selectedTitle != null || Editor.selectedKey != null
 
@@ -212,8 +212,20 @@ private fun TitleSlider(index: Int, value: Float, range: ClosedFloatingPointRang
 @Composable
 private fun TitleInspector(index: Int, title: TimelineTitle) {
 	SmallHeading("Text")
-	TextInput(title.text, Modifier.fillMaxWidth(), filter = { it.take(MAX_TITLE_LENGTH) }) { text ->
-		Editor.changeTitle(index) { it.copy(text = text) }
+	var before by remember { mutableStateOf<List<TimelineTitle>?>(null) }
+	DisposableEffect(Unit) { onDispose { before?.let(Editor::finishTitleEdit) } }
+	TextInput(
+		title.text,
+		Modifier.fillMaxWidth(),
+		focusNow = remember { Editor.focusNewTitle.also { Editor.focusNewTitle = false } },
+		filter = { it.take(MAX_TITLE_LENGTH) },
+		onChange = { text ->
+			if (before == null) before = Editor.titles
+			Editor.previewTitles(Editor.titles.toMutableList().apply { set(index, this[index].copy(text = text)) })
+		},
+	) { text ->
+		before?.let(Editor::finishTitleEdit)
+		before = null
 		text
 	}
 	SmallHeading("Position")
@@ -252,6 +264,7 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 			11.sp,
 			lines = 3,
 		)
+		EaseChips(ref, key)
 		Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 			ActionButton("Use this view", "eye") { Editor.setKeyToView(ref) }
 			ActionButton("Delete", "trash") { Editor.deleteSelected() }
@@ -266,12 +279,13 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 	}
 	SmallHeading("Rotation")
 	Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-		PoseField("Yaw", pose.yaw, -ANGLE_LIMIT..ANGLE_LIMIT, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(yaw = v)) } }
-		PoseField("Pitch", pose.pitch, -90f..90f, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(pitch = v)) } }
-		PoseField("Tilt", pose.roll, -180f..180f, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(roll = v)) } }
+		PoseField("Yaw", pose.yaw, null, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(yaw = v)) } }
+		PoseField("Pitch", pose.pitch, null, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(pitch = v)) } }
+		PoseField("Tilt", pose.roll, null, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(roll = v)) } }
 	}
 	SmallHeading("Field of view")
 	PoseField("FOV", pose.fov, MIN_FOV..MAX_FOV, 0, Modifier.fillMaxWidth()) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(fov = v)) } }
+	EaseChips(ref, key)
 	Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 		ActionButton("Use this view", "eye") { Editor.setKeyToView(ref) }
 		ActionButton("Delete", "trash") { Editor.deleteSelected() }
@@ -286,7 +300,15 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 }
 
 @Composable
-private fun PoseField(label: String, value: Float, range: ClosedFloatingPointRange<Float>, decimals: Int, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+private fun EaseChips(ref: KeyRef, key: CameraKey) {
+	SmallHeading("Easing to the next keyframe")
+	ChipRow {
+		KeyEase.entries.forEach { ease -> Chip(ease.label, key.ease == ease, { Editor.changeCameraKey(ref) { it.copy(ease = ease) } }) }
+	}
+}
+
+@Composable
+private fun PoseField(label: String, value: Float, range: ClosedFloatingPointRange<Float>?, decimals: Int, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
 	Column(modifier) {
 		Label(label, color = muted(), size = 11.sp)
 		NumberField(value, onChange, Modifier.fillMaxWidth(), range = range, step = if (decimals == 0) 1f else 0.1f, decimals = decimals, commitOnType = false)
@@ -319,6 +341,9 @@ private fun entries(menu: ContextMenu): List<MenuEntry> = when {
 		MenuEntry("Add a camera keyframe at the playhead", KEYFRAME_ICON, Editor.clips.isNotEmpty()) { Editor.addCameraKey() },
 		MenuEntry("Paste", "clipboard", Editor.canPaste) { Editor.paste() },
 		MenuEntry("Cut out menus", "eye-off", Editor.hasMenuTime) { Editor.removeMenus() },
+		MenuEntry("Set export start here", null, Editor.clips.isNotEmpty()) { Editor.markIn(menu.time) },
+		MenuEntry("Set export end here", null, Editor.clips.isNotEmpty()) { Editor.markOut(menu.time) },
+		MenuEntry("Clear export range", null, Editor.project.range != null) { Editor.clearRange() },
 	)
 }
 

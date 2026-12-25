@@ -3,6 +3,7 @@ package org.polyfrost.keyframe.playback
 import io.netty.channel.embedded.EmbeddedChannel
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
+import net.minecraft.util.Util
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 //? if >=1.21.1 {
@@ -37,6 +38,7 @@ import org.polyfrost.keyframe.export.ExportSettings
 import org.polyfrost.keyframe.export.MAX_PRE_ROLL_TICKS
 import org.polyfrost.keyframe.export.exportFrames
 import org.polyfrost.keyframe.recording.Clip
+import org.polyfrost.keyframe.recording.ClipBoot
 import org.polyfrost.keyframe.recording.EntryTracker
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ReplayFile
@@ -57,8 +59,10 @@ import java.util.zip.Adler32
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.Inflater
+import kotlin.math.ceil
 
 private const val ROLL_BUDGET_NANOS = 25_000_000L
+private const val CATCH_UP_GAP_NANOS = 500_000L
 private const val SETTLE_TICKS = 5
 private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY)
 private const val CHECKPOINT_TICKS = 200
@@ -93,6 +97,11 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 }
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
+
+internal fun <T> packChunks(raw: Map<Long, T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.mapValues { (pos, chunk) ->
+	val bytes = encode(chunk)
+	previous?.chunks?.get(pos)?.takeIf { it.matches(bytes) } ?: SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
+}
 
 internal fun hashOf(bytes: ByteArray): Long {
 	val crc = CRC32().apply { update(bytes) }.value
@@ -219,7 +228,7 @@ abstract class KeyframeCore {
 
 	internal abstract fun clearWorld(level: ClientLevel, player: LocalPlayer)
 
-	internal abstract fun playRate(session: Session): Float
+	internal abstract fun scaleTicks(session: Session, rate: Float)
 
 	protected open fun started() {}
 
@@ -239,7 +248,7 @@ abstract class KeyframeCore {
 
 	internal open fun restored(world: CapturedWorld) {}
 
-	internal open fun captureLive(previous: CapturedWorld?): CapturedWorld? = null
+	internal open fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = null
 
 	internal open fun worldKey(): String? = null
 
@@ -249,7 +258,36 @@ abstract class KeyframeCore {
 
 	internal open fun observeRecorded(payload: ByteArray, id: Int) {}
 
+	internal open val chunkPlay = BitSet()
+
+	internal open val spawnPlay = BitSet()
+
+	internal open val positionPlay = BitSet()
+
+	internal open fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld>? = null
+
+	internal open fun seeded(world: CapturedWorld) = restored(world)
+
+	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, spawnPlay, positionPlay, ::expandWorld) }
+
+	private fun expandWorld(payload: ByteArray, tick: Int): List<ReplayRecord>? = try {
+		val record = WorldRecord.decode(payload)
+		decodeWorld(record.world)?.let(::seedWorld)?.let { (frames, state) ->
+			(record.latest.values + frames).map { ReplayRecord(ReplayFile.PLAY_FRAME, tick, it) } +
+				listOfNotNull(
+					encodeWorld(state)?.let { ReplayRecord(ReplayFile.WORLD_STATE, tick, it) },
+					record.chat?.let { ReplayRecord(ReplayFile.CHAT_HISTORY, tick, it) },
+					record.transition?.let { ReplayRecord(ReplayFile.SCREEN_TRANSITION, tick, it) },
+				)
+		}
+	} catch (e: Exception) {
+		logger.warn("Could not expand the world snapshot at tick {} for a clip", tick, e)
+		null
+	}
+
 	private var session: Session? = null
+	private var tickEnded = 0L
+	private var burst = 0
 
 	val active: Boolean
 		get() = session != null
@@ -263,6 +301,24 @@ abstract class KeyframeCore {
 
 	val tick: Int
 		get() = session?.tick ?: 0
+
+	private var animationTime = 0L
+	private var animationSampled = Util.getNanos()
+
+	fun animationNanos(): Long {
+		val now = Util.getNanos()
+		val preview = session?.takeIf { it.preview }
+		val rate = Export.speed() ?: preview?.let { if (it.playing) it.clipSpeed * it.speed else 0f } ?: 1f
+		animationTime += ((now - animationSampled).coerceAtLeast(0) * rate.toDouble()).toLong()
+		animationSampled = now
+		return animationTime
+	}
+
+	fun time(partialTick: Float): Double {
+		val session = session ?: return 0.0
+		if (session.preview && !session.playing) return session.tick.toDouble()
+		return session.tick + partialTick.toDouble()
+	}
 
 	val previewing: Boolean
 		get() = session?.preview == true
@@ -295,6 +351,9 @@ abstract class KeyframeCore {
 
 	val rolling: Boolean
 		get() = session?.let { it.preview && it.tick < it.rollTo } == true
+
+	val quietLeadIn: Boolean
+		get() = session?.let { it.export?.quietLeadIn == true && it.tick < it.clip.start } == true
 
 	val canRewind: Boolean
 		get() = session?.let { !it.worldChanged || it.checkpoints.any { checkpoint -> checkpoint.tick < it.tick } || fileWorld(it, it.tick - 1) != null } == true
@@ -347,6 +406,7 @@ abstract class KeyframeCore {
 		Voice.begin(sideReader(session), export != null)
 		skipToOrigin(session)
 		ServerPacks.replay(file, protocol, clip.start)
+		ConfigReplay.begin(file, protocol)
 		started()
 	}
 
@@ -544,6 +604,7 @@ abstract class KeyframeCore {
 	}
 
 	fun allowsScreen(screen: Screen?): Boolean {
+		if (ScreenReplay.clicking) return false
 		if (screen is ComposeScreen && screen !is EditorScreen) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
@@ -563,6 +624,7 @@ abstract class KeyframeCore {
 		Puppet.end()
 		ScreenReplay.end()
 		Voice.end()
+		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
 		Minecraft.getInstance().disconnect(next, false)
@@ -574,7 +636,12 @@ abstract class KeyframeCore {
 		}
 	}
 
+	fun endTick() {
+		tickEnded = System.nanoTime()
+	}
+
 	fun pump() {
+		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
 		if (!session.channel.isOpen) return stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
 		LocalEvents.muted { pump(session) }
@@ -593,16 +660,14 @@ abstract class KeyframeCore {
 			return
 		}
 
-		if (settled) LocalEvents.settleLoops()
+		if (settled && !quietLeadIn) LocalEvents.settleLoops()
 
 		if (session.preview) {
 			if (session.settle > 0) session.settle--
-			val rate = playRate(session)
-			if (session.playing) {
-				session.carry += session.speed * rate
-				val steps = session.carry.toInt()
-				session.carry -= steps
-				repeat(minOf(steps, session.clip.end - session.tick)) { advance(session) }
+			val rate = session.clipSpeed * if (session.playing) session.speed else 1
+			scaleTicks(session, rate)
+			if (session.playing && burst < ceil(rate)) {
+				if (session.tick < session.clip.end) advance(session)
 				ScreenReplay.tickPreview()
 			}
 			return
@@ -610,7 +675,7 @@ abstract class KeyframeCore {
 
 		if (session.export != null) {
 			if (!loaded && !inMenu && !session.exporting) return advance(session)
-			if (!holdForExport(session)) return stop()
+			if (!holdForExport(session)) return stop(EditorScreen())
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
@@ -641,6 +706,7 @@ abstract class KeyframeCore {
 	private fun advanceRecords(session: Session) {
 		session.tick++
 		ticked(session.tick)
+		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)
 		if (session.tick < session.rollTo && loaded) {
 			Minecraft.getInstance().gui.hud.tick(false)
@@ -667,7 +733,16 @@ abstract class KeyframeCore {
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)
 				ReplayFile.CHAT_LINE -> onChatLine(record.payload)
 				ReplayFile.SESSION_BREAK -> crossBreak(session)
+				ReplayFile.WORLD_STATE -> seedState(record)
 			}
+		}
+	}
+
+	private fun seedState(record: ReplayRecord) {
+		try {
+			decodeWorld(record.payload)?.let(::seeded)
+		} catch (e: Exception) {
+			logger.warn("Could not apply the clip's world state at tick {}", record.tick, e)
 		}
 	}
 
@@ -679,7 +754,7 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(if (session.preview) EditorScreen() else TitleScreen(), false)
+		Minecraft.getInstance().disconnect(EditorScreen(), false)
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
@@ -734,8 +809,7 @@ abstract class KeyframeCore {
 		var playing = false
 		var speed = 1
 		var clipSpeed = 1f
-		var carry = 0f
-		var slowed = false
+		var scaled = false
 		var settle = SETTLE_TICKS
 		var tick = 0
 		var pending: ReplayRecord? = null

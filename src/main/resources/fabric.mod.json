@@ -3,8 +3,8 @@
 	"id": "${mod_id}",
 	"version": "${mod_version}",
 	"name": "${mod_name}",
-	"description": "Records your play and replays it exactly as you saw it, with your HUD, hand and open screens. Edit camera paths and titles, export video with ffmpeg, and save the last few seconds at any time with Shadow Replay.",
-	"license": "GPL-3.0-only",
+	"description": "Record Minecraft exactly as you saw it, then edit and export videos without leaving the game.",
+	"license": "AGPL-3.0-only WITH AdditionRef-Minecraft-Linking-Exception",
 	"icon": "assets/keyframe/icon.png",
 	"environment": "client",
 	"entrypoints": {
@@ -28,8 +28,5 @@
 		"java": ">=${java_version}",
 		"fabric-language-kotlin": "*",
 		"oneconfigv1": ">=${oneconfig_version}"
-	},
-	"conflicts": {
-		"hotwire": "*"
 	}
 }

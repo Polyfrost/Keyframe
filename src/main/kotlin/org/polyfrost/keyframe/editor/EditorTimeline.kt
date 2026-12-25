@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +80,7 @@ import org.polyfrost.keyframe.compat.hasShiftDown
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
 *///?}
+import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.Thumbnail
 import org.polyfrost.keyframe.recording.Thumbnails
@@ -94,7 +97,6 @@ private val TITLE_LANE = 20.dp
 private val CAMERA_LANE = 16.dp
 private val KEY_SIZE = 9.dp
 private val KEY_GRAB = 6.dp
-private val CAMERA_COLOR = Color(0xFFE0A33A)
 private val CLIP_GAP = 2.dp
 private val GRIP_HEIGHT = 22.dp
 private val MENU_FLOOR = 2.dp
@@ -102,6 +104,7 @@ private val HIGHLIGHT_WIDTH = 2.dp
 private val HIGHLIGHT_HEIGHT = 8.dp
 private val ACTIVITY_STEP = 3.dp
 private val RULER_LABEL_GAP = 64.dp
+private val TICK_MARK_GAP = 4.dp
 private const val ACTIVITY_HEIGHT = 0.7f
 private const val ACTIVITY_OVER_THUMBNAILS = 0.35f
 private const val SELECT_MILLIS = 150
@@ -242,12 +245,17 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 	val clipShape = OneConfigTheme.current.backgroundShape.concentric(PANEL_PADDING)
 	BoxWithConstraints(modifier.clip(clipShape)) {
 		val density = LocalDensity.current
-		val total = maxOf(Editor.total, 1)
+		val project by remember {
+			derivedStateOf(structuralEqualityPolicy()) {
+				Editor.project.let { it.copy(titles = it.titles.map { title -> TimelineTitle(title.text, title.start, title.end) }) }
+			}
+		}
+		val total = maxOf(totalTicks(project.clips), 1)
 		val viewportPx = with(density) { maxWidth.toPx() }
 		val zoom by animateFloatAsState(Editor.zoom, panelMotion())
 		val pixelsPerTick = viewportPx / total * zoom
 		val layout = with(density) {
-			Layout(Editor.clips, Editor.titles, pixelsPerTick, RULER_HEIGHT.toPx(), TITLE_LANE.toPx(), CAMERA_LANE.toPx(), EDGE_GRAB.toPx(), GRIP_HEIGHT.toPx(), KEY_GRAB.toPx())
+			Layout(project.clips, project.titles, pixelsPerTick, RULER_HEIGHT.toPx(), TITLE_LANE.toPx(), CAMERA_LANE.toPx(), EDGE_GRAB.toPx(), GRIP_HEIGHT.toPx(), KEY_GRAB.toPx())
 		}
 		val current by rememberUpdatedState(layout)
 		var dragging by remember { mutableStateOf<Int?>(null) }
@@ -383,7 +391,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 						},
 				) {
 					val visible = Editor.scroll.value.toFloat()..Editor.scroll.value + viewportPx
-					drawRuler(layout, secondary, density.density)
+					drawRuler(layout, secondary, density.density, visible)
 					layout.titles.forEachIndexed { index, title ->
 						val highlight = if (Editor.selectedTitle == index) selection.value else 0f
 						drawTitle(layout, title, clipShape, highlight, accent)
@@ -394,6 +402,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 					}
 					drawCrossfades(layout, accent)
 					drawCameraLane(layout, Editor.selectedKey, selection.value, accent, secondary)
+					if (project.range != null) drawExportRange(layout, exportRange(project), accent)
 					band?.let {
 						drawRect(accent.copy(alpha = 0.2f), Offset(it.start, layout.clipTop), Size(it.endInclusive - it.start, size.height - layout.clipTop))
 					}
@@ -582,7 +591,7 @@ private suspend fun AwaitPointerEventScope.dragKey(ref: KeyRef, start: Offset, l
 		if (!moved && (change.position - start).getDistance() < DRAG_SLOP) continue
 		moved = true
 		val delta = ((change.position.x - start.x) / pixelsPerTick * clip.speed).toInt()
-		val tick = Math.clamp((key.tick + delta).toLong(), clip.start, clip.end)
+		val tick = Math.clamp((key.tick + delta).toLong(), clip.start, clip.lastPlayable)
 		val others = clip.camera.filterIndexed { i, _ -> i != ref.key }
 		if (others.any { it.tick == tick }) continue
 		placed = key.copy(tick = tick)
@@ -604,16 +613,22 @@ private suspend fun AwaitPointerEventScope.reorder(start: Offset, layout: () -> 
 	}
 }
 
-private fun DrawScope.drawRuler(layout: Layout, color: Color, density: Float) {
+private fun DrawScope.drawRuler(layout: Layout, color: Color, density: Float, visible: ClosedFloatingPointRange<Float>) {
 	val step = rulerStep(layout, density)
 	val minor = maxOf(step / 5, 1)
-	var second = 0
-	while (second * TICKS_PER_SECOND * layout.pixelsPerTick < size.width) {
+	var second = (visible.start / (TICKS_PER_SECOND * layout.pixelsPerTick)).toInt() / minor * minor
+	while (second * TICKS_PER_SECOND * layout.pixelsPerTick < minOf(visible.endInclusive, size.width)) {
 		val x = second * TICKS_PER_SECOND * layout.pixelsPerTick
 		val major = second % step == 0
 		val tall = if (major) 6 else 3
 		drawRect(color.copy(alpha = if (major) 0.6f else 0.3f), Offset(x, layout.rulerHeight - tall * density), Size(density, tall * density))
 		second += minor
+	}
+	if (layout.pixelsPerTick < TICK_MARK_GAP.value * density) return
+	var tick = (visible.start / layout.pixelsPerTick).toInt()
+	while (tick * layout.pixelsPerTick < minOf(visible.endInclusive, size.width)) {
+		if (tick % TICKS_PER_SECOND != 0) drawRect(color.copy(alpha = 0.2f), Offset(tick * layout.pixelsPerTick, layout.rulerHeight - 2 * density), Size(density, 2 * density))
+		tick++
 	}
 }
 
@@ -642,7 +657,7 @@ private fun DrawScope.drawCameraLane(layout: Layout, selected: KeyRef?, highligh
 		val edges = listOf(left) + keys.map { layout.keyX(clipIndex, it.tick) } + right
 		for (i in 0 until edges.lastIndex) {
 			val player = if (i == 0) keys.first().player else keys[i - 1].player
-			if (!player) drawLine(CAMERA_COLOR.copy(alpha = 0.45f), Offset(edges[i], middle), Offset(edges[i + 1], middle), 2.dp.toPx())
+			if (!player) drawLine(accent.copy(alpha = 0.45f), Offset(edges[i], middle), Offset(edges[i + 1], middle), 2.dp.toPx())
 		}
 		shown.forEach { (keyIndex, key) ->
 			val x = layout.keyX(clipIndex, key.tick)
@@ -654,11 +669,19 @@ private fun DrawScope.drawCameraLane(layout: Layout, selected: KeyRef?, highligh
 				lineTo(x - half, middle)
 				close()
 			}
-			val color = if (isSelected) lerp(CAMERA_COLOR, accent, highlight) else CAMERA_COLOR
-			drawPath(diamond, color, style = if (key.player) Stroke(2.dp.toPx()) else Fill)
+			drawPath(diamond, accent, style = if (key.player) Stroke(2.dp.toPx()) else Fill)
 			if (isSelected) drawPath(diamond, Color.White.copy(alpha = highlight), style = Stroke(1.dp.toPx()))
 		}
 	}
+}
+
+private fun DrawScope.drawExportRange(layout: Layout, range: Clip, accent: Color) {
+	val from = range.start * layout.pixelsPerTick
+	val to = range.end * layout.pixelsPerTick
+	val shade = Color.Black.copy(alpha = 0.4f)
+	drawRect(shade, size = Size(from, size.height))
+	drawRect(shade, Offset(to, 0f), Size(size.width - to, size.height))
+	drawRect(accent, Offset(from, 0f), Size(to - from, 3.dp.toPx()))
 }
 
 private fun DrawScope.drawCrossfades(layout: Layout, accent: Color) {
@@ -703,7 +726,7 @@ private fun DrawScope.drawClip(
 			drawRect(muted.copy(alpha = 0.12f * alpha), size = Size(width, layout.gripHeight))
 			if (info != null) {
 				val range = if (thumbnails.isNotEmpty()) ACTIVITY_OVER_THUMBNAILS else ACTIVITY_HEIGHT
-				drawActivity(info, clip, width, height, range, muted.copy(alpha = 0.55f * alpha), accent.copy(alpha = alpha), layout.pixelsPerTick)
+				drawActivity(info, clip, width, height, range, muted.copy(alpha = 0.55f * alpha), accent.copy(alpha = alpha), layout.pixelsPerTick, (visible.start - left)..(visible.endInclusive - left))
 			}
 			drawFades(clip, width, height, layout)
 		}
@@ -765,21 +788,25 @@ private fun DrawScope.drawActivity(
 	color: Color,
 	menuColor: Color,
 	pixelsPerTick: Float,
+	visible: ClosedFloatingPointRange<Float>,
 ) {
 	val step = ACTIVITY_STEP.toPx()
 	val floor = MENU_FLOOR.toPx()
 	val peak = height * range
+	val first = maxOf(0f, (visible.start / step).toInt() * step)
+	val last = minOf(width, visible.endInclusive + step)
+	if (first >= last) return
 	val graph = Path().apply {
-		moveTo(0f, height)
-		var x = 0f
-		while (x < width) {
+		moveTo(first, height)
+		var x = first
+		while (x < last) {
 			val from = clip.sourceTick((x / pixelsPerTick).toInt())
 			val to = clip.sourceTick(((x + step) / pixelsPerTick).toInt())
 			lineTo(x, height - maxOf(peak * activityPeak(info.activity, from, to), floor))
 			x += step
 		}
-		lineTo(width, height - floor)
-		lineTo(width, height)
+		lineTo(last, height - floor)
+		lineTo(last, height)
 		close()
 	}
 	drawPath(graph, color)

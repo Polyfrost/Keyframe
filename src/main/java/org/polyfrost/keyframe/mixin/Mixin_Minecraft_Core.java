@@ -1,12 +1,11 @@
 package org.polyfrost.keyframe.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
 //? if <26.2
 //import net.minecraft.client.gui.screens.Screen;
 //? if <1.21.11 {
-/*import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,6 +20,7 @@ import net.minecraft.client.gui.ToastGui;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.Connection;
+import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.polyfrost.keyframe.compat.GameClock;
 import org.polyfrost.keyframe.editor.Editor;
@@ -31,6 +31,7 @@ import org.polyfrost.keyframe.playback.InputGate;
 import org.polyfrost.keyframe.playback.Puppet;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.polyfrost.keyframe.recording.Highlights;
+import org.polyfrost.keyframe.recording.Thumbnails;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 *///?}
@@ -45,7 +46,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class Mixin_Minecraft_Core {
 	//? if 1.8.9 {
 	/*@Unique
-	private Connection keyframe$leaving;
+	private @Nullable Connection keyframe$leaving;
 
 	@Shadow
 	public abstract ClientPacketListener getConnection();
@@ -59,28 +60,20 @@ abstract class Mixin_Minecraft_Core {
 		Keyframe.INSTANCE.pump();
 	}
 
-	//? if >1.8.9 {
-	@WrapMethod(method = "pauseGame")
-	private void keyframe$gatePause(boolean suppressPauseMenu, Operation<Void> original) {
-		if (!Keyframe.INSTANCE.getActive()) {
-			original.call(suppressPauseMenu);
-		}
+	@Inject(method = "tick", at = @At("RETURN"))
+	private void keyframe$markTickEnd(CallbackInfo ci) {
+		Keyframe.INSTANCE.endTick();
 	}
-	//?} else {
-	/*@WrapMethod(method = "pauseGame")
-	private void keyframe$gatePause(Operation<Void> original) {
-		if (!Keyframe.INSTANCE.getActive()) {
-			original.call();
-		}
+
+	@Inject(method = "pauseGame", at = @At("HEAD"), cancellable = true, order = 1100)
+	private void keyframe$gatePause(CallbackInfo ci) {
+		if (Keyframe.INSTANCE.getActive()) ci.cancel();
 	}
-	*///?}
 
 	//? if <26.2 {
-	/*@WrapMethod(method = "setScreen")
-	private void keyframe$gateScreen(Screen screen, Operation<Void> original) {
-		if (Keyframe.INSTANCE.allowsScreen(screen)) {
-			original.call(screen);
-		}
+	/*@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, order = 1100)
+	private void keyframe$gateScreen(Screen screen, CallbackInfo ci) {
+		if (!Keyframe.INSTANCE.allowsScreen(screen)) ci.cancel();
 	}
 
 	@Inject(method = "setScreen", at = @At("RETURN"))
@@ -143,14 +136,13 @@ abstract class Mixin_Minecraft_Core {
 	@Inject(method = "shutdown", at = @At("HEAD"))
 	private void keyframe$finish(CallbackInfo ci) {
 		Recorder.INSTANCE.finish();
+		Thumbnails.INSTANCE.stop();
 		Export.INSTANCE.cancel();
 	}
 
-	@WrapMethod(method = "lockMouse")
-	private void keyframe$gateGrab(Operation<Void> original) {
-		if (!Keyframe.INSTANCE.getActive()) {
-			original.call();
-		}
+	@Inject(method = "lockMouse", at = @At("HEAD"), cancellable = true, order = 1100)
+	private void keyframe$gateGrab(CallbackInfo ci) {
+		if (Keyframe.INSTANCE.getActive()) ci.cancel();
 	}
 
 	@WrapOperation(

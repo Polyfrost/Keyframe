@@ -45,6 +45,19 @@ class TimelineTest {
 	}
 
 	@Test
+	fun croppingKeepsOnlyTheExportRange() {
+		val title = TimelineTitle("t", 90, 130)
+		val project = Project(listOf(a.copy(fadeIn = 5, fadeOut = 5), b.copy(fadeOut = 5)), listOf(title), Clip(80, 120))
+		val result = cropped(project)
+		assertEquals(listOf(TimelineClip("a", 180, 200, fadeIn = 0, fadeOut = 5), TimelineClip("b", 0, 20)), result.clips)
+		assertEquals(listOf(title.copy(start = 10, end = 40)), result.titles)
+		assertEquals(40, totalTicks(result.clips))
+		assertEquals(project.copy(range = Clip(0, 150)).clips, cropped(project.copy(range = Clip(0, 150))).clips)
+		assertEquals(Clip(0, 150), exportRange(project.copy(range = Clip(120, 120))))
+		assertEquals(Clip(80, 150), exportRange(project.copy(range = Clip(80, 999))))
+	}
+
+	@Test
 	fun bladePreviewSitsWhereTheSplitLands() {
 		val clips = listOf(a, a.copy(speed = 0.25f))
 		val layout = Layout(clips, emptyList(), 3f, 10f, 0f, 0f, 5f, 20f, 4f)
@@ -331,6 +344,28 @@ class TimelineTest {
 	}
 
 	@Test
+	fun scanSplitsTakesAndKeepsPausedPiecesTogether() {
+		val path = Files.createTempDirectory("keyframe").resolve("2026-11-03_23-33-20-834.pbrm")
+		ReplayWriter(path, ReplayHeader(7, "26.3", UUID(0, 1), "Tester", true)).use {
+			it.write(ReplayFile.SNAPSHOT, 0, byteArrayOf(1))
+			it.write(ReplayFile.MARKER, 5, byteArrayOf(ReplayFile.MARKER_START))
+			it.write(ReplayFile.MARKER, 10, byteArrayOf(ReplayFile.MARKER_PAUSE))
+			it.write(ReplayFile.MARKER, 15, byteArrayOf(ReplayFile.MARKER_RESUME))
+			it.write(ReplayFile.MARKER, 20, byteArrayOf(ReplayFile.MARKER_STOP))
+			it.write(ReplayFile.MARKER, 30, byteArrayOf(ReplayFile.MARKER_START))
+			it.write(ReplayFile.MARKER, 35, byteArrayOf(ReplayFile.MARKER_PAUSE))
+			it.write(ReplayFile.MARKER, 40, byteArrayOf(ReplayFile.MARKER_RESUME))
+			it.write(ReplayFile.MARKER, 45, byteArrayOf(ReplayFile.MARKER_CANCEL))
+			it.write(ReplayFile.MARKER, 50, byteArrayOf(ReplayFile.MARKER_START))
+			it.write(ReplayFile.MARKER, 60, byteArrayOf(ReplayFile.MARKER_STOP))
+		}
+
+		val takes = scanRecording(path, 7).splitClips()
+		assertEquals(listOf(listOf(Clip(5, 10), Clip(15, 20)), listOf(Clip(50, 60))), takes.map { it.clips })
+		assertEquals(listOf(Clip(5, 20), Clip(50, 60)), takes.map { it.clip })
+	}
+
+	@Test
 	fun clipFilesSplitIntoOneEntryPerClip() {
 		val path = Files.createTempDirectory("keyframe").resolve("2026-11-03_23-33-20-834.clip.pbrm")
 		ReplayWriter(path, ReplayHeader(7, "26.3", UUID(0, 1), "Tester", true)).use {
@@ -348,5 +383,30 @@ class TimelineTest {
 		assertEquals(listOf(listOf(Clip(100, 400)), listOf(Clip(1400, 2300))), entries.map { it.clips })
 		assertEquals(listOf("Bed broken + final kill + kill ×2, Nov 3, 23:33", "Clip, Nov 3, 23:34"), entries.map { it.label })
 		assertEquals(2, entries.map { it.key }.distinct().size)
+	}
+
+	@Test
+	fun linkedCameraJoinsKeysAcrossContiguousClips() {
+		fun key(tick: Int) = CameraKey(tick, CameraPose(tick.toDouble(), 0.0, 0.0, 0f, 0f))
+		val left = a.copy(end = 150, camera = listOf(key(110), key(140)))
+		val right = a.copy(start = 150, camera = listOf(key(160), key(190)))
+		val clips = listOf(left, right, c.copy(camera = listOf(key(320))))
+		assertEquals(listOf(110, 140, 160, 190), linkedCamera(clips, 0).map { it.tick })
+		assertEquals(listOf(110, 140, 160, 190), linkedCamera(clips, 1).map { it.tick })
+		assertEquals(listOf(320), linkedCamera(clips, 2).map { it.tick })
+	}
+
+	@Test
+	fun momentumCarriesIntoClipFromAnotherRecording() {
+		fun key(tick: Int, x: Double, yaw: Float) = CameraKey(tick, CameraPose(x, 0.0, 0.0, yaw, 0f))
+		val left = TimelineClip("a", 0, 20, camera = listOf(key(0, 0.0, 170f), key(20, 40.0, -170f)), cameraEase = CameraEase.MOMENTUM)
+		val right = TimelineClip("b", 100, 120, speed = 2f, camera = listOf(key(100, 500.0, 0f), key(120, 510.0, 0f)), cameraEase = CameraEase.MOMENTUM)
+		val velocity = linkedCamera(listOf(left, right), 1).first().velocity!!
+		assertEquals(1.0, velocity.x, 1e-6)
+		assertEquals(0.5f, velocity.yaw, 1e-3f)
+		val keys = linkedCamera(listOf(left, right), 1)
+		assertEquals(1.0, (cameraPose(keys, CameraEase.MOMENTUM, 100.001)!!.x - 500.0) / 0.001, 1e-2)
+		assertNull(linkedCamera(listOf(left, right.copy(cameraEase = CameraEase.SMOOTH)), 1).first().velocity)
+		assertNull(linkedCamera(listOf(left.copy(cameraEase = CameraEase.LINEAR), right), 1).first().velocity)
 	}
 }

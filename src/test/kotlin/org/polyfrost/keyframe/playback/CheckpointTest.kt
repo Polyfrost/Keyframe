@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 
 class CheckpointTest {
 	@Test
@@ -32,5 +33,13 @@ class CheckpointTest {
 		assertEquals(saved.players, world.players)
 		assertContentEquals(chunk, world.chunks.getValue(42L).inflate())
 		assertContentEquals(byteArrayOf(1, 2, 3), world.frames.single())
+	}
+
+	@Test
+	fun packingReusesOnlyUnchangedChunks() {
+		val first = SavedWorld(emptySet(), packChunks(mapOf(1L to "same", 2L to "old"), null, String::toByteArray), emptyList())
+		val second = packChunks(mapOf(1L to "same", 2L to "new"), first, String::toByteArray)
+		assertSame(first.chunks.getValue(1L), second.getValue(1L))
+		assertContentEquals("new".toByteArray(), second.getValue(2L).inflate())
 	}
 }

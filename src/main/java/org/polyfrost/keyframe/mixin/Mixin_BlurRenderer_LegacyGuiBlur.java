@@ -5,6 +5,7 @@ package org.polyfrost.keyframe.mixin;
 import net.minecraft.client.gui.screens.Screen;
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.ScreenReplay;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,7 +18,7 @@ abstract class Mixin_BlurRenderer_LegacyGuiBlur {
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;", remap = true),
 		require = 0
 	)
-	private static Screen keyframe$recordedScreen(Screen screen) {
+	private static @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 }

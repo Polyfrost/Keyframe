@@ -2,6 +2,7 @@ package org.polyfrost.keyframe.recording
 
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeConfig
+import org.polyfrost.keyframe.decodeChannel
 import org.polyfrost.keyframe.compat.sendOverlayMessage
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.execute
@@ -11,12 +12,18 @@ import org.polyfrost.keyframe.compat.tick
 /*import org.polyfrost.keyframe.compat.map
 *///?}
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
+import org.polyfrost.keyframe.export.MAX_PRE_ROLL_TICKS
+import org.polyfrost.keyframe.playback.packetId
 import org.polyfrost.oneconfig.api.notifications.v1.Notification
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationAction
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
+import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 import org.polyfrost.oneconfig.utils.v1.NetworkUtils
 import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.util.BitSet
 
 internal fun mergeClip(pending: List<Clip>, clip: Clip): List<Clip> {
 	val (overlapping, rest) = pending.partition { it.start <= clip.end && clip.start <= it.end }
@@ -25,6 +32,151 @@ internal fun mergeClip(pending: List<Clip>, clip: Clip): List<Clip> {
 
 internal fun clipsAtClose(pending: List<Clip>, tick: Int): List<Clip> =
 	pending.map { it.copy(end = minOf(it.end, tick)) }.filter { it.end > it.start }
+
+private const val CLIP_TAIL_TICKS = 20
+private val KEPT_BEFORE_CLIP = setOf(
+	ReplayFile.SNAPSHOT,
+	ReplayFile.SCREEN_TRANSITION,
+	ReplayFile.SCREEN_STATE,
+	ReplayFile.CHANNEL,
+	ReplayFile.CHAT_HISTORY,
+	ReplayFile.WINDOW_SIZE,
+	ReplayFile.RESOURCE_PACKS,
+	ReplayFile.CONFIG_CHANGE,
+)
+
+internal class ClipBoot(
+	val login: BitSet,
+	val respawn: BitSet,
+	val chunk: BitSet,
+	val spawn: BitSet,
+	val position: BitSet,
+	val expand: (payload: ByteArray, tick: Int) -> List<ReplayRecord>?,
+)
+
+private class ClipWindow(val from: Int, val fromTick: Int, val to: Int, val world: List<ReplayRecord>?)
+
+private fun clipWindows(from: Path, protocol: Int, clips: List<Clip>, boot: ClipBoot): List<ClipWindow> {
+	val targets = clips.map { maxOf(it.start - MAX_PRE_ROLL_TICKS, 0) to it.end + CLIP_TAIL_TICKS }.sortedBy { it.first }
+	val windows = ArrayList<ClipWindow>()
+	val entries = EntryTracker()
+	var boundary = 0
+	var boundaryTick = 0
+	var world: ReplayRecord? = null
+	var worldOrdinal = 0
+	var ordinal = -1
+	var next = 0
+	fun assign() {
+		val end = targets[next++].second
+		val expanded = world?.let { boot.expand(it.payload, it.tick) }
+		windows += if (expanded != null) ClipWindow(worldOrdinal, world!!.tick, end, expanded) else ClipWindow(boundary, boundaryTick, end, null)
+	}
+	ReplayReader(from, protocol).use { reader ->
+		while (next < targets.size) {
+			val record = reader.next { type, _ -> type == ReplayFile.WORLD } ?: break
+			ordinal++
+			while (next < targets.size && record.tick > targets[next].first) assign()
+			val entry = entries.isEntry(record)
+			when {
+				record.type == ReplayFile.SESSION_BREAK -> {
+					boundary = 0
+					boundaryTick = 0
+					world = null
+				}
+				entry -> {
+					boundary = ordinal
+					boundaryTick = record.tick
+					world = null
+				}
+				record.type == ReplayFile.WORLD -> {
+					world = record
+					worldOrdinal = ordinal
+				}
+			}
+		}
+	}
+	while (next < targets.size) assign()
+	return windows.fold(emptyList()) { merged, window ->
+		val last = merged.lastOrNull()
+		if (last != null && window.fromTick <= last.to) merged.dropLast(1) + ClipWindow(last.from, last.fromTick, maxOf(last.to, window.to), last.world)
+		else merged + window
+	}
+}
+
+internal fun trimClips(from: Path, to: Path, protocol: Int, clips: List<Clip>, lastTick: Int, boot: ClipBoot) {
+	val windows = clipWindows(from, protocol, clips, boot)
+	val temp = to.resolveSibling("${to.fileName}.tmp")
+	Files.deleteIfExists(temp)
+	ReplayReader(from, protocol).use { reader ->
+		val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
+		val entries = EntryTracker()
+		val config = ArrayList<ReplayRecord>()
+		val login = ArrayList<ReplayRecord>()
+		val respawn = ArrayList<ReplayRecord>()
+		var run: MutableList<ReplayRecord>? = null
+		var position: ReplayRecord? = null
+		val latest = LinkedHashMap<Any, ReplayRecord>()
+		var index = 0
+		var ordinal = -1
+		var opened = false
+		fun writeAt(tick: Int, records: Collection<ReplayRecord>) = records.forEach { writer.write(it.type, tick, it.payload) }
+		while (true) {
+			val record = reader.next() ?: break
+			ordinal++
+			if (record.tick > lastTick) break
+			while (index < windows.size && record.tick > windows[index].to) index++
+			val window = windows.getOrNull(index)
+			if (window != null && ordinal == window.from) {
+				if (opened) writer.write(ReplayFile.SESSION_BREAK, record.tick, ByteArray(0))
+				opened = true
+				if (window.world != null) {
+					writeAt(record.tick, config)
+					writeAt(record.tick, login)
+					writeAt(record.tick, respawn)
+					position?.let { writeAt(record.tick, listOf(it)) }
+				}
+				writeAt(record.tick, latest.values)
+				window.world?.let { writeAt(record.tick, it) }
+			}
+			if (entries.isEntry(record) || record.type == ReplayFile.SESSION_BREAK) {
+				config.clear()
+				login.clear()
+				respawn.clear()
+				run = null
+				position = null
+			}
+			when (record.type) {
+				ReplayFile.CONFIG_FRAME -> config += record
+				ReplayFile.PLAY_FRAME -> {
+					val id = packetId(record.payload)
+					when {
+						id < 0 -> {}
+						boot.login[id] -> {
+							login.clear()
+							respawn.clear()
+							position = null
+							run = login
+						}
+						boot.respawn[id] -> {
+							respawn.clear()
+							position = null
+							run = respawn
+						}
+						boot.chunk[id] -> run = null
+						boot.position[id] -> position = record
+					}
+					if (id >= 0 && !boot.spawn[id] && !boot.position[id]) run?.add(record)
+				}
+				in KEPT_BEFORE_CLIP -> latest[if (record.type == ReplayFile.CHANNEL) "channel:${decodeChannel(record.payload)?.first}" else record.type] = record
+			}
+			if (record.type == ReplayFile.MARKER) continue
+			if ((window != null && ordinal >= window.from) || record.type == ReplayFile.CLIP) writer.write(record.type, record.tick, record.payload)
+		}
+		writer.close()
+		writer.failure?.let { throw it }
+	}
+	Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+}
 
 private const val OFFER_MILLIS = 10_000L
 private const val DOUBLE_TAP_TICKS = 8
@@ -72,11 +224,13 @@ object ShadowReplay {
 		offer = next
 		next.notification = Notifications.builder("Keyframe", "Save the $label?")
 			.duration(OFFER_MILLIS)
-			.action(NotificationAction("Save", primary = true, onClick = ::acceptOffer))
-			.action("No", ::declineOffer)
+			.action(NotificationAction(withKey("Save", KeyframeConfig.acceptHighlightKey), primary = true, onClick = ::acceptOffer))
+			.action(withKey("No", KeyframeConfig.declineHighlightKey), ::declineOffer)
 			.onDismiss { if (offer === next) offer = null }
 			.send()
 	}
+
+	private fun withKey(label: String, key: OneConfigKeybind) = if (key.isBound) "$label (${key.displayName()})" else label
 
 	fun acceptOffer() {
 		val accepted = offer ?: return

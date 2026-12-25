@@ -41,7 +41,7 @@ object PreviewFrame {
 		val bottom = (area.bottom * window.height).toInt()
 		graphics.pose().pushMatrix().scale(1f / window.guiScale)
 		graphics.fill(left, top, right, bottom, BLACK)
-		graphics.blitPreview(view, left, top, right, bottom, PreviewTexture.crop.u0, PreviewTexture.crop.u1, 1f, 0f)
+		if (PreviewTexture.filled) graphics.blitPreview(view, left, top, right, bottom, PreviewTexture.crop.u0, PreviewTexture.crop.u1, 1f, 0f)
 		graphics.pose().popMatrix()
 	}
 
@@ -97,7 +97,7 @@ object PreviewFrame {
 		val height = window.height
 		window.width = Editor.exportWidth
 		window.height = Editor.exportHeight
-		val scale = window.calculateScale(guiScale, mc.isEnforceUnicode)
+		val scale = window.calculateScale(if (Export.active) guiScale else normalizedGuiScale(guiScale, Editor.exportHeight, height), mc.isEnforceUnicode)
 		window.width = width
 		window.height = height
 		return ceil(Editor.exportHeight.toDouble() / scale).toInt()
@@ -158,6 +158,7 @@ object PreviewFrame {
 		GlStateManager.pushMatrix()
 		GlStateManager.scalef(scale, scale, 1f)
 		GuiElement.fill(left.toInt(), top.toInt(), right.toInt(), bottom.toInt(), BLACK)
+		if (!PreviewTexture.filled) return GlStateManager.popMatrix()
 		GlStateManager.enableTexture()
 		GlStateManager.disableAlphaTest()
 		GlStateManager.color4f(1f, 1f, 1f, 1f)
@@ -217,7 +218,8 @@ object PreviewFrame {
 
 	private fun exportGuiHeight(guiScale: Int): Int {
 		val mc = Minecraft.getInstance()
-		val limit = guiScale.takeIf { it != 0 } ?: 1000
+		val screenHeight = if (Export.active) Export.screenHeight else mc.height
+		val limit = normalizedGuiScale(guiScale, Editor.exportHeight, screenHeight).takeIf { it != 0 } ?: 1000
 		var scale = 1
 		while (scale < limit && Editor.exportWidth / (scale + 1) >= MIN_GUI_WIDTH && Editor.exportHeight / (scale + 1) >= MIN_GUI_HEIGHT) scale++
 		if (mc.isUnicode && scale % 2 != 0 && scale != 1) scale--

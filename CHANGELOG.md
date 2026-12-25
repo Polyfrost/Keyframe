@@ -1,0 +1,67 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.1] - 2026-12-25
+
+### Fixed
+
+- Much shorter freeze every 5 minutes while recording.
+- Recordings made on 26.1 to 26.3 now get timeline thumbnails while you record.
+
+## [1.0.0] - 2026-12-25
+
+### Added
+
+- Support for Minecraft 1.8.9 (Ornithe), 1.21.1, 1.21.11 and 26.1 to 26.4 (Fabric).
+- Recording gameplay as replays you can edit later.
+  - Start, pause, stop and cancel from a keybind or the pause menu.
+  - Name a recording when you stop it from the pause menu.
+  - Keep recording through the main menu and across servers.
+  - Records chat, screens, sounds, server resource packs and OneConfig changes.
+  - Slash commands show in replays, with login passwords hidden.
+  - Recording HUD with Glow, Pixelated, Blink and Dot size options.
+- Voice recording for Simple Voice Chat and PolyPlus party voice.
+  - Your own voice gets its own track.
+  - Your microphone can be recorded as its own track too.
+- Shadow Replay saves the last few seconds at any time, even when not recording.
+  - Save with your clip length, or the last 15 or 30 seconds.
+  - Tap the save key twice to save twice as much.
+  - Add markers to find moments again on the timeline.
+- Highlights offer clips of combos, kills, final kills and bed breaks.
+  - Save or skip them with a key shown on the prompt.
+- Editor with a library of recordings and clips.
+  - Thumbnails, length and world name for each recording.
+  - Timeline with clips, camera keyframes, titles, markers and audio tracks.
+  - Split, trim, blade, duplicate, copy and paste, with undo and redo.
+  - Blend clips into each other and cut out menus.
+  - Rule-of-thirds guides in the preview.
+  - Keyboard shortcuts for everything, listed with `?`.
+- Camera keyframes for position, rotation, tilt and field of view.
+  - Smooth, Momentum and Linear easing, or Cut to the next keyframe.
+  - Eased keyframes glide into and out of player view.
+  - "Path" draws the camera path, colored by speed.
+- Free camera with adjustable fly speed and optional block collision.
+- Titles with text, color, size, background and fades.
+- Video export to MP4, MKV, MOV or WebM.
+  - H.264, HEVC, AV1, VP9, ProRes and FFV1.
+  - NVENC, AMF, Quick Sync, VAAPI and VideoToolbox GPU encoders.
+  - Picks the fastest working encoder automatically.
+  - 8-bit and 10-bit color in 4:2:0, 4:2:2 and 4:4:4.
+  - Any resolution and frame rate, including bigger than the window.
+  - Target a file size for uploads, or pick a quality.
+  - Motion blur with adjustable samples and shutter angle.
+  - Export in and out points.
+  - Show or hide the HUD and hand, and scale the GUI with resolution.
+  - Game sound and voice tracks in the video.
+  - Videos are named after the project.
+  - Installs ffmpeg for you when needed.
+- Compatibility with Sodium, Polydium, Celeritas and shaders.
+  - Also, OneConfig HUDs, VanillaHUD, PolyBlur, PolyPlus and Chatting.
+  - Also Better Screens, OverflowAnimations, OofMod and ChatBlock.
+- A stable API for other mods in `org.polyfrost.keyframe.v1`.
+  - `KeyframeApi` starts, pauses, stops and cancels recordings.
+  - It also plays back, opens the editor and scans recordings.

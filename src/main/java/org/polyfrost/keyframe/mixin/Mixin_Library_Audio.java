@@ -2,10 +2,10 @@ package org.polyfrost.keyframe.mixin;
 
 //? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-//? if <1.21.11
-/*import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;*/
+//? if <1.21.11 {
+/*import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+*///?}
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.audio.Library;
 import java.nio.IntBuffer;
@@ -13,20 +13,15 @@ import org.polyfrost.keyframe.export.AudioCapture;
 import org.lwjgl.system.MemoryStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Library.class)
 abstract class Mixin_Library_Audio {
-	//? if >=26.1 {
-	@WrapMethod(method = "openDeviceOrFallback")
-	private static long keyframe$openLoopback(String preferredDevice, String systemDefaultDevice, Operation<Long> original) {
-		return AudioCapture.getArmed() ? AudioCapture.openDevice() : original.call(preferredDevice, systemDefaultDevice);
+	@Inject(method = "openDeviceOrFallback", at = @At("HEAD"), cancellable = true, order = 1100)
+	private static void keyframe$openLoopback(CallbackInfoReturnable<Long> cir) {
+		if (AudioCapture.getArmed()) cir.setReturnValue(AudioCapture.openDevice());
 	}
-	//?} else {
-	/*@WrapMethod(method = "openDeviceOrFallback")
-	private static long keyframe$openLoopback(String preferredDevice, Operation<Long> original) {
-		return AudioCapture.getArmed() ? AudioCapture.openDevice() : original.call(preferredDevice);
-	}
-	*///?}
 
 	@ModifyReturnValue(method = "isCurrentDeviceDisconnected", at = @At("RETURN"))
 	private boolean keyframe$forceReopen(boolean disconnected) {

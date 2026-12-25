@@ -32,6 +32,8 @@ private fun shortcutGroups(): List<ShortcutGroup> {
 			Shortcut("Blade tool", keys("B")),
 			Shortcut("Select tool", keys("A")),
 			Shortcut("Trim the start or end to the playhead", keys("Q", "W")),
+			Shortcut("Set the export in or out point", keys("Shift", "I", "O")),
+			Shortcut("Clear the export in and out points", keys("Shift", "X")),
 			Shortcut("Delete the selection", keys("Delete")),
 			Shortcut("Zoom in or out", keys("=", "-")),
 			Shortcut("Reset the zoom", keys("\\")),

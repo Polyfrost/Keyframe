@@ -208,8 +208,9 @@ object Recorder {
 	private fun tapPlay(writer: ReplayWriter, frame: ByteArray) {
 		// The game applies a bundle as one packet, so a snapshot inside it would miss the part already written.
 		if (worldDue && !inBundle) {
-			worldDue = false
 			reserveWorld(writer)
+			// Cleared only once the slot is pending, so tick() cannot ask for a second one in between.
+			worldDue = false
 		}
 		val id = packetId(frame)
 		if (id >= 0) {

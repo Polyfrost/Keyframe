@@ -217,6 +217,8 @@ class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VAL
 	private fun reserved(slot: CompletableFuture<*>): ReplayRecord? = try {
 		slot.get(RESERVED_TIMEOUT_SECONDS, TimeUnit.SECONDS) as ReplayRecord?
 	} catch (_: TimeoutException) {
+		// The game drops queued tasks on some disconnects. Without this the recorder would wait for the slot forever.
+		slot.cancel(false)
 		null
 	} catch (_: Exception) {
 		null

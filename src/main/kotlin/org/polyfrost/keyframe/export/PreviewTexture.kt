@@ -10,12 +10,12 @@ import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
 //?}
 import net.minecraft.client.Minecraft
-import org.lwjgl.BufferUtils
+//? if <1.21.11 {
+/*import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL30
 import org.polyfrost.keyframe.compat.glTextureId
-//? if <1.21.11 {
-/*import org.polyfrost.keyframe.compat.GpuTexture
+import org.polyfrost.keyframe.compat.GpuTexture
 import org.polyfrost.keyframe.compat.GpuTextureView
 import org.polyfrost.keyframe.compat.colorTexture
 *///?}
@@ -60,16 +60,22 @@ object PreviewTexture {
 		val height = texture.getHeight(0)
 		if (source.getWidth(0) != width || source.getHeight(0) != height) return
 		val encoder = RenderSystem.getDevice().createCommandEncoder()
+		if (!Editor.frozen && !Keyframe.loaded && !Keyframe.inMenu) {
+			filled = false
+			return
+		}
 		if (Editor.frozen || Keyframe.rolling) {
 			if (filled) encoder.copyTextureToTexture(texture, source, 0, 0, 0, 0, 0, width, height)
 			return
 		}
 		encoder.copyTextureToTexture(source, texture, 0, 0, 0, 0, 0, width, height)
-		makeOpaque(texture)
+		//? if <1.21.11
+		/*makeOpaque(texture)*/
 		filled = true
 	}
 
-	private fun makeOpaque(texture: GpuTexture) {
+	//? if <1.21.11 {
+	/*private fun makeOpaque(texture: GpuTexture) {
 		val id = glTextureId(texture) ?: return
 		val previousFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
 		val scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)
@@ -88,6 +94,7 @@ object PreviewTexture {
 		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousFramebuffer)
 		GL30.glDeleteFramebuffers(framebuffer)
 	}
+	*///?}
 
 	fun close() {
 		view?.close()

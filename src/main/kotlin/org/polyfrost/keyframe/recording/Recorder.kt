@@ -101,6 +101,8 @@ object Recorder {
 	@Volatile
 	private var worldDue = false
 
+	private var inBundle = false
+
 	@Volatile
 	private var pendingWorld: CompletableFuture<ReplayRecord?>? = null
 
@@ -186,7 +188,10 @@ object Recorder {
 		val writer = writer ?: return
 		if (protocol.flow() != PacketFlow.CLIENTBOUND) return
 		when (protocol.id()) {
-			ConnectionProtocol.CONFIGURATION -> writer.write(ReplayFile.CONFIG_FRAME, currentTick, ByteBufUtil.getBytes(frame))
+			ConnectionProtocol.CONFIGURATION -> {
+				inBundle = false
+				writer.write(ReplayFile.CONFIG_FRAME, currentTick, ByteBufUtil.getBytes(frame))
+			}
 			ConnectionProtocol.PLAY -> {
 				playProtocol = protocol
 				tapPlay(writer, ByteBufUtil.getBytes(frame))
@@ -201,7 +206,8 @@ object Recorder {
 	*///?}
 
 	private fun tapPlay(writer: ReplayWriter, frame: ByteArray) {
-		if (worldDue) {
+		// The game applies a bundle as one packet, so a snapshot inside it would miss the part already written.
+		if (worldDue && !inBundle) {
 			worldDue = false
 			reserveWorld(writer)
 		}
@@ -211,6 +217,7 @@ object Recorder {
 				recordedLatest.remove(id)
 				recordedLatest[id] = frame
 			}
+			if (Keyframe.bundlePlay[id]) inBundle = !inBundle
 			Keyframe.observeRecorded(frame, id)
 		}
 		writer.write(ReplayFile.PLAY_FRAME, currentTick, frame)
@@ -221,7 +228,7 @@ object Recorder {
 		val slot = writer.reserve()
 		pendingWorld = slot
 		slot.whenComplete { _, _ -> pendingWorld = null }
-		Minecraft.getInstance().execute {
+		val capture = Runnable {
 			val pack = try {
 				captureWorld(latest)
 			} catch (e: Exception) {
@@ -234,6 +241,10 @@ object Recorder {
 				slot.complete(record)
 			}
 		}
+		//? if >=1.21.11 {
+		Minecraft.getInstance().packetProcessor().runInOrder(capture)
+		//?} else
+		//Minecraft.getInstance().execute(capture)
 	}
 
 	private fun captureWorld(latest: Map<Int, ByteArray>): (() -> ReplayRecord?)? {

@@ -616,8 +616,8 @@ private suspend fun AwaitPointerEventScope.reorder(start: Offset, layout: () -> 
 private fun DrawScope.drawRuler(layout: Layout, color: Color, density: Float, visible: ClosedFloatingPointRange<Float>) {
 	val step = rulerStep(layout, density)
 	val minor = maxOf(step / 5, 1)
-	var second = 0
-	while (second * TICKS_PER_SECOND * layout.pixelsPerTick < size.width) {
+	var second = (visible.start / (TICKS_PER_SECOND * layout.pixelsPerTick)).toInt() / minor * minor
+	while (second * TICKS_PER_SECOND * layout.pixelsPerTick < minOf(visible.endInclusive, size.width)) {
 		val x = second * TICKS_PER_SECOND * layout.pixelsPerTick
 		val major = second % step == 0
 		val tall = if (major) 6 else 3
@@ -726,7 +726,7 @@ private fun DrawScope.drawClip(
 			drawRect(muted.copy(alpha = 0.12f * alpha), size = Size(width, layout.gripHeight))
 			if (info != null) {
 				val range = if (thumbnails.isNotEmpty()) ACTIVITY_OVER_THUMBNAILS else ACTIVITY_HEIGHT
-				drawActivity(info, clip, width, height, range, muted.copy(alpha = 0.55f * alpha), accent.copy(alpha = alpha), layout.pixelsPerTick)
+				drawActivity(info, clip, width, height, range, muted.copy(alpha = 0.55f * alpha), accent.copy(alpha = alpha), layout.pixelsPerTick, (visible.start - left)..(visible.endInclusive - left))
 			}
 			drawFades(clip, width, height, layout)
 		}
@@ -788,21 +788,25 @@ private fun DrawScope.drawActivity(
 	color: Color,
 	menuColor: Color,
 	pixelsPerTick: Float,
+	visible: ClosedFloatingPointRange<Float>,
 ) {
 	val step = ACTIVITY_STEP.toPx()
 	val floor = MENU_FLOOR.toPx()
 	val peak = height * range
+	val first = maxOf(0f, (visible.start / step).toInt() * step)
+	val last = minOf(width, visible.endInclusive + step)
+	if (first >= last) return
 	val graph = Path().apply {
-		moveTo(0f, height)
-		var x = 0f
-		while (x < width) {
+		moveTo(first, height)
+		var x = first
+		while (x < last) {
 			val from = clip.sourceTick((x / pixelsPerTick).toInt())
 			val to = clip.sourceTick(((x + step) / pixelsPerTick).toInt())
 			lineTo(x, height - maxOf(peak * activityPeak(info.activity, from, to), floor))
 			x += step
 		}
-		lineTo(width, height - floor)
-		lineTo(width, height)
+		lineTo(last, height - floor)
+		lineTo(last, height)
 		close()
 	}
 	drawPath(graph, color)

@@ -32,7 +32,7 @@ data class CameraPose(
 	}
 }
 
-data class CameraKey(val tick: Int, val pose: CameraPose, val player: Boolean = false, val ease: KeyEase = KeyEase.AUTO)
+data class CameraKey(val tick: Int, val pose: CameraPose, val player: Boolean = false, val ease: KeyEase = KeyEase.AUTO, @Transient val velocity: CameraPose? = null)
 
 enum class KeyEase(val label: String) {
 	AUTO("Linear"),
@@ -60,7 +60,7 @@ internal fun withKey(keys: List<CameraKey>, key: CameraKey): List<CameraKey> = (
 
 internal fun cameraPose(keys: List<CameraKey>, ease: CameraEase, time: Double, view: CameraPose? = null): CameraPose? {
 	if (keys.isEmpty()) return null
-	fun glides(key: CameraKey) = view != null && key.ease != KeyEase.AUTO && key.ease != KeyEase.HOLD
+	fun glides(key: CameraKey) = view != null && key.ease != KeyEase.HOLD
 	var at = maxOf(keys.indexOfLast { it.tick <= time }, 0)
 	if (keys[at].player) {
 		val next = keys.getOrNull(at + 1)
@@ -105,9 +105,11 @@ private fun smooth(keys: List<CameraKey>, index: Int, t: Double, keepSpeed: Bool
 	val yaws = DoubleArray(keys.size)
 	yaws[0] = keys[0].pose.yaw.toDouble()
 	for (i in 1 until keys.size) yaws[i] = yaws[i - 1] + wrapAngle(keys[i].pose.yaw - keys[i - 1].pose.yaw)
-	fun channel(value: (Int) -> Double): Double {
+	val entry = keys[0].velocity?.takeIf { keepSpeed && !keys[0].player }
+	fun channel(value: (Int) -> Double, entering: Double? = null): Double {
 		val span = ticks[index + 1] - ticks[index]
 		fun tangent(i: Int): Double {
+			if (i == 0 && entering != null) return entering * span
 			val ends = i == 0 || i == keys.lastIndex
 			if (ends && !keepSpeed) return 0.0
 			val a = if (i == 0) 0 else i - 1
@@ -120,13 +122,29 @@ private fun smooth(keys: List<CameraKey>, index: Int, t: Double, keepSpeed: Bool
 			(-2 * t3 + 3 * t2) * value(index + 1) + (t3 - t2) * tangent(index + 1)
 	}
 	return CameraPose(
-		channel { keys[it].pose.x },
-		channel { keys[it].pose.y },
-		channel { keys[it].pose.z },
-		channel { yaws[it] }.toFloat(),
-		channel { keys[it].pose.pitch.toDouble() }.toFloat(),
-		channel { keys[it].pose.roll.toDouble() }.toFloat(),
-		Math.clamp(channel { keys[it].pose.fov.toDouble() }, MIN_FOV.toDouble(), MAX_FOV.toDouble()).toFloat(),
+		channel({ keys[it].pose.x }, entry?.x),
+		channel({ keys[it].pose.y }, entry?.y),
+		channel({ keys[it].pose.z }, entry?.z),
+		channel({ yaws[it] }, entry?.yaw?.toDouble()).toFloat(),
+		channel({ keys[it].pose.pitch.toDouble() }, entry?.pitch?.toDouble()).toFloat(),
+		channel({ keys[it].pose.roll.toDouble() }, entry?.roll?.toDouble()).toFloat(),
+		Math.clamp(channel({ keys[it].pose.fov.toDouble() }, entry?.fov?.toDouble()), MIN_FOV.toDouble(), MAX_FOV.toDouble()).toFloat(),
+	)
+}
+
+internal fun cameraVelocity(keys: List<CameraKey>, ease: CameraEase, time: Double, scale: Double = 1.0): CameraPose? {
+	val step = 0.01
+	val a = cameraPose(keys, ease, time - 2 * step) ?: return null
+	val b = cameraPose(keys, ease, time - step) ?: return null
+	val k = scale / step
+	return CameraPose(
+		(b.x - a.x) * k,
+		(b.y - a.y) * k,
+		(b.z - a.z) * k,
+		(wrapAngle(b.yaw - a.yaw) * k).toFloat(),
+		((b.pitch - a.pitch) * k).toFloat(),
+		((b.roll - a.roll) * k).toFloat(),
+		((b.fov - a.fov) * k).toFloat(),
 	)
 }
 

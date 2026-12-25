@@ -88,10 +88,12 @@ class CameraPathTest {
 		val into = listOf(key(0, 0.0).copy(ease = KeyEase.IN_OUT), player)
 		assertEquals(50.0, cameraPose(into, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
 		assertNull(cameraPose(into, CameraEase.LINEAR, 10.0, view))
-		assertEquals(0.0, cameraPose(into.map { it.copy(ease = KeyEase.AUTO) }, CameraEase.LINEAR, 5.0, view)!!.x)
+		assertEquals(50.0, cameraPose(into.map { it.copy(ease = KeyEase.AUTO) }, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
+		assertEquals(0.0, cameraPose(into.map { it.copy(ease = KeyEase.HOLD) }, CameraEase.LINEAR, 5.0, view)!!.x)
 		val out = listOf(player.copy(tick = 0, ease = KeyEase.IN_OUT), key(10, 0.0))
 		assertEquals(50.0, cameraPose(out, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
-		assertNull(cameraPose(out.map { it.copy(ease = KeyEase.AUTO) }, CameraEase.LINEAR, 5.0, view))
+		assertEquals(50.0, cameraPose(out.map { it.copy(ease = KeyEase.AUTO) }, CameraEase.LINEAR, 5.0, view)!!.x, 1e-9)
+		assertNull(cameraPose(out.map { it.copy(ease = KeyEase.HOLD) }, CameraEase.LINEAR, 5.0, view))
 	}
 
 	@Test

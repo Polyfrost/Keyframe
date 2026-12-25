@@ -384,4 +384,29 @@ class TimelineTest {
 		assertEquals(listOf("Bed broken + final kill + kill ×2, Nov 3, 23:33", "Clip, Nov 3, 23:34"), entries.map { it.label })
 		assertEquals(2, entries.map { it.key }.distinct().size)
 	}
+
+	@Test
+	fun linkedCameraJoinsKeysAcrossContiguousClips() {
+		fun key(tick: Int) = CameraKey(tick, CameraPose(tick.toDouble(), 0.0, 0.0, 0f, 0f))
+		val left = a.copy(end = 150, camera = listOf(key(110), key(140)))
+		val right = a.copy(start = 150, camera = listOf(key(160), key(190)))
+		val clips = listOf(left, right, c.copy(camera = listOf(key(320))))
+		assertEquals(listOf(110, 140, 160, 190), linkedCamera(clips, 0).map { it.tick })
+		assertEquals(listOf(110, 140, 160, 190), linkedCamera(clips, 1).map { it.tick })
+		assertEquals(listOf(320), linkedCamera(clips, 2).map { it.tick })
+	}
+
+	@Test
+	fun momentumCarriesIntoClipFromAnotherRecording() {
+		fun key(tick: Int, x: Double, yaw: Float) = CameraKey(tick, CameraPose(x, 0.0, 0.0, yaw, 0f))
+		val left = TimelineClip("a", 0, 20, camera = listOf(key(0, 0.0, 170f), key(20, 40.0, -170f)), cameraEase = CameraEase.MOMENTUM)
+		val right = TimelineClip("b", 100, 120, speed = 2f, camera = listOf(key(100, 500.0, 0f), key(120, 510.0, 0f)), cameraEase = CameraEase.MOMENTUM)
+		val velocity = linkedCamera(listOf(left, right), 1).first().velocity!!
+		assertEquals(1.0, velocity.x, 1e-6)
+		assertEquals(0.5f, velocity.yaw, 1e-3f)
+		val keys = linkedCamera(listOf(left, right), 1)
+		assertEquals(1.0, (cameraPose(keys, CameraEase.MOMENTUM, 100.001)!!.x - 500.0) / 0.001, 1e-2)
+		assertNull(linkedCamera(listOf(left, right.copy(cameraEase = CameraEase.SMOOTH)), 1).first().velocity)
+		assertNull(linkedCamera(listOf(left.copy(cameraEase = CameraEase.LINEAR), right), 1).first().velocity)
+	}
 }

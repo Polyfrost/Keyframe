@@ -6,6 +6,7 @@ import net.minecraft.client.render.entity.PlayerRenderer;
 import net.minecraft.world.entity.Entity;
 import org.objectweb.asm.Opcodes;
 import org.polyfrost.keyframe.playback.Puppet;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -15,7 +16,7 @@ abstract class Mixin_PlayerRenderer_FreeCamera {
 		method = "render(Lnet/minecraft/client/player/AbstractClientPlayer;DDDFF)V",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;camera:Lnet/minecraft/world/entity/Entity;", opcode = Opcodes.GETFIELD)
 	)
-	private Entity keyframe$showLocalPlayer(Entity camera) {
+	private @Nullable Entity keyframe$showLocalPlayer(@Nullable Entity camera) {
 		return Puppet.viewedEntity(camera);
 	}
 }

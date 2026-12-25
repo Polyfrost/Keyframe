@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.render.ItemInHandRenderer;
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.ScreenReplay;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -21,7 +22,7 @@ abstract class Mixin_ItemInHandRenderer_OverflowAnimations {
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"),
 		require = 0
 	)
-	private Screen keyframe$recordedScreen(Screen screen) {
+	private @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 }

@@ -10,6 +10,7 @@ import org.polyfrost.keyframe.export.PreviewFrame;
 //?}
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.ScreenReplay;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -22,7 +23,7 @@ abstract class Mixin_OneConfig_ScreenState {
 		at = @At(value = "INVOKE", target = "Lorg/polyfrost/oneconfig/api/platform/v1/ScreenPlatform;current()Ljava/lang/Object;"),
 		require = 0
 	)
-	private static Object keyframe$recordedScreen(Object screen) {
+	private static @Nullable Object keyframe$recordedScreen(@Nullable Object screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 

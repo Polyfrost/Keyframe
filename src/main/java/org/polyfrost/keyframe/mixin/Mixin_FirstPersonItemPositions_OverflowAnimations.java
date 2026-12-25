@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 /*import net.minecraft.client.renderer.ItemInHandRenderer;*/
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.ScreenReplay;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -42,7 +43,7 @@ abstract class Mixin_FirstPersonItemPositions_OverflowAnimations {
 		require = 0
 	)
 	*///?}
-	private Screen keyframe$recordedScreen(Screen screen) {
+	private @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 }

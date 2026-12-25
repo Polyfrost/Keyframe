@@ -17,6 +17,7 @@ import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.PacketTap;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.polyfrost.keyframe.recording.Highlights;
+import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -47,7 +48,7 @@ abstract class Mixin_ClientPlayNetworkHandler_Core {
 	}
 
 	@ModifyExpressionValue(method = "handleCustomPayload", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"))
-	private Screen keyframe$tradeOffersForPreview(Screen screen) {
+	private @Nullable Screen keyframe$tradeOffersForPreview(@Nullable Screen screen) {
 		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
 	}
 

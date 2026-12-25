@@ -150,12 +150,15 @@ object Ffmpeg {
 	fun supportedEncoders(ffmpeg: Path): List<VideoEncoder> =
 		supported.computeIfAbsent(ffmpeg) { VideoEncoder.entries.filter { encoder -> succeeds(probeCommand(ffmpeg, encoder)) } }
 
-	internal fun probeCommand(ffmpeg: Path, encoder: VideoEncoder): List<String> = buildList {
+	fun encodes(ffmpeg: Path, encoder: VideoEncoder, settings: ExportSettings): Boolean =
+		succeeds(probeCommand(ffmpeg, encoder, settings.width, settings.height, settings.fps, settings.colorFormat))
+
+	internal fun probeCommand(ffmpeg: Path, encoder: VideoEncoder, width: Int = 640, height: Int = 360, fps: Int = 30, format: ColorFormat = encoder.formats.first()): List<String> = buildList {
 		addAll(listOf(ffmpeg.toString(), "-nostdin", "-hide_banner", "-loglevel", "error"))
 		if (encoder.vaapi) addAll(VAAPI_DEVICE)
-		addAll(listOf("-f", "lavfi", "-i", "color=black:s=640x360:r=30", "-frames:v", "1"))
-		val format = pixelFormat(encoder, encoder.formats.first())
-		if (encoder.vaapi) addAll(listOf("-vf", "format=$format,hwupload")) else addAll(listOf("-pix_fmt", format))
+		addAll(listOf("-f", "lavfi", "-i", "color=black:s=${width}x$height:r=$fps", "-frames:v", "1"))
+		val pixelFormat = pixelFormat(encoder, format)
+		if (encoder.vaapi) addAll(listOf("-vf", "format=$pixelFormat,hwupload")) else addAll(listOf("-pix_fmt", pixelFormat))
 		addAll(listOf("-c:v", encoder.ffmpegName, "-f", "null", "-"))
 	}
 

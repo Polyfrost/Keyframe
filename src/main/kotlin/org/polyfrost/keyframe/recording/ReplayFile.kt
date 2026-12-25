@@ -225,11 +225,11 @@ class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VAL
 	}?.takeIf { it.payload.size <= MAX_PAYLOAD_LEN }
 
 	private fun append(record: ReplayRecord) {
-		if (raw.size() == 0) {
-			firstTick = record.tick
-			lastTick = record.tick
-		}
 		val tick = maxOf(record.tick, lastTick)
+		if (raw.size() == 0) {
+			firstTick = tick
+			lastTick = tick
+		}
 		raw.write(record.type)
 		raw.writeVarInt(tick - lastTick)
 		raw.writeVarInt(record.payload.size)

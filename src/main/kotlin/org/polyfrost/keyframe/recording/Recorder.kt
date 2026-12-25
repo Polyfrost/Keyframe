@@ -226,6 +226,8 @@ object Recorder {
 
 	private fun reserveWorld(writer: ReplayWriter) {
 		val latest = synchronized(recordedLatest) { LinkedHashMap(recordedLatest) }
+		// The tick of the slot, not of the later capture, which would push the records behind the slot to a later tick.
+		val tick = currentTick
 		val slot = writer.reserve()
 		pendingWorld = slot
 		slot.whenComplete { _, _ -> pendingWorld = null }
@@ -233,7 +235,7 @@ object Recorder {
 		if (this.writer !== writer) slot.complete(null)
 		val capture = Runnable {
 			val pack = try {
-				captureWorld(latest)
+				captureWorld(latest, tick)
 			} catch (e: Exception) {
 				LOGGER.warn("Could not record a world snapshot", e)
 				null
@@ -250,14 +252,13 @@ object Recorder {
 		//Minecraft.getInstance().execute(capture)
 	}
 
-	private fun captureWorld(latest: Map<Int, ByteArray>): (() -> ReplayRecord?)? {
+	private fun captureWorld(latest: Map<Int, ByteArray>, tick: Int): (() -> ReplayRecord?)? {
 		// The game drops queued packets once the connection closes, so the world may lack some that are already written.
 		if (writer == null || connection?.isConnected != true) return null
 		val key = Keyframe.worldKey() ?: return null
 		val pack = Keyframe.captureLive(lastWorld) ?: return null
 		val transition = lastTransition
 		val chat = runCatching { Keyframe.sampleChatHistory() }.getOrNull()
-		val tick = currentTick
 		Puppet.resetSampling()
 		screenStates.reset()
 		Channels.resetWritten()

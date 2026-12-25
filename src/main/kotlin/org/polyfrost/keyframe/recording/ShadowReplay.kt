@@ -193,14 +193,14 @@ object ShadowReplay {
 		private set
 	internal var resumedAt = 0
 
-	val keepsClips: Boolean get() = KeyframeConfig.shadowReplay && !paused
+	val keepsClips: Boolean get() = KeyframeConfig.enabled && KeyframeConfig.shadowReplay && !paused
 
 	fun saveLast() = save(KeyframeConfig.clipLength)
 
 	fun save(seconds: Int) {
 		val player = Minecraft.getInstance().player ?: return
+		if (!KeyframeConfig.enabled || !KeyframeConfig.shadowReplay) return
 		if (paused) return player.sendOverlayMessage("Shadow Replay is paused")
-		if (!KeyframeConfig.shadowReplay) return
 		val now = Recorder.currentTick
 		val doubled = now - lastSave <= DOUBLE_TAP_TICKS
 		lastSave = if (doubled) Int.MIN_VALUE / 2 else now
@@ -253,6 +253,7 @@ object ShadowReplay {
 	}
 
 	fun togglePause() {
+		if (!KeyframeConfig.enabled) return
 		paused = !paused
 		if (!paused) resumedAt = Recorder.currentTick
 		Minecraft.getInstance().player?.sendOverlayMessage(if (paused) "Shadow Replay paused" else "Shadow Replay resumed")

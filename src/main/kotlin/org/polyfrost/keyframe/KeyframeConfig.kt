@@ -184,7 +184,10 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 
 	init {
 		addCallback<Boolean>("enabled") {
-			if (!it) Recorder.finish(wait = false)
+			if (!it) {
+				ShadowReplay.declineOffer()
+				Recorder.finish(wait = false)
+			}
 			false
 		}
 		addCallback<VideoEncoder>("encoder") {

@@ -4,7 +4,7 @@ mod.group = "org.polyfrost.keyframe"
 mod.version = "1.0.0-rc.31"
 
 publish.modrinth = "qNzq73p0"
-publish.github = "awruff/Keyframe"
+publish.github = "Polyfrost/Keyframe"
 publish.curseforge = ""
 
 deps.fabric_loader = "0.20.1"

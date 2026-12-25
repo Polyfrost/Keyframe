@@ -51,6 +51,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 import kotlin.math.abs
 
@@ -62,6 +63,7 @@ private const val MAX_THUMBNAIL_WIDTH = 160
 private const val SAMPLES = 3
 private const val MAX_JPEG_BYTES = 1 shl 20
 private const val PACKS_TICK = -1
+private const val STOP_TIMEOUT_SECONDS = 2L
 
 class Thumbnail(val tick: Int, val jpeg: ByteArray, val packs: Int = 0)
 
@@ -194,6 +196,14 @@ object Thumbnails {
 		if (!Export.ready()) return
 		lastRecorded = file to tick
 		start(texture, file, tick, selectedPacks())
+	}
+
+	/** Waits for the worker to stop reading mapped GPU memory, which the game frees right after it stops. */
+	fun stop() {
+		failed = true
+		pending = null
+		runCatching { worker.submit {}.get(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS) }
+			.onFailure { LOGGER.warn("Timeline thumbnails did not finish before the game closed", it) }
 	}
 
 	private fun start(texture: GpuTexture, file: Path, tick: Int, packs: Int) {

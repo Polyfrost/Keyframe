@@ -3,6 +3,7 @@ package org.polyfrost.keyframe.playback
 import io.netty.channel.embedded.EmbeddedChannel
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
+import net.minecraft.util.Util
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 //? if >=1.21.1 {
@@ -37,6 +38,7 @@ import org.polyfrost.keyframe.export.ExportSettings
 import org.polyfrost.keyframe.export.MAX_PRE_ROLL_TICKS
 import org.polyfrost.keyframe.export.exportFrames
 import org.polyfrost.keyframe.recording.Clip
+import org.polyfrost.keyframe.recording.ClipBoot
 import org.polyfrost.keyframe.recording.EntryTracker
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ReplayFile
@@ -66,7 +68,6 @@ private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSIT
 private const val CHECKPOINT_TICKS = 200
 private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
-const val DAY_TICKS = 24_000
 
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
 
@@ -252,6 +253,33 @@ abstract class KeyframeCore {
 
 	internal open fun observeRecorded(payload: ByteArray, id: Int) {}
 
+	internal open val chunkPlay = BitSet()
+
+	internal open val spawnPlay = BitSet()
+
+	internal open val positionPlay = BitSet()
+
+	internal open fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld>? = null
+
+	internal open fun seeded(world: CapturedWorld) = restored(world)
+
+	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, spawnPlay, positionPlay, ::expandWorld) }
+
+	private fun expandWorld(payload: ByteArray, tick: Int): List<ReplayRecord>? = try {
+		val record = WorldRecord.decode(payload)
+		decodeWorld(record.world)?.let(::seedWorld)?.let { (frames, state) ->
+			(record.latest.values + frames).map { ReplayRecord(ReplayFile.PLAY_FRAME, tick, it) } +
+				listOfNotNull(
+					encodeWorld(state)?.let { ReplayRecord(ReplayFile.WORLD_STATE, tick, it) },
+					record.chat?.let { ReplayRecord(ReplayFile.CHAT_HISTORY, tick, it) },
+					record.transition?.let { ReplayRecord(ReplayFile.SCREEN_TRANSITION, tick, it) },
+				)
+		}
+	} catch (e: Exception) {
+		logger.warn("Could not expand the world snapshot at tick {} for a clip", tick, e)
+		null
+	}
+
 	private var session: Session? = null
 	private var tickEnded = 0L
 	private var burst = 0
@@ -268,6 +296,18 @@ abstract class KeyframeCore {
 
 	val tick: Int
 		get() = session?.tick ?: 0
+
+	private var animationTime = 0L
+	private var animationSampled = Util.getNanos()
+
+	fun animationNanos(): Long {
+		val now = Util.getNanos()
+		val preview = session?.takeIf { it.preview }
+		val rate = Export.speed() ?: preview?.let { if (it.playing) it.clipSpeed * it.speed else 0f } ?: 1f
+		animationTime += ((now - animationSampled).coerceAtLeast(0) * rate.toDouble()).toLong()
+		animationSampled = now
+		return animationTime
+	}
 
 	fun time(partialTick: Float): Double {
 		val session = session ?: return 0.0
@@ -334,14 +374,6 @@ abstract class KeyframeCore {
 			session?.clipSpeed = value
 		}
 
-	var timeOfDay: Int?
-		get() = session?.timeOfDay
-		set(value) {
-			session?.timeOfDay = value
-		}
-
-	fun dayTime(original: Long): Long = timeOfDay?.let { original - Math.floorMod(original, DAY_TICKS.toLong()) + it } ?: original
-
 	@JvmOverloads
 	fun start(
 		file: Path,
@@ -369,6 +401,7 @@ abstract class KeyframeCore {
 		Voice.begin(sideReader(session), export != null)
 		skipToOrigin(session)
 		ServerPacks.replay(file, protocol, clip.start)
+		ConfigReplay.begin(file, protocol)
 		started()
 	}
 
@@ -566,6 +599,7 @@ abstract class KeyframeCore {
 	}
 
 	fun allowsScreen(screen: Screen?): Boolean {
+		if (ScreenReplay.clicking) return false
 		if (screen is ComposeScreen && screen !is EditorScreen) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
@@ -585,6 +619,7 @@ abstract class KeyframeCore {
 		Puppet.end()
 		ScreenReplay.end()
 		Voice.end()
+		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
 		Minecraft.getInstance().disconnect(next, false)
@@ -635,7 +670,7 @@ abstract class KeyframeCore {
 
 		if (session.export != null) {
 			if (!loaded && !inMenu && !session.exporting) return advance(session)
-			if (!holdForExport(session)) return stop()
+			if (!holdForExport(session)) return stop(EditorScreen())
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
@@ -666,6 +701,7 @@ abstract class KeyframeCore {
 	private fun advanceRecords(session: Session) {
 		session.tick++
 		ticked(session.tick)
+		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)
 		if (session.tick < session.rollTo && loaded) {
 			Minecraft.getInstance().gui.hud.tick(false)
@@ -692,7 +728,16 @@ abstract class KeyframeCore {
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)
 				ReplayFile.CHAT_LINE -> onChatLine(record.payload)
 				ReplayFile.SESSION_BREAK -> crossBreak(session)
+				ReplayFile.WORLD_STATE -> seedState(record)
 			}
+		}
+	}
+
+	private fun seedState(record: ReplayRecord) {
+		try {
+			decodeWorld(record.payload)?.let(::seeded)
+		} catch (e: Exception) {
+			logger.warn("Could not apply the clip's world state at tick {}", record.tick, e)
 		}
 	}
 
@@ -704,7 +749,7 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(if (session.preview) EditorScreen() else TitleScreen(), false)
+		Minecraft.getInstance().disconnect(EditorScreen(), false)
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
@@ -759,7 +804,6 @@ abstract class KeyframeCore {
 		var playing = false
 		var speed = 1
 		var clipSpeed = 1f
-		var timeOfDay = export?.timeOfDay
 		var scaled = false
 		var settle = SETTLE_TICKS
 		var tick = 0

@@ -22,7 +22,6 @@ data class TimelineClip(
 	val camera: List<CameraKey> = emptyList(),
 	val cameraEase: CameraEase = CameraEase.SMOOTH,
 	val skipBlur: Boolean = false,
-	val timeOfDay: Int? = null,
 ) {
 	val length: Int get() = end - start
 
@@ -155,6 +154,27 @@ internal fun split(clips: List<TimelineClip>, time: Int): List<TimelineClip> {
 	val cut = clip.sourceTick(offset)
 	if (cut <= clip.start || cut >= clip.end) return clips
 	return clips.take(index) + clip.copy(end = cut, fadeOut = 0, crossfade = 0) + clip.copy(start = cut, fadeIn = 0) + clips.drop(index + 1)
+}
+
+internal fun linkedCamera(clips: List<TimelineClip>, index: Int): List<CameraKey> {
+	fun joined(i: Int) = clips[i].file == clips[i + 1].file && clips[i].end == clips[i + 1].start
+	var first = index
+	while (first > 0 && joined(first - 1)) first--
+	var last = index
+	while (last < clips.lastIndex && joined(last)) last++
+	val clip = clips[index]
+	val span = clips[first].start..clips[last].end
+	val linked = if (first == last) clip.camera else {
+		(clip.shownCamera + (first..last).filter { it != index }.flatMap { clips[it].shownCamera } + clip.camera.filter { it.tick !in span })
+			.distinctBy { it.tick }.sortedBy { it.tick }
+	}
+	val head = linked.firstOrNull() ?: return linked
+	val before = clips.getOrNull(first - 1)
+	if (before == null || before.cameraEase != CameraEase.MOMENTUM || clip.cameraEase != CameraEase.MOMENTUM || head.player || head.tick < span.first) return linked
+	val beforeKeys = linkedCamera(clips, first - 1)
+	val exit = minOf(before.end, beforeKeys.lastOrNull()?.tick ?: return linked).toDouble()
+	val velocity = cameraVelocity(beforeKeys, CameraEase.MOMENTUM, exit, before.speed / clips[first].speed.toDouble()) ?: return linked
+	return listOf(head.copy(velocity = velocity)) + linked.drop(1)
 }
 
 internal fun withoutSpans(clip: TimelineClip, spans: List<Clip>): List<TimelineClip> {

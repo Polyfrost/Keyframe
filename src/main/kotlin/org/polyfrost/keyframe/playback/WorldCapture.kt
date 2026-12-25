@@ -95,16 +95,9 @@ import net.minecraft.world.scores.DisplaySlot
 import org.polyfrost.keyframe.recording.Recorder
 import java.util.EnumSet
 import java.util.Optional
-import java.util.concurrent.atomic.AtomicReferenceArray
 
 object WorldCapture {
 	private val spawnData = Int2IntOpenHashMap()
-
-	private var chunks: AtomicReferenceArray<LevelChunk?>? = null
-
-	fun setChunks(chunks: AtomicReferenceArray<LevelChunk?>) {
-		this.chunks = chunks
-	}
 
 	fun onAddEntity(id: Int, data: Int) {
 		if ((Keyframe.previewing || Recorder.writing) && Minecraft.getInstance().isSameThread) spawnData.put(id, data)
@@ -471,11 +464,21 @@ object WorldCapture {
 		}
 		for ((pos, saved) in world.chunks) if (pos !in loaded) frames += loadable(saved.inflate())
 		frames += world.frames
+		applyHud(legacy)
+		return frames
+	}
+
+	internal fun seed(legacy: LegacyWorld): Pair<List<ByteArray>, LegacyWorld> = with(legacy) {
+		world.chunks.values.map { loadable(it.inflate()) } + world.frames to
+			LegacyWorld(SavedWorld(world.players, emptyMap(), emptyList()), bossHealth, bossTimer, bossName, bossSky, titles)
+	}
+
+	internal fun applyHud(legacy: LegacyWorld) {
 		BossBar.health = legacy.bossHealth
 		BossBar.timer = legacy.bossTimer
 		BossBar.name = legacy.bossName
 		BossBar.modifiesSkyColor = legacy.bossSky
-		val gui = mc.gui
+		val gui = Minecraft.getInstance().gui
 		with(legacy.titles) {
 			gui.title = title
 			gui.subtitle = subtitle
@@ -484,7 +487,6 @@ object WorldCapture {
 			gui.titleDuration = duration
 			gui.titleFadeOutTime = fadeOut
 		}
-		return frames
 	}
 
 	internal fun restored(legacy: LegacyWorld) {
@@ -520,7 +522,7 @@ object WorldCapture {
 
 	private fun loadedChunks(): List<LevelChunk> {
 		//? if >1.8.9 {
-		val chunks = chunks ?: return emptyList()
+		val chunks = Minecraft.getInstance().level?.chunkSource?.storage?.chunks ?: return emptyList()
 		return (0 until chunks.length()).mapNotNull(chunks::get)
 	}
 

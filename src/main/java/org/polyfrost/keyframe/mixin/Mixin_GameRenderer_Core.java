@@ -23,6 +23,7 @@ import net.minecraft.client.DeltaTracker;
 import org.polyfrost.keyframe.export.Export;
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.export.PreviewFrame;
+import org.polyfrost.keyframe.export.PreviewTexture;
 import org.polyfrost.keyframe.playback.Puppet;
 import org.polyfrost.keyframe.recording.Recorder;
 import org.polyfrost.keyframe.playback.ScreenReplay;
@@ -34,13 +35,34 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class Mixin_GameRenderer_Core {
-	@Inject(method = "renderWorld(FJ)V", at = @At("HEAD"))
-	private void keyframe$camera(float tickDelta, long renderTimeLimit, CallbackInfo ci) {
+	@Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V"))
+	private void keyframe$camera(float tickDelta, long startTime, CallbackInfo ci) {
 		DeltaTracker deltaTracker = new DeltaTracker(tickDelta);
 		Puppet.INSTANCE.applyCamera(deltaTracker);
 		Puppet.INSTANCE.markView();
 		Recorder.INSTANCE.writeCamera(deltaTracker);
 		Puppet.beginFreeCamera(tickDelta);
+	}
+
+	@Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))
+	private void keyframe$captureRecordingThumbnail(float tickDelta, long startTime, CallbackInfo ci) {
+		PreviewTexture.captureRecording();
+	}
+
+	@WrapOperation(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V"))
+	private void keyframe$noClipForFreeCamera(GameRenderer renderer, float tickDelta, long renderTimeLimit, Operation<Void> original) {
+		Entity player = Minecraft.getInstance().player;
+		if (player == null || !Keyframe.INSTANCE.getActive() || !Puppet.getFreeCameraActive()) {
+			original.call(renderer, tickDelta, renderTimeLimit);
+			return;
+		}
+		boolean noClip = player.noClip;
+		player.noClip = true;
+		try {
+			original.call(renderer, tickDelta, renderTimeLimit);
+		} finally {
+			player.noClip = noClip;
+		}
 	}
 
 	@Inject(method = "renderWorld(FJ)V", at = @At("RETURN"))
@@ -64,17 +86,9 @@ abstract class Mixin_GameRenderer_Core {
 			original.call(renderer, camera, tickDelta, culler, frame, spectator);
 			return;
 		}
-		Entity player = Minecraft.getInstance().player;
-		boolean noClip = player.noClip;
-		boolean free = Puppet.getFreeCameraActive();
-		player.noClip = noClip || free;
-		try {
-			renderer.onViewChanged();
-			original.call(renderer, camera, tickDelta, culler, frame, spectator || free);
-			ArgentumCompat.finishCulling(renderer);
-		} finally {
-			player.noClip = noClip;
-		}
+		renderer.onViewChanged();
+		original.call(renderer, camera, tickDelta, culler, frame, spectator || Puppet.getFreeCameraActive());
+		ArgentumCompat.finishCulling(renderer);
 	}
 
 	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))
@@ -158,4 +172,19 @@ abstract class Mixin_GameRenderer_Core {
 		}
 	}
 }
-*///?}
+*///?} elif >=1.21.11 {
+import net.minecraft.client.renderer.GameRenderer;
+import org.polyfrost.keyframe.export.PreviewTexture;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(GameRenderer.class)
+abstract class Mixin_GameRenderer_Core {
+	@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render"))
+	private void keyframe$captureRecordingThumbnail(CallbackInfo ci) {
+		PreviewTexture.captureRecording();
+	}
+}
+//?}

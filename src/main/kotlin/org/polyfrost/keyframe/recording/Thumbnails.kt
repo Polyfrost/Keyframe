@@ -13,14 +13,7 @@ import com.mojang.renderpearl.api.commands.GpuFence
 import com.mojang.renderpearl.api.textures.GpuTexture
 //?}
 import net.minecraft.client.Minecraft
-import org.lwjgl.opengl.GL11
-import org.lwjgl.opengl.GL12
-import org.lwjgl.opengl.GL15
-import org.lwjgl.opengl.GL21
-import org.lwjgl.opengl.GL30
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.glBufferId
-import org.polyfrost.keyframe.compat.glTextureId
 import org.polyfrost.keyframe.compat.supportsGl32
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.execute
@@ -147,79 +140,14 @@ internal fun thumbnailOrLatest(thumbnails: List<Thumbnail>, tick: Int): Thumbnai
 }
 
 object Thumbnails {
-	private class Pending(val fence: GpuFence, val file: Path, val tick: Int, val packs: Int)
-
-	private class Grid(val width: Int, val height: Int) {
-		val texture = GL11.glGenTextures()
-		val read = GL30.glGenFramebuffers()
-		val draw = GL30.glGenFramebuffers()
-		val buffer = RenderSystem.getDevice().createBuffer(
-			{ "Keyframe thumbnail" },
-			GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST,
-			//? if >=1.21.11 {
-			width.toLong() * height * 4,
-			//?} else
-			/*width * height * 4,*/
-		)
-
-		init {
-			val previousTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
-			GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture)
-			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 0)
-			GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, width, height, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null as ByteBuffer?)
-			GL11.glBindTexture(GL11.GL_TEXTURE_2D, previousTexture)
-			val previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw)
-			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, texture, 0)
-			val complete = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER) == GL30.GL_FRAMEBUFFER_COMPLETE
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw)
-			if (!complete) {
-				close()
-				error("thumbnail framebuffer is incomplete")
-			}
-		}
-
-		fun capture(source: Int, sourceWidth: Int, sourceHeight: Int) {
-			val previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
-			val previousDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-			val previousPack = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING)
-			val packRowLength = GL11.glGetInteger(GL12.GL_PACK_ROW_LENGTH)
-			val packSkipRows = GL11.glGetInteger(GL12.GL_PACK_SKIP_ROWS)
-			val packSkipPixels = GL11.glGetInteger(GL12.GL_PACK_SKIP_PIXELS)
-			val scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)
-			GL11.glDisable(GL11.GL_SCISSOR_TEST)
-			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read)
-			GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, source, 0)
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw)
-			GL30.glBlitFramebuffer(0, 0, sourceWidth, sourceHeight, 0, 0, width, height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR)
-			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, draw)
-			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, glBufferId(buffer)!!)
-			GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, 0)
-			GL11.glPixelStorei(GL12.GL_PACK_SKIP_ROWS, 0)
-			GL11.glPixelStorei(GL12.GL_PACK_SKIP_PIXELS, 0)
-			GL11.glReadPixels(0, 0, width, height, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, 0L)
-			GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, packRowLength)
-			GL11.glPixelStorei(GL12.GL_PACK_SKIP_ROWS, packSkipRows)
-			GL11.glPixelStorei(GL12.GL_PACK_SKIP_PIXELS, packSkipPixels)
-			GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, previousPack)
-			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead)
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw)
-			if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST)
-		}
-
-		fun close() {
-			buffer.close()
-			GL30.glDeleteFramebuffers(read)
-			GL30.glDeleteFramebuffers(draw)
-			GL11.glDeleteTextures(texture)
-		}
-	}
+	private class Pending(val fence: GpuFence, val file: Path, val tick: Int, val packs: Int, val width: Int, val height: Int)
 
 	private val lists = HashMap<Pair<Path, Int>, MutableList<Thumbnail>>()
 	private val worker = Executors.newSingleThreadExecutor { Thread(it, "Keyframe Thumbnails").apply { isDaemon = true } }
 	private var pending: Pending? = null
 	private var busy = false
-	private var grid: Grid? = null
+	private var readback: GpuBuffer? = null
+	private var readbackBytes = 0L
 	private var failed = false
 	private var lastRecorded: Pair<Path, Int>? = null
 	private var packs by mutableIntStateOf(selectedPacks())
@@ -278,22 +206,30 @@ object Thumbnails {
 	}
 
 	private fun capture(texture: GpuTexture, file: Path, tick: Int, packs: Int) {
-		if (!supportsGl32()) {
-			failed = true
-			return
-		}
-		val source = glTextureId(texture) ?: return
 		val width = texture.getWidth(0)
 		val height = texture.getHeight(0)
 		if (width <= 0 || height <= 0) return
-		val (outWidth, outHeight) = thumbnailSize(width, height)
-		val grid = grid?.takeIf { it.width == outWidth * SAMPLES && it.height == outHeight * SAMPLES }
-			?: Grid(outWidth * SAMPLES, outHeight * SAMPLES).also {
-				grid?.close()
-				grid = it
-			}
-		grid.capture(source, width, height)
-		pending = Pending(RenderSystem.getDevice().createCommandEncoder().createFence(), file, tick, packs)
+		val bytes = width.toLong() * height * 4
+		val buffer = readback?.takeIf { readbackBytes == bytes } ?: RenderSystem.getDevice().createBuffer(
+			{ "Keyframe thumbnail" },
+			GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST,
+			//? if >=1.21.11 {
+			bytes,
+			//?} else
+			/*bytes.toInt(),*/
+		).also {
+			readback?.close()
+			readback = it
+			readbackBytes = bytes
+		}
+		val encoder = RenderSystem.getDevice().createCommandEncoder()
+		//? if >=26.4 {
+		encoder.copyTextureToBuffer(texture, buffer, 0L, 0)
+		//?} elif >=1.21.11 {
+		/*encoder.copyTextureToBuffer(texture, buffer, 0L, Runnable {}, 0)
+		*///?} else
+		/*encoder.copyTextureToBuffer(texture, buffer, 0, Runnable {}, 0)*/
+		pending = Pending(encoder.createFence(), file, tick, packs, width, height)
 		busy = true
 	}
 
@@ -301,14 +237,12 @@ object Thumbnails {
 		if (!job.fence.awaitCompletion(0L)) return
 		pending = null
 		job.fence.close()
-		val grid = grid ?: return run { busy = false }
-		val raw = ByteArray(grid.width * grid.height * 4)
-		grid.buffer.map(true, false).use { it.data().get(raw) }
-		val width = grid.width
-		val height = grid.height
+		val buffer = readback ?: return run { busy = false }
+		val (outWidth, outHeight) = thumbnailSize(job.width, job.height)
+		val pixels = buffer.map(true, false).use { downscale(it.data(), job.width, job.height, outWidth, outHeight) }
 		val mc = Minecraft.getInstance()
 		worker.execute {
-			val thumbnail = runCatching { Thumbnail(job.tick, encode(raw, width, height), job.packs) }
+			val thumbnail = runCatching { Thumbnail(job.tick, encode(pixels, outWidth, outHeight), job.packs) }
 				.onFailure { LOGGER.warn("Could not encode a thumbnail for {}", job.file, it) }
 				.getOrNull()
 			if (thumbnail != null) {
@@ -329,11 +263,9 @@ object Thumbnails {
 		}
 	}
 
-	private fun encode(raw: ByteArray, width: Int, height: Int): ByteArray {
-		val outWidth = width / SAMPLES
-		val outHeight = height / SAMPLES
-		val image = BufferedImage(outWidth, outHeight, BufferedImage.TYPE_INT_RGB)
-		image.setRGB(0, 0, outWidth, outHeight, downscale(ByteBuffer.wrap(raw), width, height, outWidth, outHeight), 0, outWidth)
+	private fun encode(pixels: IntArray, width: Int, height: Int): ByteArray {
+		val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+		image.setRGB(0, 0, width, height, pixels, 0, width)
 		val bytes = ByteArrayOutputStream()
 		check(ImageIO.write(image, "jpg", bytes)) { "no JPEG writer" }
 		return bytes.toByteArray()

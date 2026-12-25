@@ -105,24 +105,18 @@ object WorldCapture {
 
 	fun reset() = spawnData.clear()
 
-	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): SavedWorld? = encoder(channel)?.let { capture(it, previous) }
+	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): SavedWorld? = encoder(channel)?.let { capture(it, previous)?.invoke() }
 
-	internal fun captureLive(previous: SavedWorld?): SavedWorld? = Recorder.playProtocol?.let { capture(encoder(it), previous) }
+	internal fun captureLive(previous: SavedWorld?): (() -> SavedWorld)? = Recorder.playProtocol?.let { capture(encoder(it), previous) }
 
-	private fun capture(encode: (Packet<*>) -> ByteArray, previous: SavedWorld?): SavedWorld? {
+	private fun capture(encode: (Packet<*>) -> ByteArray, previous: SavedWorld?): (() -> SavedWorld)? {
 		val mc = Minecraft.getInstance()
 		val level = mc.level ?: return null
 		val player = mc.player ?: return null
 		val connection = mc.connection ?: return null
 		settleLight(level)
 
-		val chunks = HashMap<Long, SavedChunk>()
-		for (chunk in loadedChunks()) {
-			val bytes = encode(chunkPacket(chunk, level))
-			val pos = key(chunk)
-			val old = previous?.chunks?.get(pos)
-			chunks[pos] = if (old != null && old.matches(bytes)) old else SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
-		}
+		val chunks = loadedChunks().associate { key(it) to encode(chunkPacket(it, level)) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -234,20 +228,14 @@ object WorldCapture {
 	}
 
 	@Synchronized
-	internal fun capture(previousWorld: LegacyWorld?): LegacyWorld? {
+	internal fun capture(previousWorld: LegacyWorld?): (() -> LegacyWorld)? {
 		val previous = previousWorld?.world
 		val mc = Minecraft.getInstance()
 		val level = mc.level ?: return null
 		val player = mc.player ?: return null
 		val handler = mc.connection ?: return null
 
-		val chunks = HashMap<Long, SavedChunk>()
-		for (chunk in loadedChunks()) {
-			val bytes = encode(WorldChunkS2CPacket(chunk, true, ALL_SECTIONS))
-			val pos = key(chunk)
-			val old = previous?.chunks?.get(pos)
-			chunks[pos] = if (old != null && old.matches(bytes)) old else SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
-		}
+		val chunks = loadedChunks().associate { key(it) to encode(WorldChunkS2CPacket(it, true, ALL_SECTIONS)) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -324,7 +312,7 @@ object WorldCapture {
 			hud.subtitle?.let { add(ClientboundSetSubtitleTextPacket(it)) }
 			hud.title?.let { add(ClientboundSetTitleTextPacket(it)) }
 		}
-		return SavedWorld(players, chunks, frames, titleTime)
+		return { SavedWorld(players, packChunks(chunks, previous), frames, titleTime) }
 	}
 
 	internal fun restore(channel: EmbeddedChannel, world: SavedWorld): List<ByteArray>? {
@@ -435,8 +423,11 @@ object WorldCapture {
 			gui.title.orEmpty(), gui.subtitle.orEmpty(), gui.titleTime,
 			gui.titleFadeInTime, gui.titleDuration, gui.titleFadeOutTime,
 		)
-		val world = SavedWorld(ids, chunks, frames)
-		return LegacyWorld(world, BossBar.health, BossBar.timer, BossBar.name, BossBar.modifiesSkyColor, titles)
+		val bossHealth = BossBar.health
+		val bossTimer = BossBar.timer
+		val bossName = BossBar.name
+		val bossSky = BossBar.modifiesSkyColor
+		return { LegacyWorld(SavedWorld(ids, packChunks(chunks, previous), frames), bossHealth, bossTimer, bossName, bossSky, titles) }
 	}
 
 	internal fun restore(legacy: LegacyWorld): List<ByteArray>? {

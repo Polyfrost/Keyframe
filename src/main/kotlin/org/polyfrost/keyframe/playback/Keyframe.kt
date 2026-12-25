@@ -160,7 +160,7 @@ object Keyframe : KeyframeCore() {
 
 	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as SavedWorld)
 
-	override fun captureLive(previous: CapturedWorld?): CapturedWorld? = WorldCapture.captureLive(previous as SavedWorld?)
+	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.captureLive(previous as SavedWorld?)
 
 	override fun worldKey(): String? = Minecraft.getInstance().level?.dimension()?.toString()
 
@@ -434,14 +434,14 @@ object Keyframe : KeyframeCore() {
 	override val positionPlay by lazy { playIds { it is PlayerMoveS2CPacket } }
 	private var keepChunks = false
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)?.invoke()
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }
 
 	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as LegacyWorld)
 
-	override fun captureLive(previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)
+	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
 
 	override fun worldKey(): String? = Minecraft.getInstance().level?.dimension?.id?.toString()
 

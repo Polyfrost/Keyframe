@@ -93,6 +93,7 @@ object Recorder {
 	private var windowSize: Pair<Int, Int>? = null
 	private val screenStates = ChangedPayload()
 	private var lastWorldTick = 0
+	@Volatile
 	private var lastWorld: CapturedWorld? = null
 	private var lastTransition: ByteArray? = null
 	private val recordedLatest = LinkedHashMap<Int, ByteArray>()
@@ -219,29 +220,38 @@ object Recorder {
 		val latest = synchronized(recordedLatest) { LinkedHashMap(recordedLatest) }
 		val slot = writer.reserve()
 		pendingWorld = slot
+		slot.whenComplete { _, _ -> pendingWorld = null }
 		Minecraft.getInstance().execute {
-			try {
-				slot.complete(captureWorld(latest))
+			val pack = try {
+				captureWorld(latest)
 			} catch (e: Exception) {
 				LOGGER.warn("Could not record a world snapshot", e)
-				slot.complete(null)
+				null
 			}
-			pendingWorld = null
+			if (pack == null) slot.complete(null)
+			else CompletableFuture.supplyAsync { pack() }.whenComplete { record, e ->
+				e?.let { LOGGER.warn("Could not record a world snapshot", it) }
+				slot.complete(record)
+			}
 		}
 	}
 
-	private fun captureWorld(latest: Map<Int, ByteArray>): ReplayRecord? {
+	private fun captureWorld(latest: Map<Int, ByteArray>): (() -> ReplayRecord?)? {
 		if (writer == null || connection == null) return null
 		val key = Keyframe.worldKey() ?: return null
-		val world = Keyframe.captureLive(lastWorld) ?: return null
-		val encoded = Keyframe.encodeWorld(world) ?: return null
-		lastWorld = world
-		val payload = WorldRecord(key, latest, lastTransition, runCatching { Keyframe.sampleChatHistory() }.getOrNull(), encoded).encode()
+		val pack = Keyframe.captureLive(lastWorld) ?: return null
+		val transition = lastTransition
+		val chat = runCatching { Keyframe.sampleChatHistory() }.getOrNull()
+		val tick = currentTick
 		Puppet.resetSampling()
 		screenStates.reset()
 		Channels.resetWritten()
 		writeSnapshot()
-		return ReplayRecord(ReplayFile.WORLD, currentTick, payload)
+		return {
+			val world = pack()
+			lastWorld = world
+			Keyframe.encodeWorld(world)?.let { ReplayRecord(ReplayFile.WORLD, tick, WorldRecord(key, latest, transition, chat, it).encode()) }
+		}
 	}
 
 	fun tick() {

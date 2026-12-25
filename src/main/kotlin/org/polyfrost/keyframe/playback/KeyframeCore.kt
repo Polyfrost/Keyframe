@@ -98,6 +98,10 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
 
+internal fun packChunks(raw: Map<Long, ByteArray>, previous: SavedWorld?): Map<Long, SavedChunk> = raw.mapValues { (pos, bytes) ->
+	previous?.chunks?.get(pos)?.takeIf { it.matches(bytes) } ?: SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
+}
+
 internal fun hashOf(bytes: ByteArray): Long {
 	val crc = CRC32().apply { update(bytes) }.value
 	val adler = Adler32().apply { update(bytes) }.value
@@ -243,7 +247,7 @@ abstract class KeyframeCore {
 
 	internal open fun restored(world: CapturedWorld) {}
 
-	internal open fun captureLive(previous: CapturedWorld?): CapturedWorld? = null
+	internal open fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = null
 
 	internal open fun worldKey(): String? = null
 

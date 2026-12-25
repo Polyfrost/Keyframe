@@ -1,7 +1,7 @@
 mod.id = "keyframe"
 mod.name = "Keyframe"
 mod.group = "org.polyfrost.keyframe"
-mod.version = "1.0.0-rc.31"
+mod.version = "1.0.0"
 
 publish.modrinth = "qNzq73p0"
 publish.github = "Polyfrost/Keyframe"

@@ -3,11 +3,17 @@ package org.polyfrost.keyframe.playback
 //? if 1.8.9 {
 /*import androidx.compose.ui.geometry.Offset
 import net.minecraft.client.gui.GuiElement
+import net.minecraft.client.gui.components.Button
+import net.minecraft.client.gui.widget.OptionSliderWidget
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screen.game.inventory.CreativeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screen.game.inventory.SurvivalInventoryScreen
 import net.minecraft.client.gui.screen.game.inventory.VillagerScreen
+import net.minecraft.client.gui.screen.game.SignEditScreen
+import net.minecraft.block.entity.SignBlockEntity
+import net.minecraft.client.render.block.entity.BlockEntityRenderDispatcher
+import net.minecraft.text.LiteralText
 import net.minecraft.inventory.menu.TraderMenu
 import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.widget.ListWidget
@@ -22,7 +28,9 @@ import net.minecraft.client.render.vertex.Tesselator
 import net.minecraft.item.CreativeModeTab
 import io.netty.buffer.ByteBuf
 import net.minecraft.client.gui.screen.game.CommandBlockScreen
+import net.minecraft.client.gui.screen.menu.AchievementsScreen
 import net.minecraft.client.gui.screen.menu.StatsListener
+import net.minecraft.client.gui.screen.menu.StatsScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.server.command.source.CommandExecutor
 import net.minecraft.world.entity.Entity
@@ -55,12 +63,24 @@ import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.LevelLoadingScreen
 import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
+import net.minecraft.client.gui.screens.achievement.StatsScreen
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen
+import net.minecraft.client.multiplayer.ClientAdvancements
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
+import net.minecraft.client.gui.screens.inventory.MerchantScreen
+//? if >=1.21.11 {
+import net.minecraft.client.input.MouseButtonEvent
+import net.minecraft.client.input.MouseButtonInfo
+//?}
 //? if >=1.21.11
 import net.minecraft.client.gui.GuiPipeline
+import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.inventory.RecipeBookMenu
+import net.minecraft.world.level.block.EntityBlock
+import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.resources.Identifier
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.scores.DisplaySlot
@@ -91,6 +111,7 @@ import org.polyfrost.keyframe.compat.toggle
 *///?}
 //? if >=1.21.1 {
 import org.polyfrost.keyframe.compat.BetterScreensCompat
+import org.polyfrost.keyframe.compat.heldMouseButtons
 //?}
 //? if >=1.21.1 <1.21.11 {
 /*import org.polyfrost.keyframe.compat.init
@@ -121,7 +142,9 @@ import java.lang.reflect.Modifier
 import java.nio.ByteBuffer
 import kotlin.math.floor
 
-private const val CURSOR_PAYLOAD_LEN = 16
+private const val CURSOR_PAYLOAD_LEN = 17
+private const val LEGACY_CURSOR_PAYLOAD_LEN = 16
+private const val REPLAYED_BUTTONS = 3
 private const val DEBUG_OVERLAY = 1
 private const val TAB_LIST = 2
 private const val HIDE_GUI = 4
@@ -132,7 +155,7 @@ private const val RECIPE_BOOK = 64
 private const val UNRECORDED_SCREEN_GRACE_TICKS = 2
 private const val STAGE_EXIT_TICKS = 20
 
-class CursorSample(override val time: Double, val x: Float, val y: Float, val guiScale: Int) : Timed {
+class CursorSample(override val time: Double, val x: Float, val y: Float, val guiScale: Int, val buttons: Int = 0) : Timed {
 	val mouseX: Int get() = floor(x).toInt()
 	//? if >=1.21.1 {
 	val mouseY: Int get() = floor(y).toInt()
@@ -140,18 +163,22 @@ class CursorSample(override val time: Double, val x: Float, val y: Float, val gu
 	//val mouseY: Int get() = kotlin.math.ceil(y).toInt()
 }
 
-internal fun encodeCursor(partial: Float, x: Float, y: Float, guiScale: Int): ByteArray =
-	ByteBuffer.allocate(CURSOR_PAYLOAD_LEN).putFloat(partial).putFloat(x).putFloat(y).putInt(guiScale).array()
+internal fun encodeCursor(partial: Float, x: Float, y: Float, guiScale: Int, buttons: Int = 0): ByteArray =
+	ByteBuffer.allocate(CURSOR_PAYLOAD_LEN).putFloat(partial).putFloat(x).putFloat(y).putInt(guiScale).put(buttons.toByte()).array()
 
 internal fun decodeCursor(record: ReplayRecord): CursorSample? {
-	if (record.type != ReplayFile.INPUT || record.payload.size != CURSOR_PAYLOAD_LEN) return null
+	if (record.type != ReplayFile.INPUT || (record.payload.size != CURSOR_PAYLOAD_LEN && record.payload.size != LEGACY_CURSOR_PAYLOAD_LEN)) return null
 	val buffer = ByteBuffer.wrap(record.payload)
-	return CursorSample(record.tick + buffer.getFloat().toDouble(), buffer.getFloat(), buffer.getFloat(), buffer.getInt())
+	val time = record.tick + buffer.getFloat().toDouble()
+	val x = buffer.getFloat()
+	val y = buffer.getFloat()
+	val guiScale = buffer.getInt()
+	return CursorSample(time, x, y, guiScale, if (buffer.hasRemaining()) buffer.get().toInt() else 0)
 }
 
 internal fun interpolateCursor(before: CursorSample, after: CursorSample, time: Double): CursorSample {
 	val progress = progress(before, after, time)
-	return CursorSample(time, before.x + (after.x - before.x) * progress, before.y + (after.y - before.y) * progress, after.guiScale)
+	return CursorSample(time, before.x + (after.x - before.x) * progress, before.y + (after.y - before.y) * progress, after.guiScale, before.buttons)
 }
 
 data class ScreenState(
@@ -173,6 +200,11 @@ data class ScreenState(
 	val dragSlots: List<Int> = emptyList(),
 	val tradePage: Int = 0,
 	val recipeBook: Boolean = false,
+	val selectedList: Int = -1,
+	val mapView: List<Double> = emptyList(),
+	val buttons: List<String> = emptyList(),
+	val sliders: List<Float> = emptyList(),
+	val tradeScroll: Int = 0,
 )
 
 internal fun encodeScreenState(state: ScreenState): ByteArray {
@@ -202,6 +234,14 @@ internal fun encodeScreenState(state: ScreenState): ByteArray {
 		writeInt(state.dragSlots.size)
 		state.dragSlots.forEach { writeInt(it) }
 		writeInt(state.tradePage)
+		writeInt(state.selectedList)
+		writeInt(state.mapView.size)
+		state.mapView.forEach { writeDouble(it) }
+		writeInt(state.buttons.size)
+		state.buttons.forEach { writeText(it) }
+		writeInt(state.sliders.size)
+		state.sliders.forEach { writeFloat(it) }
+		writeInt(state.tradeScroll)
 	}
 	return bytes.toByteArray()
 }
@@ -228,19 +268,24 @@ internal fun decodeScreenState(payload: ByteArray): ScreenState? = try {
 			if (available() == 0) emptyList() else readList { readInt() },
 			if (available() == 0) 0 else readInt(),
 			flags and RECIPE_BOOK != 0,
+			if (available() == 0) -1 else readInt(),
+			if (available() == 0) emptyList() else readList { readDouble() },
+			if (available() == 0) emptyList() else readList { readText() },
+			if (available() == 0) emptyList() else readList { readFloat() },
+			if (available() == 0) 0 else readInt(),
 		)
 	}
 } catch (_: IOException) {
 	null
 }
 
-private fun DataOutputStream.writeText(text: String) {
+internal fun DataOutputStream.writeText(text: String) {
 	val bytes = text.toByteArray(Charsets.UTF_8)
 	writeInt(bytes.size)
 	write(bytes)
 }
 
-private fun DataInputStream.readText(): String {
+internal fun DataInputStream.readText(): String {
 	val length = readInt()
 	if (length !in 0..available()) throw EOFException()
 	return String(readNBytes(length), Charsets.UTF_8)
@@ -285,10 +330,10 @@ internal fun redactCommand(text: String): String {
 	return if (name.lowercase().substringAfter(':') in AUTH_COMMANDS) text.substring(0, minOf(text.length, name.length + 2)) else text
 }
 
-internal fun construct(type: Class<*>, context: List<Any>): Any? {
+internal fun construct(type: Class<*>, context: List<Any>, placeholder: (Class<*>) -> Any? = { null }): Any? {
 	if (Modifier.isAbstract(type.modifiers)) return null
 	for (constructor in type.constructors.sortedBy { it.parameterCount }) {
-		val args = constructor.parameterTypes.map { param -> context.firstOrNull(param.kotlin.javaObjectType::isInstance) }
+		val args = constructor.parameterTypes.map { param -> context.firstOrNull(param.kotlin.javaObjectType::isInstance) ?: placeholder(param) }
 		if (null !in args) return constructor.newInstance(*args.toTypedArray())
 	}
 	return null
@@ -320,11 +365,44 @@ abstract class ScreenReplayCore {
 
 	internal abstract fun create(name: String, player: LocalPlayer?, current: Screen?): Screen?
 
+	protected open fun placeholder(type: Class<*>): Any? = null
+
 	protected abstract fun pauseScreen(): Screen
 
 	protected abstract fun adopted(screen: Screen)
 
 	protected abstract var chatScroll: Int
+
+	protected abstract fun sendClick(screen: Screen, cursor: CursorSample, button: Int, pressed: Boolean)
+
+	private var clickTarget: Screen? = null
+	private var clickTime = Double.NEGATIVE_INFINITY
+	private var heldButtons = 0
+
+	var clicking = false
+		private set
+
+	val replayedButtonHeld: Boolean
+		get() = heldButtons != 0
+
+	protected fun click(screen: Screen, cursor: CursorSample) {
+		if (screen !is ComposeScreen) return
+		val resync = screen !== clickTarget || cursor.time < clickTime
+		val changed = if (resync) 0 else heldButtons xor cursor.buttons
+		clickTarget = screen
+		clickTime = cursor.time
+		heldButtons = cursor.buttons
+		if (changed == 0) return
+		clicking = true
+		try {
+			for (button in 0 until REPLAYED_BUTTONS) {
+				val bit = 1 shl button
+				if (changed and bit != 0) sendClick(screen, cursor, button, cursor.buttons and bit != 0)
+			}
+		} finally {
+			clicking = false
+		}
+	}
 
 	fun begin(reader: ReplayReader) {
 		val mc = Minecraft.getInstance()
@@ -352,6 +430,9 @@ abstract class ScreenReplayCore {
 		showOverlays(ownDebugOverlay, ownHideGui, ownProfilerChart, ownChatPeek)
 		chatScroll = 0
 		HudManager.resetVisibilityKeys()
+		clickTarget = null
+		clickTime = Double.NEGATIVE_INFINITY
+		heldButtons = 0
 	}
 
 	fun onTransition(record: ReplayRecord) {
@@ -480,7 +561,7 @@ abstract class ScreenReplayCore {
 		return try {
 			val type = Class.forName(name, false, javaClass.classLoader)
 			if (!Screen::class.java.isAssignableFrom(type)) return null
-			construct(type, listOfNotNull(current, pauseScreen(), mc.options, player, player?.stats, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle))) as Screen?
+			construct(type, listOfNotNull(current, pauseScreen(), mc.options, player, player?.stats, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle)), ::placeholder) as Screen?
 		} catch (e: ReflectiveOperationException) {
 			logger.warn("Could not rebuild screen {}", name, e)
 			null
@@ -510,6 +591,8 @@ object ScreenReplay : ScreenReplayCore() {
 		if (creative != null) {
 			Identifier.tryParse(state.creativeTab)?.let(BuiltInRegistries.CREATIVE_MODE_TAB::getValue)?.let(creative::setSelectedTab)
 		}
+		if (screen is StatsScreen && state.selectedList >= 0) selectStatsList(screen, state.selectedList)
+		if (screen is AdvancementsScreen && state.mapView.size == 3) applyMapView(screen, state.mapView)
 		val widgets = widgets(screen)
 		var edited = false
 		widgets.filterIsInstance<EditBox>().zip(state.editBoxes).forEach { (box, text) ->
@@ -518,6 +601,7 @@ object ScreenReplay : ScreenReplayCore() {
 				edited = true
 			}
 		}
+		if (screen is AbstractSignEditScreen) state.editBoxes.take(screen.messages.size).forEachIndexed { row, text -> screen.messages[row] = text }
 		//? if >=1.21.11 {
 		widgets.filterIsInstance<AbstractScrollArea>().zip(state.scrollAreas).forEach { (area, amount) ->
 			if (area.scrollAmount() != amount) area.setScrollAmount(amount)
@@ -535,7 +619,62 @@ object ScreenReplay : ScreenReplayCore() {
 			}
 		}
 		if (screen is AbstractContainerScreen<*>) applyDrag(screen, state)
+		if (screen is MerchantScreen) applyTrade(screen, state)
 	}
+
+	//? if >=1.21.11 {
+	private fun selectedList(screen: StatsScreen): Int = screen.tabNavigationBar?.tabs?.indexOf(screen.tabManager.currentTab) ?: -1
+
+	private fun selectStatsList(screen: StatsScreen, index: Int) {
+		val bar = screen.tabNavigationBar ?: return
+		if (index < bar.tabs.size && index != selectedList(screen)) bar.selectTab(index, false)
+	}
+	//?} else {
+	/*private fun statsLists(screen: StatsScreen) = listOf(screen.statsList, screen.itemStatsList, screen.mobsStatsList)
+
+	private fun selectedList(screen: StatsScreen): Int = screen.activeList?.let(statsLists(screen)::indexOf) ?: -1
+
+	private fun selectStatsList(screen: StatsScreen, index: Int) {
+		statsLists(screen).getOrNull(index)?.takeIf { it !== screen.activeList }?.let(screen::setActiveList)
+	}
+	*///?}
+
+	private fun mapView(screen: AdvancementsScreen): List<Double> {
+		val tab = screen.selectedTab ?: return emptyList()
+		return listOf(screen.tabs.values.indexOf(tab).toDouble(), tab.scrollX, tab.scrollY)
+	}
+
+	private fun applyMapView(screen: AdvancementsScreen, view: List<Double>) {
+		val (index, x, y) = view
+		val tab = screen.tabs.values.elementAtOrNull(index.toInt()) ?: return
+		screen.selectedTab = tab
+		tab.scrollX = x
+		tab.scrollY = y
+		tab.centered = true
+	}
+
+	//? if >=26.4 {
+	private fun selectedTrade(screen: MerchantScreen) = screen.selectedOfferIndex
+
+	private fun tradeScroll(screen: MerchantScreen) = 0
+
+	private fun applyTrade(screen: MerchantScreen, state: ScreenState) {
+		if (screen.selectedOfferIndex == state.tradePage) return
+		screen.selectedOfferIndex = state.tradePage
+		screen.menu.setSelectionHint(state.tradePage)
+	}
+	//?} else {
+	/*private fun selectedTrade(screen: MerchantScreen) = screen.shopItem
+
+	private fun tradeScroll(screen: MerchantScreen) = screen.scrollOff
+
+	private fun applyTrade(screen: MerchantScreen, state: ScreenState) {
+		screen.scrollOff = state.tradeScroll
+		if (screen.shopItem == state.tradePage) return
+		screen.shopItem = state.tradePage
+		screen.menu.setSelectionHint(state.tradePage)
+	}
+	*///?}
 
 	//? if >=1.21.11 {
 	private fun recipeBookMenu(screen: Screen?): RecipeBookMenu? = (screen as? AbstractContainerScreen<*>)?.menu as? RecipeBookMenu
@@ -613,7 +752,7 @@ object ScreenReplay : ScreenReplayCore() {
 				screen?.javaClass?.name.orEmpty(),
 				creative?.let { BuiltInRegistries.CREATIVE_MODE_TAB.getKey(it.getSelectedTab())?.toString() }.orEmpty(),
 				creative?.scrollOffs ?: 0f,
-				widgets.filterIsInstance<EditBox>().map { redactCommand(it.value) },
+				(screen as? AbstractSignEditScreen)?.messages?.toList() ?: widgets.filterIsInstance<EditBox>().map { redactCommand(it.value) },
 				//? if >=1.21.11 {
 				widgets.filterIsInstance<AbstractScrollArea>().map { it.scrollAmount() },
 				//?} else
@@ -626,7 +765,11 @@ object ScreenReplay : ScreenReplayCore() {
 				OneConfigPages.sample(screen),
 				dragMode(screen),
 				dragSlots(screen),
+				tradePage = (screen as? MerchantScreen)?.let(::selectedTrade) ?: 0,
 				recipeBook = recipeBookOpen(screen),
+				tradeScroll = (screen as? MerchantScreen)?.let(::tradeScroll) ?: 0,
+				selectedList = (screen as? StatsScreen)?.let(::selectedList) ?: -1,
+				mapView = (screen as? AdvancementsScreen)?.let(::mapView).orEmpty(),
 			),
 		)
 	}
@@ -658,7 +801,14 @@ object ScreenReplay : ScreenReplayCore() {
 			val cursor = sample(deltaTracker, graphics)
 			extractingPreview = true
 			try {
-				if (screen.width != graphics.guiWidth() || screen.height != graphics.guiHeight()) screen.init(graphics.guiWidth(), graphics.guiHeight())
+				if (screen.width != graphics.guiWidth() || screen.height != graphics.guiHeight()) {
+					screen.init(graphics.guiWidth(), graphics.guiHeight())
+					(screen as? StatsScreen)?.onStatsUpdated()
+					//? if >=26.4 {
+					if (screen is MerchantScreen) screen.resize(graphics.guiWidth(), graphics.guiHeight())
+					//?}
+				}
+				if (cursor != null) aim(screen, graphics, cursor)
 				//? if >=26.4 {
 				withMouse(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1) { screen.extractRenderStateWithTooltipAndSubtitles(graphics) }
 				//?} else
@@ -737,6 +887,14 @@ object ScreenReplay : ScreenReplayCore() {
 		else -> reflect(name, player, current)
 	}
 
+	override fun placeholder(type: Class<*>): Any? {
+		if (type == ClientAdvancements::class.java) return Minecraft.getInstance().player?.connection?.advancements
+		if (!BlockEntity::class.java.isAssignableFrom(type)) return null
+		return BuiltInRegistries.BLOCK.firstNotNullOfOrNull { block ->
+			(block as? EntityBlock)?.newBlockEntity(BlockPos.ZERO, block.defaultBlockState())?.takeIf(type::isInstance)
+		}
+	}
+
 	fun sampleCursor(deltaTracker: DeltaTracker): ByteArray {
 		val mc = Minecraft.getInstance()
 		val window = mc.window
@@ -749,6 +907,7 @@ object ScreenReplay : ScreenReplayCore() {
 			window.guiScale,
 			//?} else
 			//window.guiScale.toInt(),
+			heldMouseButtons(),
 		)
 	}
 
@@ -759,6 +918,17 @@ object ScreenReplay : ScreenReplayCore() {
 		if (screen !is ComposeScreen) return
 		val window = Minecraft.getInstance().window
 		screen.testPointer = Offset(cursor.x * window.screenWidth / graphics.guiWidth(), cursor.y * window.screenHeight / graphics.guiHeight())
+		click(screen, cursor)
+	}
+
+	override fun sendClick(screen: Screen, cursor: CursorSample, button: Int, pressed: Boolean) {
+		//? if >=1.21.11 {
+		val event = MouseButtonEvent(cursor.x.toDouble(), cursor.y.toDouble(), MouseButtonInfo(button, 0))
+		if (pressed) screen.mouseClicked(event, false) else screen.mouseReleased(event)
+		//?} else {
+		/*if (pressed) screen.mouseClicked(cursor.x.toDouble(), cursor.y.toDouble(), button)
+		else screen.mouseReleased(cursor.x.toDouble(), cursor.y.toDouble(), button)
+		*///?}
 	}
 
 	fun showsReplayedScreen(): Boolean = Keyframe.previewing || FreeCamera.current == null
@@ -802,9 +972,12 @@ object ScreenReplay : ScreenReplayCore() {
 			}
 		}
 		if (edited) creative?.search()
+		if (screen is SignEditScreen) applySign(screen, state.editBoxes)
 		widgets<ListWidget>(screen).zip(state.scrollAreas).forEach { (list, amount) ->
 			list.scrollAmount = amount.toFloat()
 		}
+		widgets<Button>(screen).zip(state.buttons).forEach { (button, text) -> button.message = text }
+		widgets<OptionSliderWidget>(screen).zip(state.sliders).forEach { (slider, value) -> slider.value = value }
 		if (creative != null && creative.scrollPosition != state.creativeScroll) {
 			creative.scrollPosition = state.creativeScroll
 			(creative.menu as CreativeInventoryScreen.CreativePlayerMenu).scrollItems(state.creativeScroll)
@@ -814,6 +987,38 @@ object ScreenReplay : ScreenReplayCore() {
 			(screen.menu as TraderMenu).setRecipeIndex(state.tradePage)
 		}
 		if (screen is AbstractContainerScreen) applyDrag(screen, state)
+		if (screen is StatsScreen) widgets<ListWidget>(screen).getOrNull(state.selectedList)?.let { screen.selectedStatsList = it }
+		if (screen is AchievementsScreen && state.mapView.size == 3) applyMapView(screen, state.mapView)
+	}
+
+	private fun applySign(screen: SignEditScreen, lines: List<String>) {
+		val sign = screen.sign
+		lines.forEachIndexed { row, text ->
+			if (row < sign.lines.size && sign.lines[row].string != text) sign.lines[row] = LiteralText(text)
+		}
+	}
+
+	private fun applyMapView(screen: AchievementsScreen, view: List<Double>) {
+		val (x, y, scale) = view
+		if (screen.scaledMouseDx != x || screen.scaledMouseDy != y) {
+			screen.mouseX = screen.scaledMouseDx
+			screen.mouseY = screen.scaledMouseDy
+			screen.scaledMouseDx = x
+			screen.scaledMouseDy = y
+		}
+		screen.scrollX = x
+		screen.scrollY = y
+		screen.scale = scale.toFloat()
+	}
+
+	private fun mapView(screen: Screen?): List<Double> {
+		val achievements = screen as? AchievementsScreen ?: return emptyList()
+		return listOf(achievements.scaledMouseDx, achievements.scaledMouseDy, achievements.scale.toDouble())
+	}
+
+	private fun selectedList(screen: Screen?): Int {
+		val stats = screen as? StatsScreen ?: return -1
+		return widgets<ListWidget>(stats).indexOf(stats.selectedStatsList)
 	}
 
 	private fun applyDrag(screen: AbstractContainerScreen, state: ScreenState) {
@@ -854,7 +1059,8 @@ object ScreenReplay : ScreenReplayCore() {
 				screen?.javaClass?.name.orEmpty(),
 				if (creative != null) CreativeInventoryScreen.selectedTab.toString() else "",
 				creative?.scrollPosition ?: 0f,
-				screen?.let { widgets<EditBox>(it) }.orEmpty().map { redactCommand(it.value) },
+				(screen as? SignEditScreen)?.sign?.lines?.map { it.string }
+					?: screen?.let { widgets<EditBox>(it) }.orEmpty().map { redactCommand(it.value) },
 				screen?.let { widgets<ListWidget>(it) }.orEmpty().map { it.scrollAmount.toDouble() },
 				mc.profilerChart,
 				ChattingCompat.peeking(),
@@ -865,6 +1071,10 @@ object ScreenReplay : ScreenReplayCore() {
 				dragMode(screen),
 				dragSlots(screen),
 				(screen as? VillagerScreen)?.currentPage ?: 0,
+				selectedList = selectedList(screen),
+				mapView = mapView(screen),
+				buttons = screen?.let { widgets<Button>(it) }.orEmpty().map { it.message },
+				sliders = screen?.let { widgets<OptionSliderWidget>(it) }.orEmpty().map { it.value },
 			),
 		)
 	}
@@ -920,7 +1130,9 @@ object ScreenReplay : ScreenReplayCore() {
 			try {
 				if (screen.width != window.width || screen.height != window.height) init(screen, mc, window.width, window.height)
 				drawingPreview = screen
+				BlockEntityRenderDispatcher.INSTANCE.let { if (it.textRenderer == null) it.textRenderer = mc.font }
 				try {
+					pointer?.let { aim(screen, it) }
 					if (!drawDetached(screen, pointer)) screen.render(pointer?.mouseX ?: -1, pointer?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())
 				} finally {
 					drawingPreview = null
@@ -996,6 +1208,7 @@ object ScreenReplay : ScreenReplayCore() {
 		PauseScreen::class.java.name -> PauseScreen()
 		ChatScreen::class.java.name -> ChatScreen()
 		CommandBlockScreen::class.java.name -> CommandBlockScreen(ReplayedCommandBlock())
+		SignEditScreen::class.java.name -> SignEditScreen(SignBlockEntity().apply { setWorld(Minecraft.getInstance().level) })
 		"" -> null
 		else -> reflect(name, player, current)
 	}
@@ -1020,6 +1233,7 @@ object ScreenReplay : ScreenReplayCore() {
 			(x - window.width / 2).toFloat(),
 			(y - window.height / 2).toFloat(),
 			window.scale,
+			(0 until REPLAYED_BUTTONS).sumOf { if (Mouse.isButtonDown(it)) 1 shl it else 0 },
 		)
 	}
 
@@ -1039,6 +1253,11 @@ object ScreenReplay : ScreenReplayCore() {
 		val window = Window(mc)
 		val ratio = McWindow.pixelRatio()
 		screen.testPointer = Offset(cursor.x * mc.width / window.width / ratio, cursor.y * mc.height / window.height / ratio)
+		click(screen, cursor)
+	}
+
+	override fun sendClick(screen: Screen, cursor: CursorSample, button: Int, pressed: Boolean) {
+		if (pressed) screen.mouseClicked(cursor.mouseX, cursor.mouseY, button) else screen.mouseReleased(cursor.mouseX, cursor.mouseY, button)
 	}
 
 	@JvmStatic

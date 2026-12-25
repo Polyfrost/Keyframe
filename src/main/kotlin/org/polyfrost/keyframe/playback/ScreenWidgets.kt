@@ -29,7 +29,8 @@ object WidgetTracker {
 	@JvmStatic
 	fun created(widget: Any) {
 		val screen = initializing ?: Minecraft.getInstance().screen ?: return
-		screen.`keyframe$getWidgets`() += widget
+		val widgets = screen.`keyframe$getWidgets`()
+		if (widgets.none { it === widget }) widgets += widget
 	}
 }
 

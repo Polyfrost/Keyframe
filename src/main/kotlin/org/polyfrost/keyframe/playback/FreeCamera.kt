@@ -48,8 +48,12 @@ internal fun lookDegreesPerPixel(sensitivity: Float): Float {
 enum class FlyInput { FORWARD, BACK, LEFT, RIGHT, UP, DOWN, BOOST, TILT_LEFT, TILT_RIGHT, ZOOM_IN, ZOOM_OUT }
 
 object FreeCamera {
-	private var keys: List<CameraKey> = emptyList()
-	private var ease = CameraEase.SMOOTH
+	var keys: List<CameraKey> = emptyList()
+		private set
+	var ease = CameraEase.SMOOTH
+		private set
+	var time = 0.0
+		private set
 	private var lastFrame = 0L
 	private var startFov = 70f
 	private var vx = 0.0
@@ -118,7 +122,7 @@ object FreeCamera {
 		val degreesPerPixel = lookDegreesPerPixel(mouseSensitivity())
 		fly = pose.copy(
 			yaw = pose.yaw + dx * degreesPerPixel,
-			pitch = Math.clamp(pose.pitch + dy * degreesPerPixel, -90f, 90f),
+			pitch = Math.clamp(pose.pitch + dy * degreesPerPixel, minOf(-90f, pose.pitch), maxOf(90f, pose.pitch)),
 		)
 	}
 
@@ -145,6 +149,7 @@ object FreeCamera {
 
 	fun frame(time: Double, view: CameraPose?): CameraPose? {
 		if (steering) CursorLock.motion(::look)
+		this.time = time
 		val pose = fly?.let(::move) ?: cameraPose(keys, ease, time, view)
 		current = pose.takeIf { Keyframe.active }
 		return current

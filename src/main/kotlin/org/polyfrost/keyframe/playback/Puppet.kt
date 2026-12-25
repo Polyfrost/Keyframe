@@ -519,6 +519,7 @@ object Puppet : PuppetCore() {
 	fun afterRide(player: LocalPlayer) {
 		if (!Keyframe.active || Keyframe.rolling) return
 		val snapshot = snapshot ?: return
+		player.vehicle?.let { it.setPos(it.x + snapshot.x - player.x, it.y + snapshot.y - player.y, it.z + snapshot.z - player.z) }
 		player.setPos(snapshot.x, snapshot.y, snapshot.z)
 	}
 
@@ -998,9 +999,18 @@ object Puppet : PuppetCore() {
 		entity.lastX = old.x
 		entity.lastY = old.y
 		entity.lastZ = old.z
-		entity.xo = old.x
-		entity.yo = old.y
-		entity.zo = old.z
+		val prev = if (entity.vehicle != null) snapshot else old
+		entity.xo = prev.x
+		entity.yo = prev.y
+		entity.zo = prev.z
+	}
+
+	@JvmStatic
+	fun afterRide(entity: Entity) {
+		if (entity !is LocalPlayer || !Keyframe.active || Keyframe.rolling) return
+		val snapshot = snapshot ?: return
+		entity.vehicle?.let { it.setPos(it.x + snapshot.x - entity.x, it.y + snapshot.y - entity.y, it.z + snapshot.z - entity.z) }
+		entity.setPos(snapshot.x, snapshot.y, snapshot.z)
 	}
 
 	@JvmStatic

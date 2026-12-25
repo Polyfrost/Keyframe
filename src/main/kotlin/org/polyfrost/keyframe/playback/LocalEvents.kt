@@ -536,7 +536,14 @@ object LocalEvents {
 
 	fun clearLoops() = loops.clear()
 
-	fun stopWorldSounds() {}
+	fun stopWorldSounds() {
+		val sounds = Minecraft.getInstance().soundManager
+		val engine = sounds.engine
+		engine.channelsByCategory.entries()
+			.filter { (category, _) -> category != SoundSource.UI && category != SoundSource.MUSIC && category != SoundSource.MASTER }
+			.mapNotNull { (_, channel) -> engine.eventsByChannel[channel] }
+			.forEach(sounds::stop)
+	}
 
 	@JvmStatic
 	fun levelEvent(type: Int, pos: BlockPos, data: Int) = write(LocalLevelEvent(type, pos.toLong(), data))

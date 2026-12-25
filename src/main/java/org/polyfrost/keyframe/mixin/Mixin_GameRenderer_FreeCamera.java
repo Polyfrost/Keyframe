@@ -8,6 +8,8 @@ import org.polyfrost.keyframe.playback.FreeCamera;
 //import org.polyfrost.keyframe.playback.Puppet;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+//? if 1.8.9
+//import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 //? if >1.8.9 {
 @Mixin(GameRenderer.class)
@@ -36,7 +38,7 @@ abstract class Mixin_GameRenderer_FreeCamera {
 		return FreeCamera.INSTANCE.getCurrent() == null ? intensity : 0f;
 	}
 	*///?} else {
-	/*@ModifyExpressionValue(method = "transformCamera", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getEyeHeight()F"))
+	/*@ModifyVariable(method = "transformCamera", at = @At("STORE"), ordinal = 1)
 	private float keyframe$freeCameraEyeHeight(float eyeHeight) {
 		return Puppet.freeCameraEyeHeight(eyeHeight);
 	}

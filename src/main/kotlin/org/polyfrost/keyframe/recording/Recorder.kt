@@ -228,6 +228,8 @@ object Recorder {
 		val slot = writer.reserve()
 		pendingWorld = slot
 		slot.whenComplete { _, _ -> pendingWorld = null }
+		// finish() may have looked for a pending slot before this one was set, and would then wait for a capture it blocks.
+		if (this.writer !== writer) slot.complete(null)
 		val capture = Runnable {
 			val pack = try {
 				captureWorld(latest)
@@ -248,7 +250,8 @@ object Recorder {
 	}
 
 	private fun captureWorld(latest: Map<Int, ByteArray>): (() -> ReplayRecord?)? {
-		if (writer == null || connection == null) return null
+		// The game drops queued packets once the connection closes, so the world may lack some that are already written.
+		if (writer == null || connection?.isConnected != true) return null
 		val key = Keyframe.worldKey() ?: return null
 		val pack = Keyframe.captureLive(lastWorld) ?: return null
 		val transition = lastTransition

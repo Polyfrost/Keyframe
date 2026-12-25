@@ -92,32 +92,14 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Switch(title = "Export game sound", description = "Uses your volume sliders. Music is picked during the export, so it can differ from the recording", category = "Export")
 	var audio = true
 
-	@Switch(title = "Show HUD and hand", category = "Export")
+	@Switch(title = "Show HUD", category = "Export")
 	var hud = true
 
-	@Switch(title = "Show chat", category = "Export", subcategory = "Replay view")
-	var showChat = true
+	@Switch(title = "Show hand", category = "Export")
+	var hand = true
 
-	@Switch(title = "Show scoreboard", category = "Export", subcategory = "Replay view")
-	var showScoreboard = true
-
-	@Switch(title = "Show boss bars", category = "Export", subcategory = "Replay view")
-	var showBossBars = true
-
-	@Switch(title = "Show titles", category = "Export", subcategory = "Replay view")
-	var showTitles = true
-
-	@Switch(title = "Show action bar", category = "Export", subcategory = "Replay view")
-	var showActionBar = true
-
-	@Switch(title = "Show hotbar", description = "Also hides health, hunger and experience", category = "Export", subcategory = "Replay view")
-	var showHotbar = true
-
-	@Switch(title = "Show name tags", category = "Export", subcategory = "Replay view")
-	var showNameTags = true
-
-	@Switch(title = "Show particles", description = "Particles that already exist stay until they fade", category = "Export", subcategory = "Replay view")
-	var showParticles = true
+	@Switch(title = "Scale GUI with resolution", description = "Keeps the HUD the same size it is on your screen when exporting at a higher or lower resolution. Auto GUI scale already does this", category = "Export")
+	var normalizeGuiScale = true
 
 	@Switch(title = "Show preview while exporting", description = "Off shows only the status text", category = "Export")
 	var preview = true
@@ -215,8 +197,9 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		addCallback<SizeTarget>("sizeTarget") { pickEncoder(sizeTarget = it); false }
 		listOf(
 			"width", "height", "fps", "keyframeInterval", "autoEncoder", "encoder", "quality", "colorFormat", "container", "sizeTarget",
-			"motionBlur", "blurSamples", "shutterAngle", "outputFolder", "audio", "hud", "showChat", "showScoreboard", "showBossBars",
-			"showTitles", "showActionBar", "showHotbar", "showNameTags", "showParticles", "preview", "extraArgs", "ffmpegPath",
+			"motionBlur", "blurSamples", "shutterAngle", "outputFolder", "audio", "hud", "hand", "normalizeGuiScale", "preview",
+			"extraArgs", "ffmpegPath",
+			"freeCameraCollision",
 		).forEach { hideIf(it) { true } }
 	}
 
@@ -257,7 +240,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	fun exportSettings(): ExportSettings {
 		val exports = FabricLoader.getInstance().gameDir.resolve(outputFolder.trim().ifEmpty { "keyframe/exports" })
 		return ExportSettings(
-			width, height, frameRate, keyframeInterval, chosenEncoder(), quality, colorFormat, container, extraArgs, audio, hud, preview, ffmpegPath, exports, autoEncoder,
+			width, height, frameRate, keyframeInterval, chosenEncoder(), quality, colorFormat, container, extraArgs, audio, hud, hand, preview, ffmpegPath, exports, autoEncoder,
 			blurSamples = if (motionBlur) Math.clamp(blurSamples.toLong(), 2, 32) else 1,
 			shutter = Math.clamp(shutterAngle.toLong(), 15, 360) / 360f,
 		)

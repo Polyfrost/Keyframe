@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.export
 
+import org.polyfrost.keyframe.KeyframeConfig
 import org.polyfrost.keyframe.editor.CameraEase
 import org.polyfrost.keyframe.editor.CameraKey
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
@@ -22,6 +23,7 @@ data class ExportSettings(
 	val extraArgs: String,
 	val audio: Boolean,
 	val hud: Boolean,
+	val hand: Boolean,
 	val preview: Boolean,
 	val ffmpegPath: String,
 	val outputDir: Path,
@@ -37,7 +39,6 @@ data class ExportSettings(
 	val videoBitrate: Long = 0,
 	val camera: List<CameraKey> = emptyList(),
 	val cameraEase: CameraEase = CameraEase.SMOOTH,
-	val timeOfDay: Int? = null,
 	val part: String? = null,
 	val quietLeadIn: Boolean = true,
 ) {
@@ -79,6 +80,9 @@ internal fun roughExportBytes(settings: ExportSettings, seconds: Double): Long {
 	return video * 2 + pcm
 }
 
+internal fun normalizedGuiScale(guiScale: Int, height: Int, screenHeight: Int): Int =
+	if (!KeyframeConfig.normalizeGuiScale || guiScale == 0 || screenHeight <= 0) guiScale else maxOf(1, Math.round(guiScale.toFloat() * height / screenHeight))
+
 internal fun exportFrames(ticks: Int, fps: Int, speed: Float): Int = (ticks.toLong() * fps / (TICKS_PER_SECOND * speed.toDouble())).toInt()
 
 internal fun fadeFrames(seconds: Float, fps: Int, totalFrames: Int): Int = Math.clamp(Math.round(seconds * fps).toLong(), 0, totalFrames)
@@ -98,7 +102,7 @@ private val FASTEST_FIRST = listOf(
 )
 
 internal fun ExportSettings.withBestEncoder(ffmpeg: Path): ExportSettings =
-	if (autoEncoder) copy(encoder = bestEncoder(Ffmpeg.supportedEncoders(ffmpeg), container, colorFormat, videoBitrate > 0) ?: encoder) else this
+	if (autoEncoder) copy(encoder = bestEncoder(Ffmpeg.supportedEncoders(ffmpeg), container, colorFormat, videoBitrate > 0) { Ffmpeg.encodes(ffmpeg, it, this) } ?: encoder) else this
 
-internal fun bestEncoder(supported: List<VideoEncoder>, container: Container, colorFormat: ColorFormat, targetsSize: Boolean = false): VideoEncoder? =
-	FASTEST_FIRST.firstOrNull { it in supported && formatProblem(it, container, colorFormat, targetsSize) == null }
+internal fun bestEncoder(supported: List<VideoEncoder>, container: Container, colorFormat: ColorFormat, targetsSize: Boolean = false, encodes: (VideoEncoder) -> Boolean = { true }): VideoEncoder? =
+	FASTEST_FIRST.firstOrNull { it in supported && formatProblem(it, container, colorFormat, targetsSize) == null && encodes(it) }

@@ -48,9 +48,6 @@ import org.polyfrost.keyframe.compat.mainRenderTarget
 //? if >=1.21.1 <1.21.11 {
 /*import org.polyfrost.keyframe.compat.init
 *///?}
-//? if >=1.21.1 <26.3 {
-/*import org.polyfrost.keyframe.compat.queryFramebufferSize
-*///?}
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
 import org.polyfrost.keyframe.compat.submit
@@ -136,15 +133,26 @@ object Export {
 
 	val ticking: Boolean get() = session?.ticking == true
 
+	var screenWidth = 0
+		private set
+
+	var screenHeight = 0
+		private set
+
+	@JvmStatic
+	fun guiScale(guiScale: Int, height: Int): Int = if (session == null) guiScale else normalizedGuiScale(guiScale, height, screenHeight)
+
 	fun start(settings: ExportSettings, totalFrames: Int, startTick: Int) {
 		val problem = if (busy) "an export is already running" else problem(settings, totalFrames)
 		if (problem != null) {
-			report("Export failed: $problem", false)
+			report("Export failed: $problem")
 			return
 		}
 		busy = true
 
 		val mc = Minecraft.getInstance()
+		screenWidth = mc.window.width
+		screenHeight = mc.window.height
 		val nv12 = if (settings.colorFormat == ColorFormat.YUV420) {
 			Nv12Converter.create(settings.width, settings.height, mc.gameRenderer.mainRenderTarget().colorTexture!!)
 		} else {
@@ -158,10 +166,10 @@ object Export {
 				mc.execute { begin(session) }
 			} catch (e: Exception) {
 				mc.execute { nv12?.close() }
-				done("Export failed: ${e.message ?: e}", false)
+				done("Export failed: ${e.message ?: e}")
 			} catch (e: OutOfMemoryError) {
 				mc.execute { nv12?.close() }
-				done("Export failed: not enough memory for ${settings.width}x${settings.height}", false)
+				done("Export failed: not enough memory for ${settings.width}x${settings.height}")
 			}
 		}
 	}
@@ -175,7 +183,7 @@ object Export {
 		stopWriter(session)
 		restore(session)
 		discard(session)
-		done("Export cancelled", false)
+		done("Export cancelled")
 	}
 
 	@JvmStatic
@@ -192,6 +200,10 @@ object Export {
 			window.width = session.settings.width
 			window.height = session.settings.height
 			mc.resizeGui()
+		}
+		val target = mc.gameRenderer.mainRenderTarget().colorTexture!!
+		if (target.getWidth(0) != session.settings.width || target.getHeight(0) != session.settings.height) {
+			resizeRenderTargets(session.settings.width, session.settings.height)
 		}
 
 		session.armed = true
@@ -273,6 +285,8 @@ object Export {
 	@JvmStatic
 	fun nanos(): Long = Util.getNanos()
 
+	fun speed(): Float? = session?.let { if (it.frame >= 0) it.settings.speed else 1f }
+
 	@JvmStatic
 	fun fps(): Int = session?.settings?.renderFps ?: 0
 
@@ -298,8 +312,8 @@ object Export {
 	/*
 	@JvmStatic
 	fun presentPreview(): Boolean {
-		val view = session?.preview?.view ?: return true
-		RenderSystem.getDevice().createCommandEncoder().presentTexture(view)
+		val session = session ?: return true
+		session.preview.view?.let { RenderSystem.getDevice().createCommandEncoder().presentTexture(it) }
 		return false
 	}
 	*///?}
@@ -312,7 +326,7 @@ object Export {
 	fun renderHud(): Boolean = FreeCamera.current == null && (session?.settings?.hud ?: (!Keyframe.previewing || KeyframeConfig.hud))
 
 	@JvmStatic
-	fun hides(shown: Boolean): Boolean = !shown && Keyframe.active
+	fun renderHand(): Boolean = FreeCamera.current == null && (session?.settings?.hand ?: (!Keyframe.previewing || KeyframeConfig.hand))
 
 	private fun problem(settings: ExportSettings, totalFrames: Int): String? {
 		val maxSize = maxTextureSize()
@@ -337,7 +351,7 @@ object Export {
 		val mc = Minecraft.getInstance()
 		if (mc.level == null && !Keyframe.inMenu) {
 			discard(session)
-			done("Export failed: the world was unloaded", false)
+			done("Export failed: the world was unloaded")
 			return
 		}
 
@@ -360,7 +374,7 @@ object Export {
 			closeReadbacks(session)
 			restoreSize()
 			discard(session)
-			done("Export failed: not enough GPU memory for ${settings.width}x${settings.height}", false)
+			done("Export failed: not enough GPU memory for ${settings.width}x${settings.height}")
 			return
 		}
 
@@ -378,6 +392,8 @@ object Export {
 		session.statusTime = session.lastReady
 		session.startTime = session.lastReady
 		session.writer.start()
+		session.preview.draw(session.pixels, settings.width, settings.height, false, session.nv12 != null, listOfNotNull(settings.part) + "Preparing")
+		session.previewDirty = session.preview.view != null
 		this.session = session
 	}
 
@@ -392,7 +408,7 @@ object Export {
 			else -> statusLines(session)
 		}
 		session.preview.draw(session.pixels, session.settings.width, session.settings.height, session.previewFrame, session.nv12 != null, lines)
-		session.previewDirty = true
+		session.previewDirty = session.preview.view != null
 		session.previewDue = session.settings.preview
 
 		session.statusTime = now
@@ -583,7 +599,8 @@ object Export {
 				"%.1f".format(session.totalReadbackNanos / 1e6 / session.totalFrames),
 				"%.1f".format(session.totalFfmpegNanos / 1e6 / session.totalFrames),
 			)
-			done("Exported ${session.output.fileName}", true)
+			busy = false
+			LOGGER.info("Exported {}", session.output.fileName)
 		} catch (e: IOException) {
 			failed(session, e.message ?: e.toString())
 		}
@@ -601,7 +618,7 @@ object Export {
 	private fun failed(session: Session, reason: String) {
 		val tail = logTail(session.log).takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
 		runCatching { deleteTemps(session) }
-		done("Export failed at frame ${session.frame}: $reason$tail. Log: ${session.log}", false)
+		done("Export failed at frame ${session.frame}: $reason$tail. Log: ${session.log}")
 	}
 
 	private fun stopWriter(session: Session) {
@@ -658,12 +675,16 @@ object Export {
 	private fun restoreSize() {
 		val mc = Minecraft.getInstance()
 		val window = mc.window
-		val size = window.queryFramebufferSize()
+		//? if >=1.21.1 {
+		window.refreshFramebufferSize()
+		//?} else {
+		/*val size = window.queryFramebufferSize()
 		if (size.width() <= 0 || size.height() <= 0) return
 		window.width = size.width()
 		window.height = size.height()
+		*///?}
 		//? if >=26.1 || <1.21.1 {
-		resizeRenderTargets(size.width(), size.height())
+		resizeRenderTargets(window.width, window.height)
 		mc.resizeGui()
 		//?} else
 		/*mc.resizeDisplay()*/
@@ -681,16 +702,16 @@ object Export {
 	private fun logTail(log: Path): String =
 		runCatching { Files.readString(log, StandardCharsets.ISO_8859_1).trim().takeLast(300).trimEnd('.') }.getOrDefault("")
 
-	private fun done(message: String, success: Boolean) {
+	private fun done(message: String) {
 		busy = false
-		report(message, success)
+		report(message)
 	}
 
-	private fun report(raw: String, success: Boolean) {
+	private fun report(raw: String) {
 		val message = hideHome(raw)
-		if (success) LOGGER.info(message) else LOGGER.warn(message)
+		LOGGER.warn(message)
 		Minecraft.getInstance().execute {
-			if (success) Notifications.success("Keyframe", message) else Notifications.error("Keyframe", message)
+			Notifications.error("Keyframe", message)
 		}
 	}
 

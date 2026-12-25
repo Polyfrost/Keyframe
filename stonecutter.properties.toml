@@ -4,8 +4,8 @@ mod.group = "org.polyfrost.keyframe"
 mod.version = "1.0.0"
 
 publish.modrinth = "qNzq73p0"
-publish.github = "Polyfrost/Keyframe"
-publish.curseforge = ""
+publish.github = "" # I'm too lazy to setup a github token + I dont think other mods do gh releases?
+publish.curseforge = "" # no curseforge project atm
 
 deps.fabric_loader = "0.20.1"
 deps.oneconfig = "1.11.2"

@@ -89,6 +89,7 @@ object Recorder {
 	private var protocol = 0
 	private var hasRecording = false
 	private var lastClipTick = -1
+	private var savedClips = emptyList<Clip>()
 	private var windowSize: Pair<Int, Int>? = null
 	private val screenStates = ChangedPayload()
 	private var lastWorldTick = 0
@@ -112,6 +113,12 @@ object Recorder {
 		private set
 
 	var paused = false
+		private set
+
+	var takeStart = 0
+		private set
+
+	var recordedTicks = 0
 		private set
 
 	val writing: Boolean
@@ -156,6 +163,7 @@ object Recorder {
 			ShadowReplay.resumedAt = 0
 			hasRecording = false
 			lastClipTick = -1
+			savedClips = emptyList()
 			windowSize = null
 			lastWorldTick = 0
 			lastWorld = null
@@ -240,6 +248,7 @@ object Recorder {
 		if (writer == null) return
 		LocalEvents.pollLoops()
 		currentTick++
+		if (recording && !paused) recordedTicks++
 		if (pendingClips.isNotEmpty()) writeDueClips()
 		if (connection != null && pendingWorld == null && currentTick - lastWorldTick >= WORLD_TICKS) {
 			lastWorldTick = currentTick
@@ -300,6 +309,10 @@ object Recorder {
 		writer?.write(ReplayFile.CHAT_LINE, currentTick, payload)
 	}
 
+	fun writeConfigChange(payload: ByteArray) {
+		writer?.write(ReplayFile.CONFIG_CHANGE, currentTick, payload)
+	}
+
 	fun writeResourcePacks(payload: ByteArray) {
 		writer?.write(ReplayFile.RESOURCE_PACKS, currentTick, payload)
 	}
@@ -321,7 +334,8 @@ object Recorder {
 		if (writer == null) return
 		recording = !recording
 		paused = false
-		if (!recording) hasRecording = true
+		if (recording) recordedTicks = 0
+		if (recording) takeStart = currentTick else hasRecording = true
 		marker(if (recording) ReplayFile.MARKER_START else ReplayFile.MARKER_STOP)
 		if (!recording && connection == null) finish()
 	}
@@ -364,14 +378,17 @@ object Recorder {
 		val protocol = protocol
 		val target = clipFile(path)
 		lastClipTick = tick
+		savedClips = savedClips + clip
+		val clips = savedClips
 		writer.write(ReplayFile.CLIP, tick, encodeClip(clip))
-		writer.afterFlush { saver.execute { saveClip(path, target, protocol, tick) } }
+		writer.afterFlush { saver.execute { saveClip(path, target, protocol, clips, tick) } }
 	}
 
-	private fun saveClip(path: Path, target: Path, protocol: Int, tick: Int) {
+	private fun saveClip(path: Path, target: Path, protocol: Int, clips: List<Clip>, tick: Int) {
 		try {
 			Files.createDirectories(target.parent)
-			copyRecords(path, target, protocol) { it.type != ReplayFile.MARKER && it.tick <= tick }
+			if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(target), StandardCopyOption.REPLACE_EXISTING)
+			trimClips(path, target, protocol, clips, tick, Keyframe.clipBoot)
 			ShadowReplay.announceSaved()
 		} catch (e: IOException) {
 			LOGGER.warn("Could not save clip from {}", path, e)
@@ -423,11 +440,12 @@ object Recorder {
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
 		val path = path!!
 		val lastClipTick = lastClipTick
+		val clips = savedClips
 		val hasRecording = hasRecording
 		val protocol = protocol
 		val saving = saver.submit {
 			try {
-				split(path, lastClipTick, hasRecording, protocol)
+				split(path, clips, lastClipTick, hasRecording, protocol)
 			} catch (e: IOException) {
 				LOGGER.warn("Could not sort {} into clips and recordings", path, e)
 			}
@@ -435,7 +453,7 @@ object Recorder {
 		if (wait) saving.get()
 	}
 
-	private fun split(path: Path, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
+	private fun split(path: Path, savedClips: List<Clip>, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
 		val clips = clipFile(path)
 		when {
 			lastClipTick < 0 && !hasRecording -> {
@@ -445,13 +463,14 @@ object Recorder {
 			lastClipTick < 0 -> {}
 			!hasRecording -> {
 				Files.createDirectories(clipsDirectory)
-				Files.move(path, clips, StandardCopyOption.REPLACE_EXISTING)
+				trimClips(path, clips, protocol, savedClips, lastClipTick, Keyframe.clipBoot)
+				Files.delete(path)
 				if (Files.exists(thumbnailFile(path))) Files.move(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
 			}
 			else -> {
 				Files.createDirectories(clipsDirectory)
 				if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
-				copyRecords(path, clips, protocol) { it.type != ReplayFile.MARKER && it.tick <= lastClipTick }
+				trimClips(path, clips, protocol, savedClips, lastClipTick, Keyframe.clipBoot)
 				copyRecords(path, path, protocol) { it.type != ReplayFile.CLIP }
 			}
 		}

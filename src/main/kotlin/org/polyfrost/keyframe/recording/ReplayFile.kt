@@ -43,7 +43,9 @@ object ReplayFile {
 	const val CHAT_LINE = 18
 	const val WORLD = 19
 	const val RESOURCE_PACKS = 20
-	const val LAST_TYPE = RESOURCE_PACKS
+	const val WORLD_STATE = 21
+	const val CONFIG_CHANGE = 22
+	const val LAST_TYPE = CONFIG_CHANGE
 
 	const val MARKER_STOP: Byte = 0
 	const val MARKER_START: Byte = 1
@@ -62,7 +64,7 @@ private const val MAX_PAYLOAD_LEN = 32 shl 20
 private const val MAX_RAW_LEN = 64 shl 20
 private const val MAX_COMPRESSED_LEN = MAX_RAW_LEN + (MAX_RAW_LEN shr 8)
 private const val CHUNK_HEADER_LEN = 16
-private const val COPY_QUEUE_CAPACITY = 4096
+internal const val COPY_QUEUE_CAPACITY = 4096
 private const val CLIP_PAYLOAD_LEN = 8
 private const val RESERVED_TIMEOUT_SECONDS = 30L
 private val EMPTY = ByteArray(0)

@@ -3,6 +3,8 @@ package org.polyfrost.keyframe
 import net.fabricmc.api.ClientModInitializer
 import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.editor.EditorExport
+import org.polyfrost.keyframe.editor.stopRecordingAndName
+import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.recording.Highlights
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.RecordingHud
@@ -48,22 +50,23 @@ object KeyframeMod : ClientModInitializer {
 			if (screen is TitleScreen && KeyframeConfig.enabled) {
 				Screens.getWidgets(screen).add(Button.builder(Component.literal("Edit")) { Editor.open() }.bounds(4, 4, 60, 20).build())
 			}
-			if (screen is PauseScreen && screen.showsPauseMenu() && Recorder.writing) {
+			if (screen is PauseScreen && screen.showsPauseMenu() && (Recorder.writing || Keyframe.active)) {
 				val widgets = Screens.getWidgets(screen)
 				val menu = widgets.filter { it !is AbstractStringWidget }
 				val right = menu.maxOfOrNull { it.right } ?: return@register
 				val rows = menu.filter { it.right == right }.map { it.y }.distinct().sorted()
-				val recording = Recorder.recording
+				val recording = Keyframe.active || Recorder.recording
+				val paused = !Keyframe.active && Recorder.paused
 				val y = rows[if (rows.size >= 4) 1 else 0]
 				fun add(index: Int, label: String, tooltip: String, action: () -> Unit) {
 					widgets.add(Button.builder(Component.literal(label)) {
-						action()
 						Minecraft.getInstance().gui.setScreen(null)
+						action()
 					}.bounds(right + 4 + index * 24, y, 20, 20).tooltip(Tooltip.create(Component.literal(tooltip))).build())
 				}
-				add(0, if (recording) "■" else "§c●", if (recording) "Stop Recording" else "Start Recording", Recorder::toggle)
+				add(0, if (recording) "■" else "§c●", if (recording) "Stop Recording" else "Start Recording", if (recording) ::stopRecordingAndName else Recorder::toggle)
 				if (recording) {
-					add(1, if (Recorder.paused) "▶" else "||", if (Recorder.paused) "Resume Recording" else "Pause Recording", Recorder::togglePause)
+					add(1, if (paused) "▶" else "||", if (paused) "Resume Recording" else "Pause Recording", Recorder::togglePause)
 					add(2, "✕", "Cancel Recording", Recorder::cancel)
 				}
 			}

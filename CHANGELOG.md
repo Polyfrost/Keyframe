@@ -1,89 +1,60 @@
-# 1.0.0-rc.23
+# Changelog
 
-## Highlights
+All notable changes to this project are documented in this file.
 
-- Optional freecam collision
-  - Keep the camera out of blocks while you fly
-- Slash commands show in replays
-  - Login passwords stay hidden
-- Exported videos are named after the project
-  - No more renaming files by hand
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Added
+## [Unreleased]
 
-- Optional freecam collision keeps the camera out of blocks.
+### Added
 
-## Changed
-
-- Exported videos are named after the project.
-- Easing "Auto" is now "Linear" and "Hold" is now "Cut".
-
-## Fixed
-
-- Clips can be added from the library while it's loading.
-- Title text updates in the preview as you type.
-- Players and mobs move smoothly at every playback speed.
-- Camera no longer jitters while paused or playing in reverse.
-- Freecam no longer starts zoomed in when a recording starts.
-- Slash commands typed in chat show in replays.
-  - Passwords for login commands stay hidden.
-- Opening a dialog while flying the freecam frees the mouse.
-  - Moving the mouse no longer turns the camera behind dialogs.
-  - A held Shift no longer sinks the camera behind shortcuts.
-
-# 1.0.0-rc.22
-
-## Highlights
-
-- VideoToolbox H.264 and HEVC encoders
-  - Faster exporting on macOS!
-- Your voice gets its own track with Simple Voice Chat and PolyPlus
-  - Mute, adjust or edit your own voice separately from everyone else's
-- Momentum easing, plus eased keyframes that glide into and out of player view
-  - Smoother cinematic shots without extra keyframes
-- Pause and Cancel recording straight from the pause menu
-  - Skip the boring parts or scrap a bad take without leaving the game
-- Export settings now live in the editor
-  - Tweak your export right where you edit, no digging through the mod config
-- Smooth camera at every playback speed
-  - Slowed down and sped up shots no longer stutter
-
-## Added
-
-- Pause and Cancel buttons beside Record in the pause menu.
-- Momentum easing keeps the camera moving at path ends.
-- Eased camera keyframes glide into and out of player view.
-- VideoToolbox H.264 and HEVC encoders on macOS.
-- Thumbnails are captured while recording.
-- Library shows the world name next to a recording's length.
-- Tick marks on the timeline ruler when zoomed in.
-- Your voice gets its own track (Simple Voice Chat, PolyPlus).
-- OofMod sounds are recorded and play in replays.
-- Replays show trade, command block and statistics screens.
-
-## Changed
-
-- Auto encoder updates when container, color or size changes.
-- Shuttling the other way at speed halves it before reversing.
-- Export settings moved from the mod config to the editor.
-- Timeline camera lane uses the theme accent color.
-- Error messages show your home folder as `~`.
-- Failed part joins show the last ffmpeg log line.
-- Preview slows down after lag spikes instead of skipping.
-- Camera moves smoothly at every playback speed.
-- Window title no longer shows export or ffmpeg install progress.
-
-## Fixed
-
-- Preview world sounds no longer carry across cuts (1.21+).
-- Non-continuous exported clips no longer play lead in sounds.
-- Hidden HUD exports on 1.8.9 draw screens correctly.
-- Preview no longer shows a stale image before first frame.
-- Camera keyframes can't go on a clip's last, unplayable tick.
-- Deleting a clip also removes its markers.
-- Clips made of paused pieces can be deleted.
-- Thumbnails move or delete along with their recording.
-- Timebase mismatch when joining exported clips.
-- Preview trade offers go to the replayed villager screen.
-- Replays open and close the recipe book when it was toggled.
-- Enchanting table book lines up in the editor preview.
+- Support for Minecraft 1.8.9 (Ornithe), 1.21.1, 1.21.11 and 26.1 to 26.4 (Fabric).
+- Recording gameplay as replays you can edit later.
+  - Start, pause, stop and cancel from a keybind or the pause menu.
+  - Name a recording when you stop it from the pause menu.
+  - Keep recording through the main menu and across servers.
+  - Records chat, screens, sounds, server resource packs and OneConfig changes.
+  - Slash commands show in replays, with login passwords hidden.
+  - Recording HUD with Glow, Pixelated, Blink and Dot size options.
+- Voice recording for Simple Voice Chat and PolyPlus party voice.
+  - Your own voice gets its own track.
+  - Your microphone can be recorded as its own track too.
+- Shadow Replay saves the last few seconds at any time, even when not recording.
+  - Save with your clip length, or the last 15 or 30 seconds.
+  - Tap the save key twice to save twice as much.
+  - Add markers to find moments again on the timeline.
+- Highlights offer clips of combos, kills, final kills and bed breaks.
+  - Save or skip them with a key shown on the prompt.
+- Editor with a library of recordings and clips.
+  - Thumbnails, length and world name for each recording.
+  - Timeline with clips, camera keyframes, titles, markers and audio tracks.
+  - Split, trim, blade, duplicate, copy and paste, with undo and redo.
+  - Blend clips into each other and cut out menus.
+  - Rule-of-thirds guides in the preview.
+  - Keyboard shortcuts for everything, listed with `?`.
+- Camera keyframes for position, rotation, tilt and field of view.
+  - Smooth, Momentum and Linear easing, or Cut to the next keyframe.
+  - Eased keyframes glide into and out of player view.
+  - "Path" draws the camera path, colored by speed.
+- Free camera with adjustable fly speed and optional block collision.
+- Titles with text, color, size, background and fades.
+- Video export to MP4, MKV, MOV or WebM.
+  - H.264, HEVC, AV1, VP9, ProRes and FFV1.
+  - NVENC, AMF, Quick Sync, VAAPI and VideoToolbox GPU encoders.
+  - Picks the fastest working encoder automatically.
+  - 8-bit and 10-bit color in 4:2:0, 4:2:2 and 4:4:4.
+  - Any resolution and frame rate, including bigger than the window.
+  - Target a file size for uploads, or pick a quality.
+  - Motion blur with adjustable samples and shutter angle.
+  - Export in and out points.
+  - Show or hide the HUD and hand, and scale the GUI with resolution.
+  - Game sound and voice tracks in the video.
+  - Videos are named after the project.
+  - Installs ffmpeg for you when needed.
+- Compatibility with Sodium, Polydium, Celeritas and shaders.
+  - Also, OneConfig HUDs, VanillaHUD, PolyBlur, PolyPlus and Chatting.
+  - Also Better Screens, OverflowAnimations, OofMod and ChatBlock.
+- A stable API for other mods in `org.polyfrost.keyframe.v1`.
+  - `KeyframeApi` starts, pauses, stops and cancels recordings.
+  - It also plays back, opens the editor and scans recordings.

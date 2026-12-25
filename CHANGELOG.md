@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The game no longer freezes for a moment every 5 minutes while recording.
+- Much shorter freeze every 5 minutes while recording.
+- Recordings made on 26.1 to 26.3 now get timeline thumbnails while you record.
 
 ## [1.0.0] - 2026-12-25
 

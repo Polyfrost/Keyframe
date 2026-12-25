@@ -98,7 +98,8 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
 
-internal fun packChunks(raw: Map<Long, ByteArray>, previous: SavedWorld?): Map<Long, SavedChunk> = raw.mapValues { (pos, bytes) ->
+internal fun <T> packChunks(raw: Map<Long, T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.mapValues { (pos, chunk) ->
+	val bytes = encode(chunk)
 	previous?.chunks?.get(pos)?.takeIf { it.matches(bytes) } ?: SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
 }
 

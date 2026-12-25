@@ -239,10 +239,10 @@ object Thumbnails {
 		job.fence.close()
 		val buffer = readback ?: return run { busy = false }
 		val (outWidth, outHeight) = thumbnailSize(job.width, job.height)
-		val pixels = buffer.map(true, false).use { downscale(it.data(), job.width, job.height, outWidth, outHeight) }
+		val view = buffer.map(true, false)
 		val mc = Minecraft.getInstance()
 		worker.execute {
-			val thumbnail = runCatching { Thumbnail(job.tick, encode(pixels, outWidth, outHeight), job.packs) }
+			val thumbnail = runCatching { Thumbnail(job.tick, encode(downscale(view.data(), job.width, job.height, outWidth, outHeight), outWidth, outHeight), job.packs) }
 				.onFailure { LOGGER.warn("Could not encode a thumbnail for {}", job.file, it) }
 				.getOrNull()
 			if (thumbnail != null) {
@@ -253,6 +253,7 @@ object Thumbnails {
 				}
 			}
 			mc.execute {
+				view.close()
 				busy = false
 				val list = lists[job.file to job.packs]
 				if (thumbnail == null || list == null) return@execute

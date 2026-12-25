@@ -116,7 +116,7 @@ object WorldCapture {
 		val connection = mc.connection ?: return null
 		settleLight(level)
 
-		val chunks = loadedChunks().associate { key(it) to encode(chunkPacket(it, level)) }
+		val chunks = loadedChunks().associate { key(it) to chunkPacket(it, level) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -235,7 +235,7 @@ object WorldCapture {
 		val player = mc.player ?: return null
 		val handler = mc.connection ?: return null
 
-		val chunks = loadedChunks().associate { key(it) to encode(WorldChunkS2CPacket(it, true, ALL_SECTIONS)) }
+		val chunks = loadedChunks().associate { key(it) to WorldChunkS2CPacket(it, true, ALL_SECTIONS) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -312,7 +312,7 @@ object WorldCapture {
 			hud.subtitle?.let { add(ClientboundSetSubtitleTextPacket(it)) }
 			hud.title?.let { add(ClientboundSetTitleTextPacket(it)) }
 		}
-		return { SavedWorld(players, packChunks(chunks, previous), frames, titleTime) }
+		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime) }
 	}
 
 	internal fun restore(channel: EmbeddedChannel, world: SavedWorld): List<ByteArray>? {
@@ -427,7 +427,7 @@ object WorldCapture {
 		val bossTimer = BossBar.timer
 		val bossName = BossBar.name
 		val bossSky = BossBar.modifiesSkyColor
-		return { LegacyWorld(SavedWorld(ids, packChunks(chunks, previous), frames), bossHealth, bossTimer, bossName, bossSky, titles) }
+		return { LegacyWorld(SavedWorld(ids, packChunks(chunks, previous) { encode(it) }, frames), bossHealth, bossTimer, bossName, bossSky, titles) }
 	}
 
 	internal fun restore(legacy: LegacyWorld): List<ByteArray>? {

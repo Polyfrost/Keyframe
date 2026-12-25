@@ -31,6 +31,7 @@ import org.polyfrost.keyframe.playback.InputGate;
 import org.polyfrost.keyframe.playback.Puppet;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.polyfrost.keyframe.recording.Highlights;
+import org.polyfrost.keyframe.recording.Thumbnails;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 *///?}
@@ -135,6 +136,7 @@ abstract class Mixin_Minecraft_Core {
 	@Inject(method = "shutdown", at = @At("HEAD"))
 	private void keyframe$finish(CallbackInfo ci) {
 		Recorder.INSTANCE.finish();
+		Thumbnails.INSTANCE.stop();
 		Export.INSTANCE.cancel();
 	}
 

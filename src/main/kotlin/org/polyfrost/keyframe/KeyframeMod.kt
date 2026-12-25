@@ -8,6 +8,7 @@ import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.recording.Highlights
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.RecordingHud
+import org.polyfrost.keyframe.recording.Thumbnails
 //? if >=1.21.1 {
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
@@ -41,7 +42,10 @@ object KeyframeMod : ClientModInitializer {
 		Channels.install()
 		//? if >=1.21.1 {
 		Highlights.register()
-		ClientLifecycleEvents.CLIENT_STOPPING.register { Recorder.finish() }
+		ClientLifecycleEvents.CLIENT_STOPPING.register {
+			Recorder.finish()
+			Thumbnails.stop()
+		}
 		ClientTickEvents.END_CLIENT_TICK.register {
 			Editor.tick()
 			EditorExport.tick()

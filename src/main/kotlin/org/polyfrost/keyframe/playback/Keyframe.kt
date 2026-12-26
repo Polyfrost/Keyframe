@@ -406,6 +406,7 @@ import net.minecraft.network.packet.s2c.play.SoundEventS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket
 import net.minecraft.client.GuiMessage
 import net.minecraft.network.chat.Component
+import net.minecraft.text.LiteralText
 import org.polyfrost.keyframe.compat.ArgentumCompat
 import org.polyfrost.keyframe.compat.tick
 import java.io.ByteArrayInputStream
@@ -548,7 +549,7 @@ object Keyframe : KeyframeCore() {
 		DataOutputStream(bytes).use { out ->
 			out.writeInt(messages.size)
 			for (message in messages) {
-				val json = Component.Serializer.toJson(message.content()).toByteArray(Charsets.UTF_8)
+				val json = chatJson(message.content()).toByteArray(Charsets.UTF_8)
 				out.writeInt(gui.guiTicks - message.timeOfCreation)
 				out.writeInt(message.id)
 				out.writeInt(json.size)
@@ -557,6 +558,9 @@ object Keyframe : KeyframeCore() {
 		}
 		return bytes.toByteArray()
 	}
+
+	private fun chatJson(content: Component): String =
+		runCatching { Component.Serializer.toJson(content) }.getOrElse { Component.Serializer.toJson(LiteralText(content.string)) }
 
 	private var serverChat = false
 
@@ -573,7 +577,7 @@ object Keyframe : KeyframeCore() {
 		if (serverChat) return true
 		if (active) return false
 		if (Recorder.writing) {
-			Recorder.writeChatLine(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(id).array() + Component.Serializer.toJson(text).toByteArray(Charsets.UTF_8))
+			Recorder.writeChatLine(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(id).array() + chatJson(text).toByteArray(Charsets.UTF_8))
 		}
 		return true
 	}

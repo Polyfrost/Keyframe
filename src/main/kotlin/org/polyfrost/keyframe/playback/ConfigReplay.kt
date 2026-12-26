@@ -1,18 +1,25 @@
 package org.polyfrost.keyframe.playback
 
-import com.google.gson.Gson
-import com.google.gson.JsonObject
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
+import org.polyfrost.oneconfig.api.config.v1.CompatSnapshots
 import org.polyfrost.oneconfig.api.config.v1.ConfigManager
 import org.polyfrost.oneconfig.api.config.v1.Node
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Tree
+import org.polyfrost.oneconfig.api.config.v1.TreeList
 import org.polyfrost.oneconfig.api.config.v1.applyShareCode
+import org.polyfrost.oneconfig.api.config.v1.serialize.ObjectSerializer
 import org.polyfrost.oneconfig.api.config.v1.toShareCode
+import org.polyfrost.oneconfig.api.platform.v1.Platform
+import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
+import org.polyfrost.oneconfig.api.ui.v1.OptionWidgets
+import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindManager
+import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
+import org.polyfrost.oneconfig.utils.v1.WrappingUtils
 import org.slf4j.LoggerFactory
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -20,9 +27,10 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.nio.file.Path
-import java.util.Base64
+import java.util.IdentityHashMap
+import java.util.Objects
+import java.util.concurrent.TimeUnit
 import java.util.function.BooleanSupplier
-import java.util.zip.GZIPInputStream
 
 private const val PREFIX = ""
 
@@ -57,43 +65,83 @@ internal fun walkConfigChanges(changes: List<ConfigChange>, applied: Int, tick: 
 	return at
 }
 
-private fun Tree.changed(from: JsonObject, to: JsonObject): List<Property<*>> = buildList {
-	onAll { key, node ->
-		if (node is Tree) addAll(node.changed(from.getAsJsonObject(key) ?: JsonObject(), to.getAsJsonObject(key) ?: JsonObject()))
-		else if (node is Property<*> && from[key] != to[key]) add(node)
+/** [plain] is what [value] serializes to, as values are changed in place and not every type can be compared. */
+private class Setting(val value: Any?, val plain: Any?)
+
+/** By identity, as two properties with the same id and value are equal. */
+private typealias Settings = IdentityHashMap<Property<*>, Setting>
+
+private fun Tree.settings(): Settings {
+	val settings = Settings()
+	fun read(tree: Tree) {
+		tree.onAll { _, node ->
+			if (node is Tree) read(node)
+			else if (node is Property<*> && node.type != Void::class.java && node.type != Void.TYPE) {
+				// a getter can fail while a recorded value is shown, which must not lose the other settings
+				runCatching { node.get() }.onSuccess { settings[node] = Setting(copy(it), plain(node, it)) }
+			}
+		}
 	}
+	read(this)
+	return settings
 }
 
-private fun values(code: String): JsonObject =
-	Gson().fromJson(GZIPInputStream(ByteArrayInputStream(Base64.getDecoder().decode(code))).reader(), JsonObject::class.java)
+/** Setters may write into the object they hold instead of replacing it. */
+private fun copy(value: Any?): Any? = when {
+	value is OneConfigKeybind -> value.copyWith(value.keyCodes, value.mouseBtns, value.mods).also { it.mergeOverwrite(value) }
+	value?.javaClass == ArrayList::class.java -> ArrayList(value as ArrayList<*>)
+	else -> value
+}
 
+private fun plain(property: Property<*>, value: Any?): Any? =
+	if (WrappingUtils.isSimpleObject(value) || value is Enum<*>) value
+	else runCatching { TreeList.of(property)?.encode(value!!) ?: ObjectSerializer.INSTANCE.serialize(value, true, true) }.getOrDefault(value)
+
+private fun Setting.differs(other: Setting?): Boolean = other == null || !Objects.deepEquals(plain, other.plain)
+
+@OptIn(ExperimentalOneConfigUiApi::class)
+private fun Property<*>.restore(value: Any?) {
+	val current = runCatching { get() }.getOrNull()
+	if (current is OneConfigKeybind && value is OneConfigKeybind) {
+		current.mergeOverwrite(value)
+		setAsReferential(current)
+		KeybindManager.replace(current, current)
+	} else setAsReferential(value)
+	OptionWidgets.refresh(this)
+}
+
+/** Holds the user's values of the settings a replay has changed in [tree]. */
 internal class LiveConfig(val tree: Tree) {
-	private var shown = tree.toShareCode(PREFIX)
-	private val codes = arrayListOf(shown)
+	private val live = Settings()
+	private val shown = Settings()
 
-	@Volatile
-	var unsaved = false
+	fun show(codes: List<String>) {
+		val before = keepEdits()
+		codes.forEach { tree.applyShareCode(it, PREFIX) }
+		val after = tree.settings()
+		for ((property, setting) in before) {
+			if (property !in live && setting.differs(after[property])) live[property] = setting
+		}
+		shown.clear()
+		live.keys.forEach { property -> after[property]?.let { shown[property] = it } }
+	}
 
 	/** Anything that differs from what the replay last showed was changed by the user, or by a mod for them. */
-	fun keepEdits() {
-		val now = tree.toShareCode(PREFIX)
-		if (now == shown) return
-		val edited = tree.changed(values(shown), values(now))
-		codes += tree.toShareCode(PREFIX) { property -> edited.any { it === property } }
-		shown = now
-	}
-
-	fun show(code: String) {
-		tree.applyShareCode(code, PREFIX)
-	}
-
-	fun shown() {
-		shown = tree.toShareCode(PREFIX)
+	private fun keepEdits(): Settings {
+		val now = tree.settings()
+		for ((property, was) in shown) now[property]?.let { if (it.differs(was)) live[property] = it }
+		return now
 	}
 
 	fun restore() {
-		keepEdits()
-		codes.forEach(::show)
+		val wanted = keepEdits().apply { putAll(live) }
+		// again for what the callbacks of the first pass changed
+		repeat(2) {
+			val now = tree.settings()
+			for ((property, setting) in wanted) {
+				if (setting.differs(now[property])) runCatching { property.restore(setting.value) }
+			}
+		}
 	}
 }
 
@@ -106,15 +154,25 @@ object ConfigReplay {
 	@Volatile
 	private var live = emptyMap<String, LiveConfig>()
 	private var applied = 0
+	private var tick = Int.MIN_VALUE
 
 	init {
 		ConfigManager.addProfileChangeListener(object : ConfigManager.ProfileChangeListener {
 			override fun onProfileChanged(newProfile: String) = Unit
 
-			// the live values belong to the profile being left, and must reach its files before they are moved or replaced
-			override fun onProfileSaving(profile: String) = end()
+			// also runs for exports and renames, after which the replay goes on
+			override fun onProfileSaving(profile: String) {
+				if (profile == ConfigManager.activeProfile()) onClientThread {
+					val resumed = changes
+					val at = tick
+					end()
+					start(resumed)
+					at(at)
+				}
+			}
 
-			override fun onProfileUnloading(profile: String) = end()
+			// saved by then, and the folder may already have moved
+			override fun onProfileUnloading(profile: String) = onClientThread { end(save = false) }
 		})
 	}
 
@@ -133,7 +191,7 @@ object ConfigReplay {
 	}
 
 	fun begin(file: Path, protocol: Int) {
-		changes = try {
+		start(try {
 			ReplayReader(file, protocol).use { reader ->
 				generateSequence { reader.next { type, _ -> type == ReplayFile.CONFIG_CHANGE } }
 					.filter { it.type == ReplayFile.CONFIG_CHANGE }
@@ -143,33 +201,47 @@ object ConfigReplay {
 		} catch (e: IOException) {
 			logger.warn("Could not read the recorded config changes", e)
 			emptyList()
-		}
+		})
+	}
+
+	private fun start(recorded: List<ConfigChange>) {
+		changes = recorded
 		live = changes.map { it.tree }.distinct().mapNotNull { id -> tree(id)?.let { id to LiveConfig(it) } }.toMap()
 		applied = changes.size
 		at(Int.MIN_VALUE)
 	}
 
 	fun at(tick: Int) {
-		if (walkConfigChanges(changes, applied, tick) { _, _ -> } == applied) return
-		live.values.forEach(LiveConfig::keepEdits)
-		applied = walkConfigChanges(changes, applied, tick) { id, code -> live[id]?.show(code) }
-		live.values.forEach(LiveConfig::shown)
+		this.tick = tick
+		val codes = LinkedHashMap<String, MutableList<String>>()
+		applied = walkConfigChanges(changes, applied, tick) { id, code -> codes.getOrPut(id, ::arrayListOf) += code }
+		codes.forEach { (id, shown) -> live[id]?.show(shown) }
 	}
 
-	/** Saving now would write recorded values, so [end] saves the config once the live ones are back. */
+	/** Whether the config holds recorded values, which must not be saved. [end] saves it with the user's values. */
 	@JvmStatic
-	fun deferSave(tree: Tree): Boolean {
-		val config = live.values.firstOrNull { it.tree === tree } ?: return false
-		config.unsaved = true
-		return true
-	}
+	fun replaces(id: String?): Boolean = id in live
 
-	fun end() {
+	@JvmOverloads
+	fun end(save: Boolean = true) {
 		val configs = live.values
 		configs.forEach(LiveConfig::restore)
 		changes = emptyList()
 		live = emptyMap()
 		applied = 0
-		configs.filter { it.unsaved }.forEach { ConfigManager.active().save(it.tree) }
+		if (!save) return
+		for (config in configs) {
+			try {
+				CompatSnapshots.capture(config.tree)
+				ConfigManager.active().save(config.tree)
+			} catch (e: RuntimeException) {
+				logger.warn("Could not save {} after a replay", config.tree.id, e)
+			}
+		}
+	}
+
+	private fun onClientThread(action: Runnable) {
+		if (live.isEmpty()) return
+		ConfigManager.dispatchAndWait(Platform.screen()::runOnUiThread, action, TimeUnit.SECONDS.toNanos(30), "the replay to give back the settings")
 	}
 }

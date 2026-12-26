@@ -31,24 +31,20 @@ class ConfigReplayTest {
 		assertEquals(1, applied)
 	}
 
+	private fun code(id: String, value: Any) = Tree.tree("test.json").put(Properties.simple(id, null, null, value)).toShareCode("")
+
 	@Test
 	fun restoringKeepsEditsMadeDuringTheReplay() {
 		val combos = Properties.simple("clipCombos", null, null, true)
 		val width = Properties.simple("width", null, null, 1920)
 		val hits = Properties.simple("comboHits", null, null, 5)
-		val tree = Tree.tree("test.json").put(combos, width, Tree.tree("nested").put(hits))
-		fun code(value: Boolean) = Tree.tree("test.json").put(Properties.simple("clipCombos", null, null, value)).toShareCode("")
-
-		val live = LiveConfig(tree)
-		live.show(code(false))
-		live.shown()
+		val live = LiveConfig(Tree.tree("test.json").put(combos, width, Tree.tree("nested").put(hits)))
+		live.show(listOf(code("clipCombos", false)))
 		assertEquals(false, combos.get())
 
 		width.set(1280)
 		hits.set(8)
-		live.keepEdits()
-		live.show(code(false))
-		live.shown()
+		live.show(listOf(code("clipCombos", false)))
 		live.restore()
 		assertEquals(listOf<Any?>(true, 1280, 8), listOf(combos.get(), width.get(), hits.get()))
 	}
@@ -57,15 +53,53 @@ class ConfigReplayTest {
 	fun editingARecordedSettingOutlivesLaterRecordedChanges() {
 		val hits = Properties.simple("comboHits", null, null, 5)
 		val live = LiveConfig(Tree.tree("test.json").put(hits))
-		fun show(value: Int) {
-			live.keepEdits()
-			live.show(Tree.tree("test.json").put(Properties.simple("comboHits", null, null, value)).toShareCode(""))
-			live.shown()
-		}
-		show(10)
+		live.show(listOf(code("comboHits", 10)))
 		hits.set(12)
-		show(15)
+		live.show(listOf(code("comboHits", 15)))
 		live.restore()
 		assertEquals(12, hits.get())
+	}
+
+	@Test
+	fun restoringBringsBackAListTheRecordingCleared() {
+		val sizes = Properties.simple("sizes", null, null, arrayListOf(1, 2))
+		val live = LiveConfig(Tree.tree("test.json").put(sizes))
+		live.show(listOf(code("sizes", arrayListOf<Int>())))
+		assertEquals<Any?>(emptyList<Int>(), sizes.get())
+		live.restore()
+		assertEquals<Any?>(listOf(1, 2), sizes.get())
+	}
+
+	@Test
+	fun restoringUndoesWhatCallbacksOfRecordedSettingsChanged() {
+		val dependent = Properties.simple("dependent", null, null, 3)
+		val mode = Properties.simple("mode", null, null, 0)
+		mode.addCallback { value -> dependent.set(value * 7); false }
+		val live = LiveConfig(Tree.tree("test.json").put(dependent, mode))
+		live.show(listOf(code("mode", 1)))
+		assertEquals(7, dependent.get())
+		live.restore()
+		assertEquals(listOf<Any?>(3, 0), listOf(dependent.get(), mode.get()))
+	}
+
+	@Test
+	fun settingsWithTheSameIdAreKeptApart() {
+		val outer = Properties.simple("enabled", null, null, true)
+		val inner = Properties.simple("enabled", null, null, true)
+		val live = LiveConfig(Tree.tree("test.json").put(outer, Tree.tree("nested").put(inner)))
+		live.show(listOf(code("enabled", false)))
+		inner.set(false)
+		live.restore()
+		assertEquals(listOf<Any?>(true, false), listOf(outer.get(), inner.get()))
+	}
+
+	@Test
+	fun aFailingGetterDoesNotStopTheRestore() {
+		val on = Properties.simple("on", null, null, true)
+		val fragile = Properties.functional({ check(on.get() == true); 4 }, { }, "fragile", null, null, Int::class.javaObjectType)
+		val live = LiveConfig(Tree.tree("test.json").put(fragile, on))
+		live.show(listOf(code("on", false)))
+		live.restore()
+		assertEquals(true, on.get())
 	}
 }

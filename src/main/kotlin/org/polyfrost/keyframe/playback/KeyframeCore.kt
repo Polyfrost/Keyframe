@@ -711,7 +711,7 @@ abstract class KeyframeCore {
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)
-		if (session.tick < session.rollTo && loaded) {
+		if (session.tick < session.rollTo && Minecraft.getInstance().level != null) {
 			Minecraft.getInstance().gui.hud.tick(false)
 			Puppet.ageWhileRolling()
 		}

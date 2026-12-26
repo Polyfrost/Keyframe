@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The export status text no longer gets huge with resource packs that have a high-resolution font.
+- The export status text no longer has wide gaps around narrow letters like "i" and "l".
 
 ## [1.0.2] - 2026-12-26
 

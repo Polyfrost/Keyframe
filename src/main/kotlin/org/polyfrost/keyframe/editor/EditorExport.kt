@@ -152,10 +152,7 @@ object EditorExport {
 		} else {
 			Ffmpeg.concatCommand(ffmpeg, list, job.settings, joined)
 		}
-		val process = ProcessBuilder(command)
-			.redirectErrorStream(true)
-			.redirectOutput(log.toFile())
-			.start()
+		val process = Ffmpeg.launch(command, log, append = false)
 		process.outputStream.close()
 		val exit = process.waitFor()
 		if (exit != 0) return Files.readString(log).trim().ifEmpty { "ffmpeg exited with code $exit" }

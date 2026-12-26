@@ -693,10 +693,7 @@ object Export {
 	}
 
 	private fun launch(command: List<String>, log: Path): Process =
-		ProcessBuilder(command)
-			.redirectErrorStream(true)
-			.redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile()))
-			.start()
+		Ffmpeg.launch(command, log)
 			.also { child = it }
 
 	private fun logTail(log: Path): String =

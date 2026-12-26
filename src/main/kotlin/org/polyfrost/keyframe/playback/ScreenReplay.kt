@@ -726,11 +726,18 @@ object ScreenReplay : ScreenReplayCore() {
 	private fun slotOf(entry: Slot): Slot = entry
 	*///?}
 
+	// Searchables filters its list from the responder, so it has to run
+	private val searchablesBox: Class<*>? = try {
+		Class.forName("com.blamejared.searchables.api.autcomplete.AutoCompletingEditBox", false, javaClass.classLoader)
+	} catch (_: ClassNotFoundException) {
+		null
+	}
+
 	private fun setText(box: EditBox, text: String) {
 		val responder = box.responder
-		box.setResponder {}
+		if (searchablesBox?.isInstance(box) != true) box.responder = null
 		box.setValue(text)
-		responder?.let(box::setResponder)
+		box.responder = responder
 	}
 
 	private fun widgets(screen: Screen): List<GuiEventListener> =

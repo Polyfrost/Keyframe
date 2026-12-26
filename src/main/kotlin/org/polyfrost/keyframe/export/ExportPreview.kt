@@ -133,7 +133,8 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 
 	private fun drawLines(image: NativeImage, lines: List<String>) {
 		val font = lazyFont.value ?: return
-		val cell = font.width / 16
+		val cellWidth = font.width / 16
+		val cellHeight = font.height / 16
 		val scale = maxOf(1, image.height / 270)
 		val glyphSize = GLYPH_SIZE * scale
 		val lineHeight = (GLYPH_SIZE + 2) * scale
@@ -145,10 +146,10 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 			var lineX = MARGIN
 			for (char in line) {
 				if (char.code < 256) {
-					val glyphX = char.code % 16 * cell
-					val glyphY = char.code / 16 * cell
+					val glyphX = char.code % 16 * cellWidth
+					val glyphY = char.code / 16 * cellHeight
 					for (y in 0 until glyphSize) for (x in 0 until glyphSize) {
-						if (font.getPixel(glyphX + x * cell / glyphSize, glyphY + y * cell / glyphSize) ushr 24 == 0) continue
+						if (font.getPixel(glyphX + x * cellWidth / glyphSize, glyphY + y * cellHeight / glyphSize) ushr 24 == 0) continue
 						val px = lineX + x
 						val py = image.height - 1 - (MARGIN + row * lineHeight + y)
 						if (px in 0 until image.width && py in 0 until image.height) image.setPixelABGR(px, py, WHITE)
@@ -161,12 +162,13 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 }
 
 private fun glyphAdvances(font: NativeImage): IntArray {
-	val cell = font.width / 16
+	val cellWidth = font.width / 16
+	val cellHeight = font.height / 16
 	return IntArray(256) { code ->
-		val glyphX = code % 16 * cell
-		val glyphY = code / 16 * cell
-		val last = (cell - 1 downTo 0).firstOrNull { x -> (0 until cell).any { y -> font.getPixel(glyphX + x, glyphY + y) ushr 24 != 0 } }
-		if (last == null) SPACE_ADVANCE else ((last + 1) * GLYPH_SIZE + cell - 1) / cell + 1
+		val glyphX = code % 16 * cellWidth
+		val glyphY = code / 16 * cellHeight
+		val last = (cellWidth - 1 downTo 0).firstOrNull { x -> (0 until cellHeight).any { y -> font.getPixel(glyphX + x, glyphY + y) ushr 24 != 0 } }
+		if (last == null) SPACE_ADVANCE else ((last + 1) * GLYPH_SIZE + cellWidth / 2) / cellWidth + 1
 	}
 }
 

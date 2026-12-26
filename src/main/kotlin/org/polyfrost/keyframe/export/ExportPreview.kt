@@ -35,6 +35,7 @@ import kotlin.math.roundToInt
 private const val BLACK = 0xFF000000.toInt()
 private const val WHITE = -1
 private const val MARGIN = 8
+private const val GLYPH_SIZE = 8
 
 internal data class Fit(val x: Int, val y: Int, val width: Int, val height: Int)
 
@@ -128,8 +129,9 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 		val font = lazyFont.value ?: return
 		val cell = font.width / 16
 		val scale = maxOf(1, image.height / 270)
-		val advance = cell * 3 / 4 * scale
-		val lineHeight = (cell + 2) * scale
+		val glyphSize = GLYPH_SIZE * scale
+		val advance = GLYPH_SIZE * 3 / 4 * scale
+		val lineHeight = (GLYPH_SIZE + 2) * scale
 		val panelWidth = minOf(image.width, MARGIN * 2 + lines.maxOf { it.length } * advance)
 		val panelHeight = minOf(image.height, MARGIN * 2 + lines.size * lineHeight)
 		image.fillRect(0, image.height - panelHeight, panelWidth, panelHeight, BLACK)
@@ -139,13 +141,11 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 				if (char.code < 256) {
 					val glyphX = char.code % 16 * cell
 					val glyphY = char.code / 16 * cell
-					for (y in 0 until cell) for (x in 0 until cell) {
-						if (font.getPixel(glyphX + x, glyphY + y) ushr 24 == 0) continue
-						for (sy in 0 until scale) for (sx in 0 until scale) {
-							val px = MARGIN + column * advance + x * scale + sx
-							val py = image.height - 1 - (MARGIN + row * lineHeight + y * scale + sy)
-							if (px in 0 until image.width && py in 0 until image.height) image.setPixelABGR(px, py, WHITE)
-						}
+					for (y in 0 until glyphSize) for (x in 0 until glyphSize) {
+						if (font.getPixel(glyphX + x * cell / glyphSize, glyphY + y * cell / glyphSize) ushr 24 == 0) continue
+						val px = MARGIN + column * advance + x
+						val py = image.height - 1 - (MARGIN + row * lineHeight + y)
+						if (px in 0 until image.width && py in 0 until image.height) image.setPixelABGR(px, py, WHITE)
 					}
 				}
 			}

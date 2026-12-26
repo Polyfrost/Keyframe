@@ -236,6 +236,7 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
+		Minecraft.getInstance().clearDownloadedResourcePacks()
 		Minecraft.getInstance().gui.hud.chat.clearMessages(true)
 		//? if >=1.21.11
 		Minecraft.getInstance().gui.hud.chat.discardDraft()

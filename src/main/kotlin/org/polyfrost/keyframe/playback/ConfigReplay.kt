@@ -1,5 +1,7 @@
 package org.polyfrost.keyframe.playback
 
+import com.google.gson.Gson
+import com.google.gson.JsonObject
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ReplayFile
@@ -18,7 +20,9 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.nio.file.Path
+import java.util.Base64
 import java.util.function.BooleanSupplier
+import java.util.zip.GZIPInputStream
 
 private const val PREFIX = ""
 
@@ -53,14 +57,66 @@ internal fun walkConfigChanges(changes: List<ConfigChange>, applied: Int, tick: 
 	return at
 }
 
+private fun Tree.changed(from: JsonObject, to: JsonObject): List<Property<*>> = buildList {
+	onAll { key, node ->
+		if (node is Tree) addAll(node.changed(from.getAsJsonObject(key) ?: JsonObject(), to.getAsJsonObject(key) ?: JsonObject()))
+		else if (node is Property<*> && from[key] != to[key]) add(node)
+	}
+}
+
+private fun values(code: String): JsonObject =
+	Gson().fromJson(GZIPInputStream(ByteArrayInputStream(Base64.getDecoder().decode(code))).reader(), JsonObject::class.java)
+
+internal class LiveConfig(val tree: Tree) {
+	private var shown = tree.toShareCode(PREFIX)
+	private val codes = arrayListOf(shown)
+
+	@Volatile
+	var unsaved = false
+
+	/** Anything that differs from what the replay last showed was changed by the user, or by a mod for them. */
+	fun keepEdits() {
+		val now = tree.toShareCode(PREFIX)
+		if (now == shown) return
+		val edited = tree.changed(values(shown), values(now))
+		codes += tree.toShareCode(PREFIX) { property -> edited.any { it === property } }
+		shown = now
+	}
+
+	fun show(code: String) {
+		tree.applyShareCode(code, PREFIX)
+	}
+
+	fun shown() {
+		shown = tree.toShareCode(PREFIX)
+	}
+
+	fun restore() {
+		keepEdits()
+		codes.forEach(::show)
+	}
+}
+
 private fun tree(id: String): Tree? = ConfigManager.active().trees().firstOrNull { it.id == id }
 
 object ConfigReplay {
 	private val logger = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 
 	private var changes = emptyList<ConfigChange>()
-	private var live = emptyMap<String, String>()
+	@Volatile
+	private var live = emptyMap<String, LiveConfig>()
 	private var applied = 0
+
+	init {
+		ConfigManager.addProfileChangeListener(object : ConfigManager.ProfileChangeListener {
+			override fun onProfileChanged(newProfile: String) = Unit
+
+			// the live values belong to the profile being left, and must reach its files before they are moved or replaced
+			override fun onProfileSaving(profile: String) = end()
+
+			override fun onProfileUnloading(profile: String) = end()
+		})
+	}
 
 	@JvmStatic
 	fun record(property: Property<*>, set: BooleanSupplier): Boolean {
@@ -88,23 +144,32 @@ object ConfigReplay {
 			logger.warn("Could not read the recorded config changes", e)
 			emptyList()
 		}
-		live = changes.map { it.tree }.distinct().mapNotNull { id -> tree(id)?.let { id to it.toShareCode(PREFIX) } }.toMap()
+		live = changes.map { it.tree }.distinct().mapNotNull { id -> tree(id)?.let { id to LiveConfig(it) } }.toMap()
 		applied = changes.size
 		at(Int.MIN_VALUE)
 	}
 
 	fun at(tick: Int) {
-		applied = walkConfigChanges(changes, applied, tick, ::apply)
+		if (walkConfigChanges(changes, applied, tick) { _, _ -> } == applied) return
+		live.values.forEach(LiveConfig::keepEdits)
+		applied = walkConfigChanges(changes, applied, tick) { id, code -> live[id]?.show(code) }
+		live.values.forEach(LiveConfig::shown)
+	}
+
+	/** Saving now would write recorded values, so [end] saves the config once the live ones are back. */
+	@JvmStatic
+	fun deferSave(tree: Tree): Boolean {
+		val config = live.values.firstOrNull { it.tree === tree } ?: return false
+		config.unsaved = true
+		return true
 	}
 
 	fun end() {
-		live.forEach(::apply)
+		val configs = live.values
+		configs.forEach(LiveConfig::restore)
 		changes = emptyList()
 		live = emptyMap()
 		applied = 0
-	}
-
-	private fun apply(id: String, code: String) {
-		tree(id)?.applyShareCode(code, PREFIX)
+		configs.filter { it.unsaved }.forEach { ConfigManager.active().save(it.tree) }
 	}
 }

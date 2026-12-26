@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Settings you change while a replay is open are no longer undone when it closes, and settings from the recording are no longer saved as yours.
+
 ## [1.0.2] - 2026-12-26
 
 ### Added

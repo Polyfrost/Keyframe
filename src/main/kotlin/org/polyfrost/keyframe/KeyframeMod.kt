@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer
 import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.editor.EditorExport
 import org.polyfrost.keyframe.editor.stopRecordingAndName
+import org.polyfrost.keyframe.playback.ConfigReplay
 import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.recording.Highlights
 import org.polyfrost.keyframe.recording.Recorder
@@ -45,6 +46,7 @@ object KeyframeMod : ClientModInitializer {
 		ClientLifecycleEvents.CLIENT_STOPPING.register {
 			Recorder.finish()
 			Thumbnails.stop()
+			ConfigReplay.end()
 		}
 		ClientTickEvents.END_CLIENT_TICK.register {
 			Editor.tick()

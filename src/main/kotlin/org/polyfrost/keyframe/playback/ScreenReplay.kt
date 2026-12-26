@@ -537,7 +537,7 @@ abstract class ScreenReplayCore {
 
 	fun adopt(screen: Screen?) {
 		if (screen === previewed) return
-		previewed?.removed()
+		previewed?.takeIf { it.width > 0 }?.removed()
 		previewed = screen
 		PolyPlusCompat.onScreen(screen)
 		if (screen != null) adopted(screen)

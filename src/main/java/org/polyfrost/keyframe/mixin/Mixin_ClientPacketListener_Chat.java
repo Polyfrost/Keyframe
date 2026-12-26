@@ -8,13 +8,13 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.chat.ChatListener;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.LastSeenMessages;
 import net.minecraft.network.chat.MessageSignatureCache;
 import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.network.chat.SignedMessageBody;
 import net.minecraft.network.chat.SignedMessageValidator;
 import net.minecraft.network.protocol.game.ClientboundDeleteChatPacket;
 import org.polyfrost.keyframe.playback.Keyframe;
+import org.polyfrost.keyframe.playback.ReplayChatKt;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -42,7 +42,7 @@ abstract class Mixin_ClientPacketListener_Chat {
 	private Optional<SignedMessageBody> keyframe$unpackReplayedChat(SignedMessageBody.Packed body, MessageSignatureCache cache, Operation<Optional<SignedMessageBody>> original) {
 		Optional<SignedMessageBody> unpacked = original.call(body, cache);
 		if (unpacked.isPresent() || !Keyframe.INSTANCE.getActive()) return unpacked;
-		return Optional.of(new SignedMessageBody(body.content(), body.timeStamp(), body.salt(), LastSeenMessages.EMPTY));
+		return Optional.of(ReplayChatKt.unpackReplayedChat(body, cache));
 	}
 
 	@WrapOperation(method = "handlePlayerChat", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/chat/SignedMessageValidator;updateAndValidate(Lnet/minecraft/network/chat/PlayerChatMessage;)Lnet/minecraft/network/chat/PlayerChatMessage;"))

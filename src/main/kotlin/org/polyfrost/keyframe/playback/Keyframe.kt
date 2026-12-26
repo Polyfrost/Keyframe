@@ -68,6 +68,7 @@ import net.minecraft.client.multiplayer.chat.GuiMessageTag
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.minecraft.client.multiplayer.chat.ChatListener
 import net.minecraft.network.chat.ChatType
+import net.minecraft.network.chat.MessageSignatureCache
 import net.minecraft.network.chat.PlayerChatMessage
 import java.time.Instant
 import net.minecraft.core.RegistryAccess
@@ -164,7 +165,14 @@ object Keyframe : KeyframeCore() {
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = WorldCapture.restore(channel, world as SavedWorld)
 
-	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as SavedWorld)
+	override fun restored(world: CapturedWorld) {
+		WorldCapture.restored(world as SavedWorld)
+		forgetChatSignatures()
+	}
+
+	private fun forgetChatSignatures() {
+		Minecraft.getInstance().connection?.messageSignatureCache = MessageSignatureCache.createDefault()
+	}
 
 	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.captureLive(previous as SavedWorld?)
 
@@ -227,6 +235,7 @@ object Keyframe : KeyframeCore() {
 		player.activeEffectsMap.clear()
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
 		Minecraft.getInstance().gui.hud.onDisconnected()
+		forgetChatSignatures()
 	}
 
 	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {

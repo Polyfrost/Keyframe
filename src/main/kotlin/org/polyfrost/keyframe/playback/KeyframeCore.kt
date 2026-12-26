@@ -619,6 +619,8 @@ abstract class KeyframeCore {
 	@JvmOverloads
 	fun stop(next: Screen = TitleScreen()) {
 		val session = session ?: return
+		//? if >1.8.9
+		Minecraft.getInstance().gui.hud.chat.clearMessages(false)
 		this.session = null
 		FreeCamera.reset()
 		if (Export.active) Export.cancel()

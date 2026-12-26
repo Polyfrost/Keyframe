@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.playback
 
+import com.google.gson.GsonBuilder
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ReplayFile
@@ -19,6 +20,7 @@ import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.OptionWidgets
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindManager
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
+import org.polyfrost.oneconfig.utils.v1.MHUtils
 import org.polyfrost.oneconfig.utils.v1.WrappingUtils
 import org.slf4j.LoggerFactory
 import java.io.ByteArrayInputStream
@@ -26,9 +28,9 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
+import java.lang.reflect.Array
 import java.nio.file.Path
 import java.util.IdentityHashMap
-import java.util.Objects
 import java.util.concurrent.TimeUnit
 import java.util.function.BooleanSupplier
 
@@ -65,11 +67,13 @@ internal fun walkConfigChanges(changes: List<ConfigChange>, applied: Int, tick: 
 	return at
 }
 
+private val json = GsonBuilder().serializeNulls().serializeSpecialFloatingPointValues().create()
+
 /** [plain] is what [value] serializes to, as values are changed in place and not every type can be compared. */
-private class Setting(val value: Any?, val plain: Any?)
+internal class Setting(val value: Any?, val plain: Any?)
 
 /** By identity, as two properties with the same id and value are equal. */
-private typealias Settings = IdentityHashMap<Property<*>, Setting>
+internal typealias Settings = IdentityHashMap<Property<*>, Setting>
 
 private fun Tree.settings(): Settings {
 	val settings = Settings()
@@ -86,18 +90,22 @@ private fun Tree.settings(): Settings {
 	return settings
 }
 
-/** Setters may write into the object they hold instead of replacing it. */
+/** Setters may write into the object they hold instead of replacing it, one level deep. */
 private fun copy(value: Any?): Any? = when {
+	value == null || WrappingUtils.isSimpleObject(value) || value is Enum<*> || ObjectSerializer.isImmutable(value.javaClass) -> value
 	value is OneConfigKeybind -> value.copyWith(value.keyCodes, value.mouseBtns, value.mods).also { it.mergeOverwrite(value) }
-	value?.javaClass == ArrayList::class.java -> ArrayList(value as ArrayList<*>)
-	else -> value
+	else -> runCatching {
+		val type = value.javaClass
+		val empty = if (type.isArray) Array.newInstance(type.componentType, Array.getLength(value)) else MHUtils.instantiate(type, true).getOrThrow()
+		ObjectSerializer.overwrite(empty, value)
+	}.getOrDefault(value)
 }
 
 private fun plain(property: Property<*>, value: Any?): Any? =
 	if (WrappingUtils.isSimpleObject(value) || value is Enum<*>) value
-	else runCatching { TreeList.of(property)?.encode(value!!) ?: ObjectSerializer.INSTANCE.serialize(value, true, true) }.getOrDefault(value)
+	else runCatching { json.toJsonTree(TreeList.of(property)?.encode(value!!) ?: ObjectSerializer.INSTANCE.serialize(value, true, true)) }.getOrDefault(value)
 
-private fun Setting.differs(other: Setting?): Boolean = other == null || !Objects.deepEquals(plain, other.plain)
+private fun Setting.differs(other: Setting?): Boolean = other == null || plain != other.plain
 
 @OptIn(ExperimentalOneConfigUiApi::class)
 private fun Property<*>.restore(value: Any?) {
@@ -106,7 +114,11 @@ private fun Property<*>.restore(value: Any?) {
 		current.mergeOverwrite(value)
 		setAsReferential(current)
 		KeybindManager.replace(current, current)
-	} else setAsReferential(value)
+	} else {
+		setAsReferential(value)
+		// a recording that cleared the keybind also unregistered it
+		if (value is OneConfigKeybind) (get() as? OneConfigKeybind)?.let(KeybindManager::register)
+	}
 	OptionWidgets.refresh(this)
 }
 
@@ -115,9 +127,8 @@ internal class LiveConfig(val tree: Tree) {
 	private val live = Settings()
 	private val shown = Settings()
 
-	fun show(codes: List<String>) {
-		val before = keepEdits()
-		codes.forEach { tree.applyShareCode(it, PREFIX) }
+	/** Call after applying recorded changes, with what [keepEdits] returned before them. */
+	fun shown(before: Settings) {
 		val after = tree.settings()
 		for ((property, setting) in before) {
 			if (property !in live && setting.differs(after[property])) live[property] = setting
@@ -127,7 +138,7 @@ internal class LiveConfig(val tree: Tree) {
 	}
 
 	/** Anything that differs from what the replay last showed was changed by the user, or by a mod for them. */
-	private fun keepEdits(): Settings {
+	fun keepEdits(): Settings {
 		val now = tree.settings()
 		for ((property, was) in shown) now[property]?.let { if (it.differs(was)) live[property] = it }
 		return now
@@ -145,7 +156,7 @@ internal class LiveConfig(val tree: Tree) {
 	}
 }
 
-private fun tree(id: String): Tree? = ConfigManager.active().trees().firstOrNull { it.id == id }
+private fun tree(id: String?): Tree? = ConfigManager.active().trees().firstOrNull { it.id == id }
 
 object ConfigReplay {
 	private val logger = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
@@ -166,8 +177,13 @@ object ConfigReplay {
 					val resumed = changes
 					val at = tick
 					end()
-					start(resumed)
-					at(at)
+					try {
+						// its own turn may have come before this one, and exports read the files right away
+						CompatSnapshots.INSTANCE.onProfileSaving(profile)
+					} finally {
+						start(resumed)
+						at(at)
+					}
 				}
 			}
 
@@ -213,9 +229,10 @@ object ConfigReplay {
 
 	fun at(tick: Int) {
 		this.tick = tick
-		val codes = LinkedHashMap<String, MutableList<String>>()
-		applied = walkConfigChanges(changes, applied, tick) { id, code -> codes.getOrPut(id, ::arrayListOf) += code }
-		codes.forEach { (id, shown) -> live[id]?.show(shown) }
+		if (walkConfigChanges(changes, applied, tick) { _, _ -> } == applied) return
+		val before = live.values.associateWith(LiveConfig::keepEdits)
+		applied = walkConfigChanges(changes, applied, tick) { id, code -> live[id]?.tree?.applyShareCode(code, PREFIX) }
+		before.forEach(LiveConfig::shown)
 	}
 
 	/** Whether the config holds recorded values, which must not be saved. [end] saves it with the user's values. */
@@ -231,6 +248,8 @@ object ConfigReplay {
 		applied = 0
 		if (!save) return
 		for (config in configs) {
+			// saving would bring back a HUD deleted during the replay
+			if (tree(config.tree.id) !== config.tree) continue
 			try {
 				CompatSnapshots.capture(config.tree)
 				ConfigManager.active().save(config.tree)

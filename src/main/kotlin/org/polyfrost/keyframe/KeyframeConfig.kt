@@ -13,6 +13,7 @@ import org.polyfrost.keyframe.export.SizeTarget
 import org.polyfrost.keyframe.export.VideoEncoder
 import org.polyfrost.keyframe.export.bestEncoder
 import org.polyfrost.keyframe.playback.ScreenReplay
+import org.polyfrost.keyframe.recording.HighlightKind
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ShadowReplay
 import org.polyfrost.oneconfig.api.config.v1.Config
@@ -208,6 +209,17 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		set()
 		OptionWidgets.refresh(getTree().getProp(name))
 		settingsVersion++
+	}
+
+	internal fun stopOffering(kind: HighlightKind) {
+		// A replayed click must not change the live setting.
+		if (ScreenReplay.clicking) return
+		when (kind) {
+			HighlightKind.COMBO -> setOption("clipCombos") { clipCombos = false }
+			HighlightKind.BED -> setOption("clipBeds") { clipBeds = false }
+			HighlightKind.KILL, HighlightKind.FINAL_KILL -> setOption("clipKills") { clipKills = false }
+		}
+		save()
 	}
 
 	val frameRate: Int get() = clampFrameRate(fps)

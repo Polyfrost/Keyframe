@@ -41,6 +41,7 @@ import net.minecraft.network.Connection
 //? if >1.8.9 {
 import net.minecraft.network.ProtocolInfo
 import net.minecraft.network.UnconfiguredPipelineHandler
+import net.minecraft.network.Utf8String
 import net.minecraft.network.VarInt
 import net.minecraft.network.protocol.PacketFlow
 import net.minecraft.network.protocol.PacketType
@@ -87,6 +88,8 @@ import java.util.BitSet
 import java.util.UUID
 
 object Keyframe : KeyframeCore() {
+	private val BLOCKED_CHANNELS = setOf("voicechat:secret")
+
 	private val BLOCKED_TYPES by lazy {
 		setOf(
 			CommonPacketTypes.CLIENTBOUND_RESOURCE_PACK_PUSH,
@@ -107,6 +110,7 @@ object Keyframe : KeyframeCore() {
 	override val blockedConfig by lazy { packetIds(ConfigurationProtocols.CLIENTBOUND_TEMPLATE.details(), BLOCKED_TYPES) }
 	override val blockedPlay by lazy { playIds(BLOCKED_TYPES) }
 	override val loginPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_LOGIN)) }
+	private val customPayloadPlay by lazy { playIds(setOf(CommonPacketTypes.CLIENTBOUND_CUSTOM_PAYLOAD)) }
 	override val chunkPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT, GamePacketTypes.CLIENTBOUND_CHUNK_BATCH_START)) }
 	override val spawnPlay by lazy {
 		//? if >=1.21.11 {
@@ -198,6 +202,13 @@ object Keyframe : KeyframeCore() {
 			ClientConfigurationPacketListenerImpl(Minecraft.getInstance(), connection, cookie(header)),
 		)
 		return channel to connection
+	}
+
+	override fun skipsFrame(payload: ByteArray, id: Int): Boolean {
+		if (!customPayloadPlay[id]) return false
+		val frame = Unpooled.wrappedBuffer(payload)
+		VarInt.read(frame)
+		return Utf8String.read(frame, Short.MAX_VALUE.toInt()) in BLOCKED_CHANNELS
 	}
 
 	override fun frame(payload: ByteArray, skips: (Int) -> Boolean): Any? {
@@ -397,6 +408,7 @@ import net.minecraft.network.packet.s2c.play.SoundEventS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket
 import net.minecraft.client.GuiMessage
 import net.minecraft.network.chat.Component
+import net.minecraft.text.LiteralText
 import org.polyfrost.keyframe.compat.ArgentumCompat
 import org.polyfrost.keyframe.compat.tick
 import java.io.ByteArrayInputStream
@@ -539,7 +551,7 @@ object Keyframe : KeyframeCore() {
 		DataOutputStream(bytes).use { out ->
 			out.writeInt(messages.size)
 			for (message in messages) {
-				val json = Component.Serializer.toJson(message.content()).toByteArray(Charsets.UTF_8)
+				val json = chatJson(message.content()).toByteArray(Charsets.UTF_8)
 				out.writeInt(gui.guiTicks - message.timeOfCreation)
 				out.writeInt(message.id)
 				out.writeInt(json.size)
@@ -548,6 +560,9 @@ object Keyframe : KeyframeCore() {
 		}
 		return bytes.toByteArray()
 	}
+
+	private fun chatJson(content: Component): String =
+		runCatching { Component.Serializer.toJson(content) }.getOrElse { Component.Serializer.toJson(LiteralText(content.string)) }
 
 	private var serverChat = false
 
@@ -564,7 +579,7 @@ object Keyframe : KeyframeCore() {
 		if (serverChat) return true
 		if (active) return false
 		if (Recorder.writing) {
-			Recorder.writeChatLine(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(id).array() + Component.Serializer.toJson(text).toByteArray(Charsets.UTF_8))
+			Recorder.writeChatLine(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(id).array() + chatJson(text).toByteArray(Charsets.UTF_8))
 		}
 		return true
 	}

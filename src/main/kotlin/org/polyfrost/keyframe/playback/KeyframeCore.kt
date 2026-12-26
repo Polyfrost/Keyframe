@@ -259,6 +259,8 @@ abstract class KeyframeCore {
 
 	internal open fun observeRecorded(payload: ByteArray, id: Int) {}
 
+	protected open fun skipsFrame(payload: ByteArray, id: Int) = false
+
 	internal open val chunkPlay = BitSet()
 
 	internal open val spawnPlay = BitSet()
@@ -728,7 +730,7 @@ abstract class KeyframeCore {
 						session.latest.remove(id)
 						session.latest[id] = record.payload
 					}
-					feed(record, chatPlay) { skipsPlay(session, it) }
+					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)

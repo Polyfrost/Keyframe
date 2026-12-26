@@ -95,6 +95,12 @@ internal enum class ClipFilter(val title: String, val matches: (HighlightKind?) 
 	MANUAL("Manual", { it == null }),
 	AUTO("Auto", { it != null }),
 	COMBO("Combos", { it == HighlightKind.COMBO }),
+	CRIT("Crits", { it == HighlightKind.CRIT }),
+	//? if >1.8.9 {
+	CRYSTAL("Crystals", { it == HighlightKind.CRYSTAL }),
+	ANCHOR("Anchors", { it == HighlightKind.ANCHOR }),
+	MACE("Maces", { it == HighlightKind.MACE }),
+	//?}
 	KILL("Kills", { it == HighlightKind.KILL || it == HighlightKind.FINAL_KILL }),
 	BED("Beds", { it == HighlightKind.BED }),
 }

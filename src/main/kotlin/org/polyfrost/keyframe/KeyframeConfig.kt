@@ -176,6 +176,29 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Slider(title = "Combo hits", description = "Hits in a row that count as a combo", min = 3f, max = 20f, step = 1f, category = "Shadow Replay", subcategory = "Highlights")
 	var comboHits = 5
 
+	@Switch(title = "Clip crit chains", category = "Shadow Replay", subcategory = "Highlights")
+	var clipCrits = true
+
+	@Slider(title = "Crit chain hits", description = "Critical hits in a row on the same player that count as a crit chain", min = 2f, max = 10f, step = 1f, category = "Shadow Replay", subcategory = "Highlights")
+	var critHits = 3
+
+	//? if >1.8.9 {
+	@Switch(title = "Clip crystal chains", category = "Shadow Replay", subcategory = "Highlights")
+	var clipCrystals = true
+
+	@Switch(title = "Clip anchor chains", category = "Shadow Replay", subcategory = "Highlights")
+	var clipAnchors = true
+
+	@Slider(title = "Explosion chain hits", description = "Crystals or respawn anchors in a row that must hurt a player to count as a chain", min = 2f, max = 10f, step = 1f, category = "Shadow Replay", subcategory = "Highlights")
+	var explosionHits = 3
+
+	@Switch(title = "Clip mace hits", category = "Shadow Replay", subcategory = "Highlights")
+	var clipMaceHits = true
+
+	@Slider(title = "Mace fall height", description = "Blocks you must fall before a mace smash on a player counts", min = 10f, max = 200f, step = 5f, category = "Shadow Replay", subcategory = "Highlights")
+	var maceHeight = 50
+	//?}
+
 	@Switch(title = "Clip kills", category = "Shadow Replay", subcategory = "Highlights")
 	var clipKills = true
 
@@ -216,6 +239,12 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		if (ScreenReplay.clicking) return
 		when (kind) {
 			HighlightKind.COMBO -> setOption("clipCombos") { clipCombos = false }
+			HighlightKind.CRIT -> setOption("clipCrits") { clipCrits = false }
+			//? if >1.8.9 {
+			HighlightKind.CRYSTAL -> setOption("clipCrystals") { clipCrystals = false }
+			HighlightKind.ANCHOR -> setOption("clipAnchors") { clipAnchors = false }
+			HighlightKind.MACE -> setOption("clipMaceHits") { clipMaceHits = false }
+			//?}
 			HighlightKind.BED -> setOption("clipBeds") { clipBeds = false }
 			HighlightKind.KILL, HighlightKind.FINAL_KILL -> setOption("clipKills") { clipKills = false }
 		}

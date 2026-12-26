@@ -12,6 +12,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.packet.c2s.play.CloseInventoryMenuC2SPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.network.packet.s2c.play.CloseInventoryMenuS2CPacket;
+import net.minecraft.network.packet.s2c.play.EntityAnimationS2CPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.PacketTap;
@@ -29,6 +30,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class Mixin_ClientPlayNetworkHandler_Core {
 	@Unique
 	private static final int HURT_EVENT = 2;
+
+	@Unique
+	private static final int CRITICAL_HIT = 4;
 
 	@Unique
 	private static final byte ACTION_BAR = 2;
@@ -64,6 +68,14 @@ abstract class Mixin_ClientPlayNetworkHandler_Core {
 	private void keyframe$onDamage(ClientboundEntityEventPacket packet, CallbackInfo ci) {
 		Entity entity = packet.getEntity(this.world);
 		if (entity != null && packet.getEvent() == HURT_EVENT) Highlights.onDamage(entity.getId());
+	}
+
+	@Inject(
+		method = "handleEntityAnimation",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/packet/s2c/play/EntityAnimationS2CPacket;getId()I")
+	)
+	private void keyframe$onCrit(EntityAnimationS2CPacket packet, CallbackInfo ci) {
+		if (packet.getAction() == CRITICAL_HIT) Highlights.onCrit(packet.getId());
 	}
 
 	@Inject(

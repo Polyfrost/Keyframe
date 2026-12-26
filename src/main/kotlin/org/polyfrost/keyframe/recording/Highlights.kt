@@ -24,18 +24,35 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback
+import net.fabricmc.fabric.api.event.player.UseBlockCallback
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
 import net.minecraft.tags.BlockTags
+import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
+import net.minecraft.world.damagesource.DamageTypes
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal
+import net.minecraft.world.item.Items
+import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.block.RespawnAnchorBlock
+import net.minecraft.world.level.block.state.BlockState
 //?}
 
 private const val HIT_CONFIRM_TICKS = 10
 private const val COMBO_TIMEOUT_TICKS = 60
+private const val CRIT_CONFIRM_TICKS = 2
+private const val EXPLOSION_TIMEOUT_TICKS = 40
 private const val KILL_CREDIT_TICKS = 100
 private const val DUPLICATE_TICKS = 40
 private const val BREAK_CONFIRM_TICKS = 10
 
 internal enum class HighlightKind(val colour: Int, val label: String) {
 	COMBO(0xFFAA00, "Combo"),
+	CRIT(0xFFFF55, "Crit chain"),
+	//? if >1.8.9 {
+	CRYSTAL(0xAA55FF, "Crystal chain"),
+	ANCHOR(0x5555FF, "Anchor chain"),
+	MACE(0x55FF55, "Mace hit"),
+	//?}
 	KILL(0xFF5555, "Kill"),
 	FINAL_KILL(0xFF55FF, "Final kill"),
 	BED(0x55FFFF, "Bed broken"),
@@ -59,6 +76,11 @@ internal fun highlightClip(now: Int, afterSeconds: Int, clipLength: Int): Clip {
 internal class HighlightDetector(
 	private val onHighlight: (HighlightKind, Int) -> Unit,
 	private val comboHits: () -> Int = { KeyframeConfig.comboHits },
+	private val critHits: () -> Int = { KeyframeConfig.critHits },
+	//? if >1.8.9 {
+	private val explosionHits: () -> Int = { KeyframeConfig.explosionHits },
+	private val maceHeight: () -> Int = { KeyframeConfig.maceHeight },
+	//?}
 ) {
 	private val lastMarked = HashMap<HighlightKind, Int>()
 	private val hitPlayers = HashMap<Int, Int>()
@@ -67,13 +89,17 @@ internal class HighlightDetector(
 	private var attackTick = 0
 	private var hitTick = Int.MIN_VALUE / 2
 	private var combo = 0
+	private var critTarget = -1
+	private var critTick = 0
+	private var critPending = false
+	private var crits = 0
 
 	fun attacked(entity: Int, now: Int) {
 		target = entity
 		attackTick = now
 	}
 
-	fun damaged(entity: Int, self: Int, now: Int) {
+	fun damaged(entity: Int, self: Int, now: Int, melee: Boolean = true) {
 		if (entity == self) {
 			combo = 0
 			return
@@ -83,7 +109,73 @@ internal class HighlightDetector(
 		hitTick = now
 		hitPlayers[entity] = now
 		if (++combo == comboHits()) detected(HighlightKind.COMBO, now)
+		if (!melee) return
+		if (critPending || entity != critTarget || now - critTick > COMBO_TIMEOUT_TICKS) crits = 0
+		critTarget = entity
+		critTick = now
+		critPending = true
 	}
+
+	// The server sends the crit right after the damage it belongs to, without saying who dealt it.
+	fun crit(entity: Int, now: Int) {
+		if (!critPending || entity != critTarget || now - critTick > CRIT_CONFIRM_TICKS) return
+		critPending = false
+		if (++crits == critHits()) detected(HighlightKind.CRIT, now)
+	}
+
+	//? if >1.8.9 {
+	private class Chain(var hits: Int = 0, var tick: Int = 0)
+
+	private val chains = HashMap<HighlightKind, Chain>()
+	private val triggered = HashMap<Pair<HighlightKind, Long>, Int>()
+	private var lastY = 0.0
+	private var descent = 0.0
+	private var fall = 0.0
+	private var fallTarget = -1
+	private var fallTick = 0
+
+	fun triggered(kind: HighlightKind, source: Long, now: Int) {
+		triggered.values.removeIf { now - it > HIT_CONFIRM_TICKS }
+		triggered[kind to source] = now
+	}
+
+	fun crystalDamage(crystal: Int, cause: Int, entity: Int, self: Int, now: Int) {
+		if (cause == self) exploded(HighlightKind.CRYSTAL, crystal.toLong(), entity, self, now)
+	}
+
+	fun anchorDamage(pos: Long, entity: Int, self: Int, now: Int) = exploded(HighlightKind.ANCHOR, pos, entity, self, now)
+
+	private fun exploded(kind: HighlightKind, source: Long, entity: Int, self: Int, now: Int) {
+		if (entity == self) return
+		val tick = triggered.remove(kind to source) ?: return
+		if (now - tick > HIT_CONFIRM_TICKS) return
+		val chain = chains.getOrPut(kind, ::Chain)
+		if (now - chain.tick > EXPLOSION_TIMEOUT_TICKS) chain.hits = 0
+		chain.tick = now
+		if (++chain.hits == explosionHits()) detected(kind, now)
+	}
+
+	// The server restarts the fall whenever the player moves up, but the client's fallDistance keeps counting.
+	fun moved(y: Double) {
+		descent = if (y > lastY) 0.0 else descent + lastY - y
+		lastY = y
+	}
+
+	// Attacking resets the client's fallDistance, so a second click must not replace the fall of the first.
+	fun swung(entity: Int, fallDistance: Double, now: Int) {
+		val distance = minOf(fallDistance, descent)
+		if (entity == fallTarget && now - fallTick <= HIT_CONFIRM_TICKS && distance < fall) return
+		fall = distance
+		fallTarget = entity
+		fallTick = now
+	}
+
+	fun smashed(entity: Int, now: Int) {
+		if (entity != fallTarget || now - fallTick > HIT_CONFIRM_TICKS) return
+		if (fall >= maceHeight()) detected(HighlightKind.MACE, now)
+		fall = 0.0
+	}
+	//?}
 
 	fun bedBroken(pos: Long, now: Int) {
 		brokenBeds[pos] = now
@@ -120,6 +212,12 @@ internal fun record(kind: HighlightKind, now: Int) {
 	Recorder.writeHighlight(kind.colour, kind.label)
 	val wanted = when (kind) {
 		HighlightKind.COMBO -> KeyframeConfig.clipCombos
+		HighlightKind.CRIT -> KeyframeConfig.clipCrits
+		//? if >1.8.9 {
+		HighlightKind.CRYSTAL -> KeyframeConfig.clipCrystals
+		HighlightKind.ANCHOR -> KeyframeConfig.clipAnchors
+		HighlightKind.MACE -> KeyframeConfig.clipMaceHits
+		//?}
 		HighlightKind.BED -> KeyframeConfig.clipBeds
 		HighlightKind.KILL, HighlightKind.FINAL_KILL -> KeyframeConfig.clipKills
 	}
@@ -136,6 +234,7 @@ object Highlights {
 		ClientTickEvents.END_CLIENT_TICK.register { minecraft ->
 			val level = minecraft.level
 			if (level != null && !Keyframe.active) {
+				minecraft.player?.let { detector.moved(it.y) }
 				detector.tick(
 					Recorder.currentTick,
 					{ (level.getEntity(it) as? Player)?.isDeadOrDying == true },
@@ -143,8 +242,26 @@ object Highlights {
 				)
 			}
 		}
-		AttackEntityCallback.EVENT.register { _, level, _, entity, _ ->
-			if (level.isClientSide && entity is Player && !Keyframe.active) detector.attacked(entity.id, Recorder.currentTick)
+		AttackEntityCallback.EVENT.register { player, level, _, entity, _ ->
+			if (level.isClientSide && !Keyframe.active) {
+				val now = Recorder.currentTick
+				if (entity is Player) {
+					detector.attacked(entity.id, now)
+					//? if >=1.21.11 {
+					detector.swung(entity.id, player.fallDistance, now)
+					//?} else {
+					/*if (player.mainHandItem.`is`(Items.MACE) && !player.isFallFlying) detector.swung(entity.id, player.fallDistance.toDouble(), now)
+					*///?}
+				} else if (entity is EndCrystal) {
+					detector.triggered(HighlightKind.CRYSTAL, entity.id.toLong(), now)
+				}
+			}
+			InteractionResult.PASS
+		}
+		UseBlockCallback.EVENT.register { player, level, hand, hit ->
+			if (level.isClientSide && hand == InteractionHand.MAIN_HAND && !Keyframe.active && detonates(player, level.getBlockState(hit.blockPos))) {
+				detector.triggered(HighlightKind.ANCHOR, hit.blockPos.asLong(), Recorder.currentTick)
+			}
 			InteractionResult.PASS
 		}
 		ClientPlayerBlockBreakEvents.AFTER.register { _, _, pos, state ->
@@ -156,9 +273,39 @@ object Highlights {
 		}
 	}
 
-	fun onDamage(entity: Int) {
-		val self = Minecraft.getInstance().player ?: return
-		if (!Keyframe.active) detector.damaged(entity, self.id, Recorder.currentTick)
+	private fun detonates(player: Player, state: BlockState): Boolean {
+		if (!state.`is`(Blocks.RESPAWN_ANCHOR)) return false
+		val charge = state.getValue(RespawnAnchorBlock.CHARGE)
+		val charging = charge < RespawnAnchorBlock.MAX_CHARGES && player.isHolding(Items.GLOWSTONE)
+		val sneaking = player.isSecondaryUseActive && !(player.mainHandItem.isEmpty && player.offhandItem.isEmpty)
+		return charge > 0 && !charging && !sneaking
+	}
+
+	fun onDamage(packet: ClientboundDamageEventPacket) {
+		val minecraft = Minecraft.getInstance()
+		val self = minecraft.player?.id ?: return
+		if (Keyframe.active) return
+		val now = Recorder.currentTick
+		val entity = packet.entityId()
+		val type = packet.sourceType()
+		val melee = packet.sourceCauseId() == self && packet.sourceDirectId() == self && !type.`is`(DamageTypes.THORNS)
+		detector.damaged(entity, self, now, melee)
+		if (minecraft.level?.getEntity(entity) !is Player) return
+		// 1.21.1 has no smash damage type, so there the mace is checked when attacking.
+		//? if >=1.21.11 {
+		val smash = melee && type.`is`(DamageTypes.MACE_SMASH)
+		//?} else {
+		/*val smash = melee
+		*///?}
+		if (smash) detector.smashed(entity, now)
+		detector.crystalDamage(packet.sourceDirectId(), packet.sourceCauseId(), entity, self, now)
+		if (type.`is`(DamageTypes.BAD_RESPAWN_POINT)) {
+			packet.sourcePosition().ifPresent { detector.anchorDamage(BlockPos.containing(it).asLong(), entity, self, now) }
+		}
+	}
+
+	fun onCrit(entity: Int) {
+		if (!Keyframe.active) detector.crit(entity, Recorder.currentTick)
 	}
 
 	fun reset() {
@@ -204,6 +351,11 @@ object Highlights {
 	fun onDamage(entity: Int) {
 		val self = Minecraft.getInstance().player ?: return
 		if (!Keyframe.active) detector.damaged(entity, self.id, Recorder.currentTick)
+	}
+
+	@JvmStatic
+	fun onCrit(entity: Int) {
+		if (!Keyframe.active) detector.crit(entity, Recorder.currentTick)
 	}
 
 	@JvmStatic

@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Shadow Replay now also offers clips for more PvP moments. Each has its own switch in the Highlights settings.
+  - Crit chains: several critical hits in a row on the same player.
+  - Crystal and anchor chains: several of your end crystals or respawn anchors hurting players in quick succession.
+  - Mace hits: a mace smash on a player after a long fall, 50 blocks by default.
+
 ## [1.0.2] - 2026-12-26
 
 ### Added

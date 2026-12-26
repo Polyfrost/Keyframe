@@ -9,7 +9,15 @@ private const val ENEMY = 2
 
 class HighlightsTest {
 	private val marks = mutableListOf<Pair<HighlightKind, Int>>()
-	private val detector = HighlightDetector(onHighlight = { kind, tick -> marks += kind to tick }, comboHits = { 5 })
+	private val detector = HighlightDetector(
+		onHighlight = { kind, tick -> marks += kind to tick },
+		comboHits = { 5 },
+		critHits = { 3 },
+		//? if >1.8.9 {
+		explosionHits = { 3 },
+		maceHeight = { 50 },
+		//?}
+	)
 
 	private fun hit(now: Int, entity: Int = ENEMY) {
 		detector.attacked(entity, now)
@@ -17,6 +25,11 @@ class HighlightsTest {
 	}
 
 	private fun hits(from: Int, count: Int) = repeat(count) { hit(from + it * 10) }
+
+	private fun crit(now: Int, entity: Int = ENEMY) {
+		hit(now, entity)
+		detector.crit(entity, now)
+	}
 
 	private fun tick(now: Int, dead: Boolean = false, bed: Boolean = false) = detector.tick(now, { dead }, { bed })
 
@@ -128,6 +141,200 @@ class HighlightsTest {
 		detector.message("Red Bed was destroyed by Alex", "Alex", 1)
 		assertEquals(listOf(HighlightKind.KILL to 0, HighlightKind.BED to 1), marks)
 	}
+
+	@Test
+	fun thirdCritInARowIsAChain() {
+		crit(0)
+		crit(20)
+		assertEquals(emptyList(), marks)
+		crit(40)
+		assertEquals(listOf(HighlightKind.CRIT to 40), marks)
+		crit(60)
+		assertEquals(1, marks.size)
+	}
+
+	@Test
+	fun nonCritHitBreaksTheCritChain() {
+		crit(0)
+		crit(20)
+		hit(40)
+		crit(60)
+		crit(80)
+		assertEquals(emptyList(), marks.filter { it.first == HighlightKind.CRIT })
+		crit(100)
+		assertEquals(listOf(HighlightKind.CRIT to 100), marks.filter { it.first == HighlightKind.CRIT })
+	}
+
+	@Test
+	fun gapPastTheTimeoutRestartsTheCritChain() {
+		crit(0)
+		crit(20)
+		crit(81)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun critsOnAnotherPlayerStartOver() {
+		crit(0)
+		crit(20)
+		crit(40, ENEMY + 1)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun critsNeedYourOwnHitJustBefore() {
+		crit(0)
+		crit(20)
+		detector.crit(ENEMY, 21)
+		hit(40)
+		detector.crit(ENEMY + 1, 40)
+		detector.crit(ENEMY, 43)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun nonMeleeDamageKeepsTheCritChain() {
+		crit(0)
+		crit(20)
+		detector.damaged(ENEMY, SELF, 30, melee = false)
+		detector.damaged(SELF, SELF, 35)
+		crit(40)
+		assertEquals(listOf(HighlightKind.CRIT to 40), marks)
+	}
+
+	//? if >1.8.9 {
+	private fun crystal(id: Int, now: Int, cause: Int = SELF, entity: Int = ENEMY) {
+		detector.triggered(HighlightKind.CRYSTAL, id.toLong(), now)
+		detector.crystalDamage(id, cause, entity, SELF, now)
+	}
+
+	private fun anchor(pos: Long, now: Int) {
+		detector.triggered(HighlightKind.ANCHOR, pos, now)
+		detector.anchorDamage(pos, ENEMY, SELF, now)
+	}
+
+	private fun fall(blocks: Int, from: Double = 200.0) = repeat(blocks + 1) { detector.moved(from - it) }
+
+	private fun smash(fallDistance: Double, now: Int) {
+		detector.swung(ENEMY, fallDistance, now)
+		detector.smashed(ENEMY, now)
+	}
+
+	@Test
+	fun thirdCrystalIsAChain() {
+		crystal(10, 0)
+		crystal(11, 40)
+		assertEquals(emptyList(), marks)
+		crystal(12, 80)
+		crystal(13, 90)
+		assertEquals(listOf(HighlightKind.CRYSTAL to 80), marks)
+	}
+
+	@Test
+	fun gapBetweenCrystalsRestartsTheChain() {
+		crystal(10, 0)
+		crystal(11, 20)
+		crystal(12, 61)
+		crystal(13, 70)
+		assertEquals(emptyList(), marks)
+		crystal(14, 80)
+		assertEquals(listOf(HighlightKind.CRYSTAL to 80), marks)
+	}
+
+	@Test
+	fun crystalsSetOffByOthersDoNotCount() {
+		crystal(10, 0)
+		crystal(11, 10)
+		crystal(12, 20, cause = ENEMY + 1)
+		detector.crystalDamage(13, SELF, ENEMY, SELF, 25)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun selfDamageNeitherCountsNorBreaksTheChain() {
+		crystal(10, 0)
+		crystal(11, 10, entity = SELF)
+		crystal(12, 20)
+		assertEquals(emptyList(), marks)
+		detector.triggered(HighlightKind.CRYSTAL, 13, 30)
+		detector.crystalDamage(13, SELF, SELF, SELF, 30)
+		detector.crystalDamage(13, SELF, ENEMY, SELF, 30)
+		assertEquals(listOf(HighlightKind.CRYSTAL to 30), marks)
+	}
+
+	@Test
+	fun oneExplosionCountsOnce() {
+		crystal(10, 0)
+		detector.crystalDamage(10, SELF, ENEMY + 1, SELF, 0)
+		crystal(11, 10)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun lateExplosionDoesNotCount() {
+		crystal(10, 0)
+		crystal(11, 10)
+		detector.triggered(HighlightKind.CRYSTAL, 12, 20)
+		detector.crystalDamage(12, SELF, ENEMY, SELF, 31)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun anchorsChainOnTheirOwn() {
+		crystal(10, 0)
+		anchor(5, 10)
+		anchor(5, 30)
+		detector.anchorDamage(6, ENEMY, SELF, 40)
+		assertEquals(emptyList(), marks)
+		anchor(5, 50)
+		assertEquals(listOf(HighlightKind.ANCHOR to 50), marks)
+	}
+
+	@Test
+	fun maceHitNeedsTheFullFall() {
+		fall(49)
+		smash(49.0, 0)
+		assertEquals(emptyList(), marks)
+		fall(50)
+		smash(50.0, 100)
+		assertEquals(listOf(HighlightKind.MACE to 100), marks)
+	}
+
+	@Test
+	fun movingUpRestartsTheFall() {
+		fall(40)
+		detector.moved(161.0)
+		fall(30, from = 161.0)
+		smash(70.0, 0)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun resetFallDistanceIsNotAMaceHit() {
+		fall(60)
+		smash(5.0, 0)
+		assertEquals(emptyList(), marks)
+	}
+
+	@Test
+	fun secondClickKeepsTheFall() {
+		fall(60)
+		detector.swung(ENEMY, 60.0, 0)
+		detector.swung(ENEMY, 0.0, 2)
+		detector.smashed(ENEMY, 4)
+		detector.smashed(ENEMY, 5)
+		assertEquals(listOf(HighlightKind.MACE to 4), marks)
+	}
+
+	@Test
+	fun unconfirmedSwingIsNotAMaceHit() {
+		fall(60)
+		detector.swung(ENEMY, 60.0, 0)
+		detector.smashed(ENEMY + 1, 1)
+		detector.smashed(ENEMY, 11)
+		assertEquals(emptyList(), marks)
+	}
+	//?}
 
 	@Test
 	fun systemMessagesAreClassified() {

@@ -10,6 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.util.BitSet
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import kotlin.io.path.ExperimentalPathApi
@@ -357,6 +358,21 @@ class ReplayFileTest {
 		val info = scanRecording(path, header.protocol)
 		assertEquals(listOf(Highlight(50, 0xFF5555, "Kill"), Highlight(90, 0x55FFFF, "Bed broken")), info.highlights)
 		assertEquals(emptyList(), info.clips)
+	}
+
+	@Test
+	fun scanSkipsWorldSnapshotsInsideABundle() {
+		val path = write("bundle-scan.pbrm") { writer ->
+			writer.write(ReplayFile.WORLD, 10, byteArrayOf(1))
+			writer.write(ReplayFile.PLAY_FRAME, 20, byteArrayOf(0))
+			writer.write(ReplayFile.WORLD, 21, byteArrayOf(1))
+			writer.write(ReplayFile.PLAY_FRAME, 22, byteArrayOf(0))
+			writer.write(ReplayFile.WORLD, 30, byteArrayOf(1))
+			writer.write(ReplayFile.PLAY_FRAME, 40, byteArrayOf(0))
+			writer.write(ReplayFile.SESSION_BREAK, 41, byteArrayOf())
+			writer.write(ReplayFile.WORLD, 50, byteArrayOf(1))
+		}
+		assertEquals(listOf(10, 30, 50), scanRecording(path, header.protocol, BitSet().apply { set(0) }).worlds)
 	}
 
 	private fun threeChunks(name: String) = write(name) { writer ->

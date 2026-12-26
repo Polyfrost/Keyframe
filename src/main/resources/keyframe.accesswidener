@@ -33,6 +33,7 @@ accessible method net/minecraft/client/gui/screens/inventory/CreativeModeInvento
 accessible field net/minecraft/client/gui/components/EditBox responder Ljava/util/function/Consumer;
 accessible field net/minecraft/world/entity/LivingEntity useItemRemaining I
 accessible field net/minecraft/network/PacketDecoder protocolInfo Lnet/minecraft/network/ProtocolInfo;
+accessible field net/minecraft/network/PacketBundlePacker currentBundler Lnet/minecraft/network/protocol/BundlerInfo$Bundler;
 accessible field com/mojang/blaze3d/platform/Window guiScaledWidth I
 accessible field com/mojang/blaze3d/platform/Window guiScaledHeight I
 accessible method com/mojang/blaze3d/platform/Window refreshFramebufferSize ()V

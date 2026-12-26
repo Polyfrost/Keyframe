@@ -39,6 +39,7 @@ import net.minecraft.client.multiplayer.ServerData
 *///?}
 import net.minecraft.network.Connection
 //? if >1.8.9 {
+import net.minecraft.network.PacketBundlePacker
 import net.minecraft.network.ProtocolInfo
 import net.minecraft.network.UnconfiguredPipelineHandler
 import net.minecraft.network.Utf8String
@@ -158,6 +159,12 @@ object Keyframe : KeyframeCore() {
 				GamePacketTypes.CLIENTBOUND_CHANGE_DIFFICULTY,
 			),
 		)
+	}
+
+	override fun inBundle(channel: EmbeddedChannel): Boolean = channel.pipeline().get(PacketBundlePacker::class.java)?.currentBundler != null
+
+	override fun dropBundle(channel: EmbeddedChannel) {
+		channel.pipeline().get(PacketBundlePacker::class.java)?.currentBundler = null
 	}
 
 	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(channel, previous as SavedWorld?)

@@ -243,6 +243,10 @@ abstract class KeyframeCore {
 
 	protected open fun onChatLine(payload: ByteArray) {}
 
+	internal open fun inBundle(channel: EmbeddedChannel): Boolean = false
+
+	internal open fun dropBundle(channel: EmbeddedChannel) {}
+
 	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = null
 
 	internal open fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = null
@@ -550,6 +554,7 @@ abstract class KeyframeCore {
 	}
 
 	private fun swapReaders(session: Session, readers: List<ReplayReader>) {
+		dropBundle(session.channel)
 		session.reader.close()
 		Puppet.end()
 		ScreenReplay.end()
@@ -563,7 +568,8 @@ abstract class KeyframeCore {
 	}
 
 	private fun checkpoint(session: Session) {
-		if (session.captureFailed || !loaded) return
+		// Playback from a checkpoint inside a bundle would take its closing delimiter for an opening one.
+		if (session.captureFailed || !loaded || inBundle(session.channel)) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
 		val world = try {

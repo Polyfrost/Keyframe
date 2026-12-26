@@ -1,6 +1,8 @@
 package org.polyfrost.keyframe.recording
 
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
+import org.polyfrost.keyframe.playback.Keyframe
+import org.polyfrost.keyframe.playback.packetId
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.file.Path
@@ -8,6 +10,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.BitSet
 import java.util.Locale
 import kotlin.io.path.nameWithoutExtension
 import kotlin.math.sqrt
@@ -89,7 +92,8 @@ internal fun recordingLabel(path: Path, clip: Clip? = null, kind: String = "Clip
 	return if (stem == path.nameWithoutExtension) label else "$kind, $label"
 }
 
-internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
+@JvmOverloads
+internal fun scanRecording(path: Path, protocol: Int, bundle: BitSet = Keyframe.bundlePlay): RecordingInfo {
 	val reader = try {
 		ReplayReader(path, protocol)
 	} catch (_: IOException) {
@@ -105,6 +109,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val worlds = mutableListOf<Int>()
 	val entryTracker = EntryTracker()
 	val resumes = HashSet<Int>()
+	var inBundle = false
 	var takeStart = -1
 	var clipStart = -1
 	var screenStart = -1
@@ -118,7 +123,10 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 			if (entryTracker.isEntry(record)) entries += record.tick
 			when (record.type) {
 				ReplayFile.SNAPSHOT -> if (first < 0) first = record.tick
+				ReplayFile.CONFIG_FRAME, ReplayFile.SESSION_BREAK -> inBundle = false
 				ReplayFile.PLAY_FRAME -> {
+					val id = packetId(record.payload)
+					if (id >= 0 && bundle[id]) inBundle = !inBundle
 					val bucket = record.tick / ACTIVITY_TICKS
 					while (packets.size <= bucket) packets += 0L
 					packets[bucket]++
@@ -142,7 +150,8 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 					}
 				}
 				ReplayFile.CLIP -> clips += decodeClip(record.payload)
-				ReplayFile.WORLD -> worlds += record.tick
+				// A snapshot inside a bundle lacks the part before it, and playback from there would swap the delimiters.
+				ReplayFile.WORLD -> if (!inBundle) worlds += record.tick
 				ReplayFile.HIGHLIGHT -> highlights += decodeHighlight(record.tick, record.payload)
 				ReplayFile.THUMBNAIL -> decodeThumbnail(record.payload)?.let { thumbnail -> thumbnails += thumbnail }
 				ReplayFile.VOICE -> runCatching { voiceTrack(record.payload) }.getOrNull()?.let(tracks::add)

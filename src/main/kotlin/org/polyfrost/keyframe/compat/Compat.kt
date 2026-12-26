@@ -602,6 +602,7 @@ internal fun pushServerPack(id: UUID, path: Path) = Minecraft.getInstance().down
 //?} else {
 /*import net.minecraft.text.LiteralText
 import net.minecraft.network.chat.Component
+import org.polyfrost.keyframe.export.Export
 import org.lwjgl.BufferUtils
 import org.lwjgl.input.Mouse
 import org.lwjgl.opengl.Display
@@ -1015,8 +1016,8 @@ internal object CommandEncoder {
 
 	fun presentTexture(view: GpuTextureView) {
 		val texture = view.texture
-		val width = Display.getWidth().toDouble()
-		val height = Display.getHeight().toDouble()
+		val width = Export.screenWidth.toDouble()
+		val height = Export.screenHeight.toDouble()
 		GlStateManager.colorMask(true, true, true, false)
 		GlStateManager.disableDepthTest()
 		GlStateManager.depthMask(false)
@@ -1026,7 +1027,7 @@ internal object CommandEncoder {
 		GlStateManager.matrixMode(GL11.GL_MODELVIEW)
 		GlStateManager.loadIdentity()
 		GlStateManager.translatef(0f, 0f, -2000f)
-		GlStateManager.viewport(0, 0, Display.getWidth(), Display.getHeight())
+		GlStateManager.viewport(0, 0, Export.screenWidth, Export.screenHeight)
 		GlStateManager.enableTexture()
 		GlStateManager.disableLighting()
 		GlStateManager.disableAlphaTest()

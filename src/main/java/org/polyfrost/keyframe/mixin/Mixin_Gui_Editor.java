@@ -50,11 +50,11 @@ abstract class Mixin_Gui_Editor {
 	)
 	//? if >=26.4 {
 	private void keyframe$fitHud(Hud hud, GuiGraphicsExtractor graphics, Operation<Void> original) {
-		PreviewFrame.INSTANCE.fitGui(graphics, () -> {
+		PreviewFrame.INSTANCE.fitHud(graphics, () -> {
 			if (Export.renderHud()) original.call(hud, graphics);
 	//?} else {
 	/*private void keyframe$fitHud(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
-		PreviewFrame.INSTANCE.fitGui(graphics, () -> {
+		PreviewFrame.INSTANCE.fitHud(graphics, () -> {
 			if (Export.renderHud()) original.call(hud, graphics, deltaTracker);
 	*///?}
 			TitleOverlay.extract(graphics);
@@ -66,7 +66,7 @@ abstract class Mixin_Gui_Editor {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
 	)
 	private void keyframe$fitHud(Gui gui, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
-		PreviewFrame.INSTANCE.fitGui(graphics, () -> {
+		PreviewFrame.INSTANCE.fitHud(graphics, () -> {
 			if (Export.renderHud()) original.call(gui, graphics, deltaTracker);
 			TitleOverlay.extract(graphics);
 		});

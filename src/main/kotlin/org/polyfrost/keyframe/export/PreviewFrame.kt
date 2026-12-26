@@ -28,6 +28,8 @@ object PreviewFrame {
 
 	private var windowGuiWidth = 0
 	private var windowGuiHeight = 0
+	private var windowWidth = 0
+	private var windowHeight = 0
 
 	fun draw(graphics: GuiGraphicsExtractor) {
 		val area = PreviewTexture.bounds ?: return
@@ -65,6 +67,8 @@ object PreviewFrame {
 		fitScale = area.scale
 		windowGuiWidth = guiWidth
 		windowGuiHeight = guiHeight
+		windowWidth = window.width
+		windowHeight = window.height
 		try {
 			extract.run()
 		} finally {
@@ -75,16 +79,38 @@ object PreviewFrame {
 		}
 	}
 
+	fun fitHud(graphics: GuiGraphicsExtractor, extract: Runnable) = fitGui(graphics) {
+		//? if >=1.21.11 {
+		if (fitScale == 0f) return@fitGui extract.run()
+		val window = Minecraft.getInstance().window
+		window.width = window.guiScaledWidth * window.guiScale
+		window.height = window.guiScaledHeight * window.guiScale
+		try {
+			extract.run()
+		} finally {
+			window.width = windowWidth
+			window.height = windowHeight
+		}
+		//?} else
+		//extract.run()
+	}
+
 	fun unfitted(draw: Runnable) {
 		if (fitScale == 0f) return draw.run()
 		val window = Minecraft.getInstance().window
 		val fitWidth = window.guiScaledWidth
 		val fitHeight = window.guiScaledHeight
+		val fitWindowWidth = window.width
+		val fitWindowHeight = window.height
 		window.guiScaledWidth = windowGuiWidth
 		window.guiScaledHeight = windowGuiHeight
+		window.width = windowWidth
+		window.height = windowHeight
 		try {
 			draw.run()
 		} finally {
+			window.width = fitWindowWidth
+			window.height = fitWindowHeight
 			window.guiScaledWidth = fitWidth
 			window.guiScaledHeight = fitHeight
 		}

@@ -101,6 +101,8 @@ object Recorder {
 	@Volatile
 	private var worldDue = false
 
+	private var inBundle = false
+
 	@Volatile
 	private var pendingWorld: CompletableFuture<ReplayRecord?>? = null
 
@@ -186,7 +188,10 @@ object Recorder {
 		val writer = writer ?: return
 		if (protocol.flow() != PacketFlow.CLIENTBOUND) return
 		when (protocol.id()) {
-			ConnectionProtocol.CONFIGURATION -> writer.write(ReplayFile.CONFIG_FRAME, currentTick, ByteBufUtil.getBytes(frame))
+			ConnectionProtocol.CONFIGURATION -> {
+				inBundle = false
+				writer.write(ReplayFile.CONFIG_FRAME, currentTick, ByteBufUtil.getBytes(frame))
+			}
 			ConnectionProtocol.PLAY -> {
 				playProtocol = protocol
 				tapPlay(writer, ByteBufUtil.getBytes(frame))
@@ -201,9 +206,11 @@ object Recorder {
 	*///?}
 
 	private fun tapPlay(writer: ReplayWriter, frame: ByteArray) {
-		if (worldDue) {
-			worldDue = false
+		// The game applies a bundle as one packet, so a snapshot inside it would miss the part already written.
+		if (worldDue && !inBundle) {
 			reserveWorld(writer)
+			// Cleared only once the slot is pending, so tick() cannot ask for a second one in between.
+			worldDue = false
 		}
 		val id = packetId(frame)
 		if (id >= 0) {
@@ -211,6 +218,7 @@ object Recorder {
 				recordedLatest.remove(id)
 				recordedLatest[id] = frame
 			}
+			if (Keyframe.bundlePlay[id]) inBundle = !inBundle
 			Keyframe.observeRecorded(frame, id)
 		}
 		writer.write(ReplayFile.PLAY_FRAME, currentTick, frame)
@@ -218,12 +226,16 @@ object Recorder {
 
 	private fun reserveWorld(writer: ReplayWriter) {
 		val latest = synchronized(recordedLatest) { LinkedHashMap(recordedLatest) }
+		// The tick of the slot, not of the later capture, which would push the records behind the slot to a later tick.
+		val tick = currentTick
 		val slot = writer.reserve()
 		pendingWorld = slot
 		slot.whenComplete { _, _ -> pendingWorld = null }
-		Minecraft.getInstance().execute {
+		// finish() may have looked for a pending slot before this one was set, and would then wait for a capture it blocks.
+		if (this.writer !== writer) slot.complete(null)
+		val capture = Runnable {
 			val pack = try {
-				captureWorld(latest)
+				captureWorld(latest, tick)
 			} catch (e: Exception) {
 				LOGGER.warn("Could not record a world snapshot", e)
 				null
@@ -234,15 +246,19 @@ object Recorder {
 				slot.complete(record)
 			}
 		}
+		//? if >=1.21.11 {
+		Minecraft.getInstance().packetProcessor().runInOrder(capture)
+		//?} else
+		//Minecraft.getInstance().execute(capture)
 	}
 
-	private fun captureWorld(latest: Map<Int, ByteArray>): (() -> ReplayRecord?)? {
-		if (writer == null || connection == null) return null
+	private fun captureWorld(latest: Map<Int, ByteArray>, tick: Int): (() -> ReplayRecord?)? {
+		// The game drops queued packets once the connection closes, so the world may lack some that are already written.
+		if (writer == null || connection?.isConnected != true) return null
 		val key = Keyframe.worldKey() ?: return null
 		val pack = Keyframe.captureLive(lastWorld) ?: return null
 		val transition = lastTransition
 		val chat = runCatching { Keyframe.sampleChatHistory() }.getOrNull()
-		val tick = currentTick
 		Puppet.resetSampling()
 		screenStates.reset()
 		Channels.resetWritten()

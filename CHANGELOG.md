@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - "Don't show again" button on clip popups like "Save the kill?". It turns off popups for that kind of clip, and you can turn them back on in the Shadow Replay settings.
 
+### Fixed
+
+- Mobs no longer end up slightly out of place after you skip around a long recording on 1.21.11 and newer.
+- A lag spike while Shadow Replay saves a clip can no longer lose that clip.
+- Leaving a world can no longer freeze the game for up to 30 seconds in rare cases.
+
 ## [1.0.1] - 2026-12-25
 
 ### Fixed

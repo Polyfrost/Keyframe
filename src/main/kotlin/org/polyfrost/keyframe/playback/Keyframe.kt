@@ -134,6 +134,8 @@ object Keyframe : KeyframeCore() {
 		playIds(setOf(GamePacketTypes.CLIENTBOUND_SYSTEM_CHAT, GamePacketTypes.CLIENTBOUND_PLAYER_CHAT, GamePacketTypes.CLIENTBOUND_DISGUISED_CHAT))
 	}
 
+	override val bundlePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_BUNDLE_DELIMITER)) }
+
 	override val latestPlay by lazy {
 		playIds(
 			setOf(

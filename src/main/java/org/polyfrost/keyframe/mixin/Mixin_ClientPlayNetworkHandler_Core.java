@@ -12,7 +12,7 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.packet.c2s.play.CloseInventoryMenuC2SPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
 import net.minecraft.network.packet.s2c.play.CloseInventoryMenuS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityAnimationS2CPacket;
+import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.PacketTap;
@@ -71,10 +71,10 @@ abstract class Mixin_ClientPlayNetworkHandler_Core {
 	}
 
 	@Inject(
-		method = "handleEntityAnimation",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/packet/s2c/play/EntityAnimationS2CPacket;getId()I")
+		method = "handleAnimate",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundAnimatePacket;getId()I")
 	)
-	private void keyframe$onCrit(EntityAnimationS2CPacket packet, CallbackInfo ci) {
+	private void keyframe$onCrit(ClientboundAnimatePacket packet, CallbackInfo ci) {
 		if (packet.getAction() == CRITICAL_HIT) Highlights.onCrit(packet.getId());
 	}
 

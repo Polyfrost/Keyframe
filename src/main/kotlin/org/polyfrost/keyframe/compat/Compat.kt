@@ -1015,8 +1015,8 @@ internal object CommandEncoder {
 
 	fun presentTexture(view: GpuTextureView) {
 		val texture = view.texture
-		val width = Display.getWidth().toDouble()
-		val height = Display.getHeight().toDouble()
+		val width = texture.getWidth(0).toDouble()
+		val height = texture.getHeight(0).toDouble()
 		GlStateManager.colorMask(true, true, true, false)
 		GlStateManager.disableDepthTest()
 		GlStateManager.depthMask(false)
@@ -1026,7 +1026,7 @@ internal object CommandEncoder {
 		GlStateManager.matrixMode(GL11.GL_MODELVIEW)
 		GlStateManager.loadIdentity()
 		GlStateManager.translatef(0f, 0f, -2000f)
-		GlStateManager.viewport(0, 0, Display.getWidth(), Display.getHeight())
+		GlStateManager.viewport(0, 0, width.toInt(), height.toInt())
 		GlStateManager.enableTexture()
 		GlStateManager.disableLighting()
 		GlStateManager.disableAlphaTest()

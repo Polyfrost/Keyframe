@@ -18,7 +18,6 @@ import org.polyfrost.oneconfig.api.notifications.v1.Notification
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationAction
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
-import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 import org.polyfrost.oneconfig.utils.v1.NetworkUtils
 import java.nio.file.Files
 import java.nio.file.Path
@@ -217,20 +216,27 @@ object ShadowReplay {
 		Minecraft.getInstance().player?.sendOverlayMessage("Marker added")
 	}
 
-	internal fun offer(label: String, clip: Clip) {
+	internal fun offer(kind: HighlightKind, clip: Clip) {
+		val label = kind.label.lowercase()
 		val merged = offer?.let { Clip(minOf(it.clip.start, clip.start), maxOf(it.clip.end, clip.end)) } ?: clip
 		val next = Offer(label, merged)
 		offer?.notification?.dismiss()
 		offer = next
-		next.notification = Notifications.builder("Keyframe", "Save the $label?")
+		val keys = listOf(KeyframeConfig.acceptHighlightKey to "save", KeyframeConfig.declineHighlightKey to "skip")
+			.filter { (key) -> key.isBound }
+			.joinToString { (key, action) -> "${key.displayName()} to $action" }
+		// Expired popups stay clickable in OneConfig's notification history, so the buttons must not touch a newer offer.
+		next.notification = Notifications.builder("Keyframe", if (keys.isEmpty()) "Save the $label?" else "Save the $label? ($keys)")
 			.duration(OFFER_MILLIS)
-			.action(NotificationAction(withKey("Save", KeyframeConfig.acceptHighlightKey), primary = true, onClick = ::acceptOffer))
-			.action(withKey("No", KeyframeConfig.declineHighlightKey), ::declineOffer)
+			.action(NotificationAction("Save", primary = true) { if (offer === next) acceptOffer() })
+			.action("No") { if (offer === next) declineOffer() }
+			.action("Don't show again") {
+				if (offer === next) declineOffer()
+				KeyframeConfig.stopOffering(kind)
+			}
 			.onDismiss { if (offer === next) offer = null }
 			.send()
 	}
-
-	private fun withKey(label: String, key: OneConfigKeybind) = if (key.isBound) "$label (${key.displayName()})" else label
 
 	fun acceptOffer() {
 		val accepted = offer ?: return

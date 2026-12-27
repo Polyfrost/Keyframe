@@ -123,6 +123,19 @@ class ReplayFileTest {
 	}
 
 	@Test
+	fun lateStampAfterChunkRollKeepsOrder() {
+		val path = write("late-roll.pbrm") { writer ->
+			writer.write(ReplayFile.PLAY_FRAME, 0, byteArrayOf(1))
+			writer.write(ReplayFile.WORLD, 101, byteArrayOf(2))
+			writer.write(ReplayFile.PLAY_FRAME, 100, byteArrayOf(3))
+		}
+		ReplayReader(path, header.protocol).use { reader ->
+			reader.skipBefore(101)
+			assertEquals(listOf(0, 101, 101), generateSequence { reader.next()?.tick }.toList())
+		}
+	}
+
+	@Test
 	fun protocolMismatchIsRefused() {
 		val path = write("protocol.pbrm") {}
 		assertFailsWith<IOException> { ReplayReader(path, header.protocol + 1) }

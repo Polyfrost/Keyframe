@@ -216,6 +216,7 @@ abstract class KeyframeCore {
 	protected abstract val noisyPlay: BitSet
 	protected abstract val chatPlay: BitSet
 	internal open val latestPlay = BitSet()
+	internal open val bundlePlay = BitSet()
 
 	protected open val hidesLoadingScreen = false
 

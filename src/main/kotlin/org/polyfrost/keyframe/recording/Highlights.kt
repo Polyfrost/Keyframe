@@ -125,7 +125,7 @@ internal fun record(kind: HighlightKind, now: Int) {
 	}
 	if (!ShadowReplay.keepsClips || !wanted) return
 	val clip = highlightClip(now, KeyframeConfig.afterHighlight, KeyframeConfig.clipLength)
-	ShadowReplay.offer(kind.label.lowercase(), Clip(maxOf(clip.start, ShadowReplay.resumedAt), clip.end))
+	ShadowReplay.offer(kind, Clip(maxOf(clip.start, ShadowReplay.resumedAt), clip.end))
 }
 
 //? if >=1.21.1 {

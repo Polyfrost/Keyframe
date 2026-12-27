@@ -259,7 +259,7 @@ abstract class KeyframeCore {
 
 	internal open fun observeRecorded(payload: ByteArray, id: Int) {}
 
-	protected open fun skipsFrame(payload: ByteArray, id: Int) = false
+	internal open fun skipsFrame(payload: ByteArray, id: Int) = false
 
 	internal open val chunkPlay = BitSet()
 

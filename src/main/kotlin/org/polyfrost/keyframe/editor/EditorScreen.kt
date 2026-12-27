@@ -410,9 +410,9 @@ internal fun Label(
 	color: Color = OneConfigTheme.current.textColor,
 	size: TextUnit = 13.sp,
 	weight: FontWeight = FontWeight.Normal,
-	lines: Int = 1,
+	wrap: Boolean = false,
 ) {
-	Text(text, modifier, color, OneConfigTheme.typography.body.copy(fontSize = size, fontWeight = weight), lines, TextOverflow.Ellipsis)
+	Text(text, modifier, color, OneConfigTheme.typography.body.copy(fontSize = size, fontWeight = weight), if (wrap) Int.MAX_VALUE else 1, TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -427,7 +427,7 @@ internal fun PanelIcon(
 	onClick: () -> Unit,
 ) {
 	val text = OneConfigTheme.current.textColor
-	Tooltip({ Label(tip, lines = 2) }, Modifier, if (above) Alignment.TopCenter else Alignment.BottomCenter) {
+	Tooltip({ Label(tip, wrap = true) }, Modifier, if (above) Alignment.TopCenter else Alignment.BottomCenter) {
 		IconButton(icon, tip, onClick, Modifier.size(ICON_BUTTON_SIZE), enabled = enabled, restTint = text.copy(alpha = 0.7f))
 	}
 }
@@ -539,11 +539,11 @@ internal fun ColumnScope.RecordingList() {
 			VerticalScrollbar(rememberScrollbarAdapter(list), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
 		}
 		Editor.scanning -> Label("Reading your recordings", color = muted())
-		Editor.library.isNotEmpty() -> Label(emptyTab(Editor.libraryTab), color = muted(), lines = 4)
+		Editor.library.isNotEmpty() -> Label(emptyTab(Editor.libraryTab), color = muted(), wrap = true)
 		else -> Label(
 			"No recordings yet. Join a world and press your Toggle recording key (F9 by default) to start one.",
 			color = muted(),
-			lines = 4,
+			wrap = true,
 		)
 	}
 	AnimatedVisibility(Editor.picked.isNotEmpty()) { PickedBar() }
@@ -658,7 +658,7 @@ private fun DeleteDialog(infos: List<RecordingInfo>) {
 				},
 				Modifier.padding(top = PANEL_GAP),
 				muted(),
-				lines = 2,
+				wrap = true,
 			)
 			val used = Editor.clipsUsing(infos)
 			if (used > 0) {
@@ -666,7 +666,7 @@ private fun DeleteDialog(infos: List<RecordingInfo>) {
 					if (used == 1) "1 clip on your timeline uses it and will be removed." else "$used clips on your timeline use it and will be removed.",
 					Modifier.padding(top = 4.dp),
 					muted(),
-					lines = 2,
+					wrap = true,
 				)
 			}
 			Row(
@@ -848,7 +848,7 @@ private fun PreviewMessage(text: String) {
 	Label(
 		text,
 		Modifier.clip(theme.buttonShape).background(theme.popupBackground).padding(horizontal = 12.dp, vertical = 8.dp),
-		lines = 2,
+		wrap = true,
 	)
 }
 
@@ -893,7 +893,7 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 				)
 				if (Editor.exportFps <= SMOOTH_FRAME_RATE) Label("At least $MIN_FRAME_RATE", color = muted(), size = 11.sp)
 			}
-			if (Editor.exportFps > SMOOTH_FRAME_RATE) Label("Above $SMOOTH_FRAME_RATE fps exports slowly and most players drop the extra frames", color = DANGER, size = 12.sp, lines = 2)
+			if (Editor.exportFps > SMOOTH_FRAME_RATE) Label("Above $SMOOTH_FRAME_RATE fps exports slowly and most players drop the extra frames", color = DANGER, size = 12.sp, wrap = true)
 		} }
 		SETTINGS.forEach { Setting(it) }
 		SectionHeader("More settings", expanded = Editor.moreSettings, onToggle = { Editor.moreSettings = !Editor.moreSettings })
@@ -912,7 +912,7 @@ internal fun ExportFooter() {
 			it ?: "${Editor.exportWidth} × ${Editor.exportHeight}, ${formatTime(Editor.exportRange.end - Editor.exportRange.start)} long",
 			color = if (it != null) theme.textColor else muted(),
 			size = 12.sp,
-			lines = 2,
+			wrap = true,
 		)
 	}
 	ActionButton("Export video", null, Modifier.fillMaxWidth(), Editor.clips.isNotEmpty() && problem == null, primary = true) { Editor.export() }
@@ -950,7 +950,7 @@ private fun Setting(id: String) {
 			)
 			else -> TextField("$value", { write(property, it) }, Modifier.fillMaxWidth().focusArea())
 		}
-		description?.let { Label(it, color = muted(), size = 11.sp, lines = 4) }
+		description?.let { Label(it, color = muted(), size = 11.sp, wrap = true) }
 	}
 }
 
@@ -1043,7 +1043,7 @@ private fun BarGroup(gap: Dp = 4.dp, content: @Composable () -> Unit) {
 internal fun Transport() {
 	val keys = rememberEditorKeys()
 	BarGroup(PANEL_GAP) {
-		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Step one tick with ${keys.label(',')} and ${keys.label('.')}", lines = 3) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Step one tick with ${keys.label(',')} and ${keys.label('.')}", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton(if (Editor.playing) "Pause" else "Play", if (Editor.playing) PAUSE_ICON else PLAY_ICON, Modifier.width(84.dp), Editor.clips.isNotEmpty()) {
 				Editor.togglePlaying()
 			}
@@ -1059,27 +1059,27 @@ internal fun Transport() {
 internal fun EditTools() {
 	val keys = rememberEditorKeys()
 	BarGroup {
-		Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", lines = 2) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Split", "scissors", enabled = Editor.clips.isNotEmpty(), primary = Editor.blade) { Editor.cutAt(Editor.playhead) }
 		}
-		Tooltip({ Label("Delete (Del). Ctrl+Del removes every clip", lines = 2) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Delete (Del). Ctrl+Del removes every clip", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Delete", "trash", enabled = inspecting) { Editor.deleteSelected() }
 		}
-		Tooltip({ Label("Add a title at the playhead (T)", lines = 2) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Add a title at the playhead (T)", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Title", "text", enabled = Editor.clips.isNotEmpty()) { Editor.addTitle() }
 		}
 	}
 	BarGroup {
-		Tooltip({ Label("Fly the camera around the replay (F)", lines = 2) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Fly the camera around the replay (F)", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Free camera", CAMERA_ICON, enabled = Editor.flying || Editor.live, primary = Editor.flying) { Editor.toggleFlying() }
 		}
-		Tooltip({ Label("Save the current view as a camera keyframe (I). ${keys.label('[')} and ${keys.label(']')} jump between keyframes", lines = 3) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Save the current view as a camera keyframe (I). ${keys.label('[')} and ${keys.label(']')} jump between keyframes", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
 		}
-		Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", lines = 2) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Guides", GRID_ICON, primary = Editor.guides) { Editor.guides = !Editor.guides }
 		}
-		Tooltip({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", lines = 3) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Path", PATH_ICON, primary = Editor.path) { Editor.path = !Editor.path }
 		}
 	}
@@ -1089,7 +1089,7 @@ internal fun EditTools() {
 internal fun ViewTools() {
 	val keys = rememberEditorKeys()
 	AnimatedVisibility(Editor.hasMenuTime, enter = fadeIn(tween(FADE_MILLIS)), exit = fadeOut(tween(FADE_MILLIS))) {
-		Tooltip({ Label("Remove every moment a menu was open (shown in blue)", lines = 2) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Remove every moment a menu was open (shown in blue)", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Cut out menus", "eye-off") { Editor.removeMenus() }
 		}
 	}

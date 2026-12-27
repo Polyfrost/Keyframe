@@ -306,20 +306,16 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			Editor.menu = null
 			if (key == InputConstants.KEY_ESCAPE) return true
 		}
-		val printed = printedKey(key)
+		val keys = EditorKeys()
+		val printed = if (Editor.flying && Editor.steering) keys.shortcut(key, FLY_INPUTS.keys) else keys.shortcut(key)
 		if (Editor.flying) {
 			if (Editor.steering && key in FLY_INPUTS) return false
 			if (key == InputConstants.KEY_ESCAPE) {
 				Editor.releaseMouse()
 				return true
 			}
-			if (printed == InputConstants.KEY_R || Editor.steering && key == InputConstants.KEY_R) {
+			if (printed == InputConstants.KEY_R) {
 				FreeCamera.resetLens()
-				return true
-			}
-			// Colemak prints F and R on keys that fly, so their positions work too while steering
-			if (Editor.steering && key == InputConstants.KEY_F) {
-				Editor.toggleFlying()
 				return true
 			}
 		}
@@ -359,8 +355,6 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_X -> if (shift) Editor.clearRange() else return false
 			InputConstants.KEY_LBRACKET -> Editor.previousKey()
 			InputConstants.KEY_RBRACKET -> Editor.nextKey()
-			InputConstants.KEY_PAGEUP -> if (bracketsPrinted()) return false else Editor.previousKey()
-			InputConstants.KEY_PAGEDOWN -> if (bracketsPrinted()) return false else Editor.nextKey()
 			InputConstants.KEY_C, InputConstants.KEY_B -> Editor.blade = true
 			InputConstants.KEY_V, InputConstants.KEY_A -> Editor.blade = false
 			InputConstants.KEY_Q -> Editor.trimToPlayhead(atEnd = false)
@@ -1046,8 +1040,9 @@ private fun BarGroup(gap: Dp = 4.dp, content: @Composable () -> Unit) {
 
 @Composable
 internal fun Transport() {
+	val keys = rememberEditorKeys()
 	BarGroup(PANEL_GAP) {
-		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Step one tick with ${rememberSymbolLabels(InputConstants.KEY_COMMA, InputConstants.KEY_PERIOD, "Left and Right")}", lines = 3) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Step one tick with ${keys.label(',')} and ${keys.label('.')}", lines = 3) }, Modifier, Alignment.TopCenter) {
 			ActionButton(if (Editor.playing) "Pause" else "Play", if (Editor.playing) PAUSE_ICON else PLAY_ICON, Modifier.width(84.dp), Editor.clips.isNotEmpty()) {
 				Editor.togglePlaying()
 			}
@@ -1061,6 +1056,7 @@ internal fun Transport() {
 
 @Composable
 internal fun EditTools() {
+	val keys = rememberEditorKeys()
 	BarGroup {
 		Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Split", "scissors", enabled = Editor.clips.isNotEmpty(), primary = Editor.blade) { Editor.cutAt(Editor.playhead) }
@@ -1076,7 +1072,7 @@ internal fun EditTools() {
 		Tooltip({ Label("Fly the camera around the replay (F)", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Free camera", CAMERA_ICON, enabled = Editor.flying || Editor.live, primary = Editor.flying) { Editor.toggleFlying() }
 		}
-		Tooltip({ Label("Save the current view as a camera keyframe (I). ${rememberSymbolLabels(InputConstants.KEY_LBRACKET, InputConstants.KEY_RBRACKET, "Page Up and Page Down")} jump between keyframes", lines = 3) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Save the current view as a camera keyframe (I). ${keys.label('[')} and ${keys.label(']')} jump between keyframes", lines = 3) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
 		}
 		Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", lines = 2) }, Modifier, Alignment.TopCenter) {
@@ -1090,6 +1086,7 @@ internal fun EditTools() {
 
 @Composable
 internal fun ViewTools() {
+	val keys = rememberEditorKeys()
 	AnimatedVisibility(Editor.hasMenuTime, enter = fadeIn(tween(FADE_MILLIS)), exit = fadeOut(tween(FADE_MILLIS))) {
 		Tooltip({ Label("Remove every moment a menu was open (shown in blue)", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Cut out menus", "eye-off") { Editor.removeMenus() }
@@ -1100,8 +1097,8 @@ internal fun ViewTools() {
 		PanelIcon("redo", "Redo (Ctrl+Shift+Z)", Editor.canRedo, above = true) { Editor.redo() }
 	}
 	BarGroup {
-		PanelIcon("minus", "Zoom out${rememberSymbolHint(InputConstants.KEY_MINUS)}", Editor.zoom > 1f, above = true) { Editor.zoomBy(0.5f) }
-		PanelIcon("plus", "Zoom in${rememberSymbolHint(InputConstants.KEY_EQUALS)}", Editor.zoom < MAX_ZOOM, above = true) { Editor.zoomBy(2f) }
+		PanelIcon("minus", "Zoom out (${keys.label('-')})", Editor.zoom > 1f, above = true) { Editor.zoomBy(0.5f) }
+		PanelIcon("plus", "Zoom in (${keys.label('=')})", Editor.zoom < MAX_ZOOM, above = true) { Editor.zoomBy(2f) }
 	}
 }
 

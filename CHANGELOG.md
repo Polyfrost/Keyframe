@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Editor shortcuts now follow the letters on your keyboard on AZERTY, QWERTZ and other layouts, flying stays on the keys where WASD sits, and the shortcuts sheet shows your own keys. Page Up and Page Down jump between keyframes on layouts without [ and ] keys, such as BÉPO.
+- Editor shortcuts now follow the letters on your keyboard on AZERTY, QWERTZ and other layouts, flying stays on the keys where WASD sits, and the shortcuts sheet shows your own keys.
 
 ## [1.0.2] - 2026-12-26
 

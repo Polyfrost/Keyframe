@@ -17,13 +17,10 @@ private fun keys(vararg labels: String): List<ShortcutInput> = labels.map { Shor
 
 private fun keysAt(vararg positions: Int): List<ShortcutInput> = positions.map { ShortcutInput.Key(OneConfigKeybind.keyName(it)) }
 
-private fun symbolKeys(vararg symbols: Int): List<ShortcutInput>? =
-	symbols.map { ShortcutInput.Key(symbolLabel(it) ?: return null) }
-
 internal fun flyKeyNames(): List<String> =
 	listOf(InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D).map(OneConfigKeybind::keyName)
 
-private val SYMBOLS = mapOf(
+private val SHORTCUT_KEYS = ('A'..'Z').associateWith { InputConstants.KEY_A + (it - 'A') } + mapOf(
 	',' to InputConstants.KEY_COMMA,
 	'.' to InputConstants.KEY_PERIOD,
 	'[' to InputConstants.KEY_LBRACKET,
@@ -33,43 +30,52 @@ private val SYMBOLS = mapOf(
 	'\\' to InputConstants.KEY_BACKSLASH,
 )
 
-private val PRINTING_KEYS = (InputConstants.KEY_A..InputConstants.KEY_Z) + (InputConstants.KEY_1..InputConstants.KEY_9) + SYMBOLS.values +
+internal val PRINTING_KEYS = SHORTCUT_KEYS.values + (InputConstants.KEY_1..InputConstants.KEY_9) +
 	listOf(InputConstants.KEY_0, InputConstants.KEY_SEMICOLON, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_SLASH, InputConstants.KEY_GRAVE)
 
-internal fun printedKey(key: Int, name: String = OneConfigKeybind.keyName(key)): Int {
-	val char = name.singleOrNull()?.takeIf { key in PRINTING_KEYS } ?: return key
-	return when {
-		char in 'A'..'Z' -> InputConstants.KEY_A + (char - 'A')
-		char in SYMBOLS -> SYMBOLS.getValue(char)
-		key in InputConstants.KEY_A..InputConstants.KEY_Z && char.code < 128 -> InputConstants.UNKNOWN.value
-		else -> key
+/** Finds the key for each US shortcut on the current layout, so that every shortcut has exactly one key. */
+internal class EditorKeys(private val nameOf: (Int) -> String = OneConfigKeybind::keyName) {
+	private val shortcuts = HashMap<Int, Int>()
+	private val positions = HashMap<Int, Int>()
+
+	init {
+		for (key in PRINTING_KEYS) {
+			val shortcut = SHORTCUT_KEYS[nameOf(key).singleOrNull()] ?: continue
+			if (positions.putIfAbsent(shortcut, key) == null) shortcuts[key] = shortcut
+		}
+		// one that no key prints keeps its US position, or moves to where the shortcut printed there would have been
+		val printed = shortcuts.toMap()
+		for (shortcut in SHORTCUT_KEYS.values - positions.keys) {
+			val key = generateSequence(shortcut) { printed[it] }.last()
+			shortcuts[key] = shortcut
+			positions[shortcut] = key
+		}
+	}
+
+	fun shortcut(key: Int): Int = shortcuts[key] ?: if (key in PRINTING_KEYS) InputConstants.UNKNOWN.value else key
+
+	/** While [taken] keys do something else, a shortcut printed on one of them is on its US position. */
+	fun shortcut(key: Int, taken: Set<Int>): Int = if (key !in taken && positions[key] in taken) key else shortcut(key)
+
+	fun label(shortcut: Char): String {
+		val key = SHORTCUT_KEYS.getValue(shortcut)
+		val position = positions.getValue(key)
+		return if (shortcut.isLetter() && position == key) shortcut.toString() else nameOf(position)
 	}
 }
 
-internal fun symbolLabel(symbol: Int, nameOf: (Int) -> String = OneConfigKeybind::keyName): String? {
-	val printed = SYMBOLS.entries.first { it.value == symbol }.key.toString()
-	if (PRINTING_KEYS.any { nameOf(it) == printed }) return printed
-	return nameOf(symbol).takeIf { printedKey(symbol, it) == symbol }
-}
-
-internal fun bracketsPrinted(): Boolean = symbolLabel(InputConstants.KEY_LBRACKET) != null && symbolLabel(InputConstants.KEY_RBRACKET) != null
-
 @Composable
-internal fun rememberSymbolLabels(first: Int, second: Int, fallback: String): String = remember(first, second) {
-	val labels = listOfNotNull(symbolLabel(first), symbolLabel(second))
-	if (labels.size == 2) labels.joinToString(" and ") else fallback
-}
-
-@Composable
-internal fun rememberSymbolHint(symbol: Int): String = remember(symbol) { symbolLabel(symbol)?.let { " ($it)" }.orEmpty() }
+internal fun rememberEditorKeys(): EditorKeys = remember { EditorKeys() }
 
 private fun shortcutGroups(): List<ShortcutGroup> {
+	val layout = EditorKeys()
+	fun shortcuts(vararg keys: Char): List<ShortcutInput> = keys(*keys.map(layout::label).toTypedArray())
 	val action = if (DesktopHelper.isMac) "Cmd" else "Ctrl"
 	val playback = ShortcutGroup(
 		"Playback",
 		listOf(
 			Shortcut("Play or pause", keys("Space")),
-			Shortcut("Play backward or forward, again to speed up", keys("J", "L")),
+			Shortcut("Play backward or forward, again to speed up", shortcuts('J', 'L')),
 			Shortcut("Step one tick", keys("Left", "Right")),
 			Shortcut("Step one second", keys("Shift", "Left", "Right")),
 			Shortcut("Jump to the previous or next edit", keys("Up", "Down")),
@@ -77,42 +83,42 @@ private fun shortcutGroups(): List<ShortcutGroup> {
 	)
 	val timeline = ShortcutGroup(
 		"Timeline",
-		listOfNotNull(
-			Shortcut("Split at the playhead", keys("S")),
-			Shortcut("Blade tool", keys("B")),
-			Shortcut("Select tool", keys("A")),
-			Shortcut("Trim the start or end to the playhead", keys("Q", "W")),
-			Shortcut("Set the export in or out point", keys("Shift", "I", "O")),
-			Shortcut("Clear the export in and out points", keys("Shift", "X")),
+		listOf(
+			Shortcut("Split at the playhead", shortcuts('S')),
+			Shortcut("Blade tool", shortcuts('B')),
+			Shortcut("Select tool", shortcuts('A')),
+			Shortcut("Trim the start or end to the playhead", shortcuts('Q', 'W')),
+			Shortcut("Set the export in or out point", keys("Shift") + shortcuts('I', 'O')),
+			Shortcut("Clear the export in and out points", keys("Shift") + shortcuts('X')),
 			Shortcut("Delete the selection", keys("Delete")),
-			symbolKeys(InputConstants.KEY_EQUALS, InputConstants.KEY_MINUS)?.let { Shortcut("Zoom in or out", it) },
-			Shortcut("Reset the zoom", symbolKeys(InputConstants.KEY_BACKSLASH) ?: keys("Shift", "Z")),
+			Shortcut("Zoom in or out", shortcuts('=', '-')),
+			Shortcut("Reset the zoom", shortcuts('\\')),
 		),
 	)
 	val editing = ShortcutGroup(
 		"Editing",
 		listOf(
-			Shortcut("Undo", keys(action, "Z")),
-			Shortcut("Redo", keys(action, "Shift", "Z")),
-			Shortcut("Cut, copy or paste", keys(action) + keys("X", "C", "V")),
-			Shortcut("Add a title at the playhead", keys("T")),
-			Shortcut("Export", keys(action, "E")),
+			Shortcut("Undo", keys(action) + shortcuts('Z')),
+			Shortcut("Redo", keys(action, "Shift") + shortcuts('Z')),
+			Shortcut("Cut, copy or paste", keys(action) + shortcuts('X', 'C', 'V')),
+			Shortcut("Add a title at the playhead", shortcuts('T')),
+			Shortcut("Export", keys(action) + shortcuts('E')),
 			Shortcut("Show these shortcuts", keys("?")),
 		),
 	)
 	val camera = ShortcutGroup(
 		"Camera",
 		listOf(
-			Shortcut("Start or stop the free camera", keys("F")),
-			Shortcut("Add a camera keyframe", keys("I")),
-			Shortcut("Jump to the previous or next keyframe", symbolKeys(InputConstants.KEY_LBRACKET, InputConstants.KEY_RBRACKET) ?: keys("Page Up", "Page Down")),
+			Shortcut("Start or stop the free camera", shortcuts('F')),
+			Shortcut("Add a camera keyframe", shortcuts('I')),
+			Shortcut("Jump to the previous or next keyframe", shortcuts('[', ']')),
 			Shortcut("Fly", keys(*flyKeyNames().toTypedArray())),
 			Shortcut("Rise or sink", keys("Space", "Shift")),
 			Shortcut("Fly faster", keys("Ctrl")),
 			Shortcut("Change fly speed", keys("Scroll")),
 			Shortcut("Tilt", keysAt(InputConstants.KEY_Q, InputConstants.KEY_E)),
 			Shortcut("Zoom", keysAt(InputConstants.KEY_Z, InputConstants.KEY_X)),
-			Shortcut("Level the view", keys("R")),
+			Shortcut("Level the view", shortcuts('R')),
 			Shortcut("Free the mouse", keys("Esc")),
 		),
 	)

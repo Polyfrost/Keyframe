@@ -35,6 +35,8 @@ import kotlin.math.roundToInt
 private const val BLACK = 0xFF000000.toInt()
 private const val WHITE = -1
 private const val MARGIN = 8
+private const val GLYPH_SIZE = 8
+private const val SPACE_ADVANCE = 4
 
 internal data class Fit(val x: Int, val y: Int, val width: Int, val height: Int)
 
@@ -61,6 +63,7 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 			Minecraft.getInstance().resourceManager.open(identifier("minecraft", "textures/font/ascii.png")).use(NativeImage::read)
 		}.getOrNull()
 	}
+	private val advances by lazy { lazyFont.value?.let(::glyphAdvances) ?: IntArray(0) }
 	private var image: NativeImage? = null
 	private var texture: GpuTexture? = null
 
@@ -124,32 +127,54 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 		}
 	}
 
+	private fun advance(char: Char): Int = advances.getOrElse(char.code) { SPACE_ADVANCE }
+
+	private fun lineWidth(line: String): Int = line.sumOf(::advance)
+
 	private fun drawLines(image: NativeImage, lines: List<String>) {
 		val font = lazyFont.value ?: return
-		val cell = font.width / 16
+		val cellWidth = font.width / 16
+		val cellHeight = font.height / 16
 		val scale = maxOf(1, image.height / 270)
-		val advance = cell * 3 / 4 * scale
-		val lineHeight = (cell + 2) * scale
-		val panelWidth = minOf(image.width, MARGIN * 2 + lines.maxOf { it.length } * advance)
+		val glyphSize = GLYPH_SIZE * scale
+		val lineHeight = (GLYPH_SIZE + 2) * scale
+		val panelWidth = minOf(image.width, MARGIN * 2 + lines.maxOf(::lineWidth) * scale)
 		val panelHeight = minOf(image.height, MARGIN * 2 + lines.size * lineHeight)
 		image.fillRect(0, image.height - panelHeight, panelWidth, panelHeight, BLACK)
 
 		lines.forEachIndexed { row, line ->
-			line.forEachIndexed { column, char ->
+			var lineX = MARGIN
+			for (char in line) {
 				if (char.code < 256) {
-					val glyphX = char.code % 16 * cell
-					val glyphY = char.code / 16 * cell
-					for (y in 0 until cell) for (x in 0 until cell) {
-						if (font.getPixel(glyphX + x, glyphY + y) ushr 24 == 0) continue
-						for (sy in 0 until scale) for (sx in 0 until scale) {
-							val px = MARGIN + column * advance + x * scale + sx
-							val py = image.height - 1 - (MARGIN + row * lineHeight + y * scale + sy)
-							if (px in 0 until image.width && py in 0 until image.height) image.setPixelABGR(px, py, WHITE)
-						}
+					val glyphX = char.code % 16 * cellWidth
+					val glyphY = char.code / 16 * cellHeight
+					for (y in 0 until glyphSize) for (x in 0 until glyphSize) {
+						val columns = sourceSpan(x, cellWidth, glyphSize)
+						if (sourceSpan(y, cellHeight, glyphSize).none { sy -> columns.any { sx -> font.getPixel(glyphX + sx, glyphY + sy) ushr 24 != 0 } }) continue
+						val px = lineX + x
+						val py = image.height - 1 - (MARGIN + row * lineHeight + y)
+						if (px in 0 until image.width && py in 0 until image.height) image.setPixelABGR(px, py, WHITE)
 					}
 				}
+				lineX += advance(char) * scale
 			}
 		}
+	}
+}
+
+internal fun sourceSpan(pixel: Int, cell: Int, glyphSize: Int): IntRange {
+	val start = pixel * cell / glyphSize
+	return start..maxOf(start, (pixel + 1) * cell / glyphSize - 1)
+}
+
+private fun glyphAdvances(font: NativeImage): IntArray {
+	val cellWidth = font.width / 16
+	val cellHeight = font.height / 16
+	return IntArray(256) { code ->
+		val glyphX = code % 16 * cellWidth
+		val glyphY = code / 16 * cellHeight
+		val last = (cellWidth - 1 downTo 0).firstOrNull { x -> (0 until cellHeight).any { y -> font.getPixel(glyphX + x, glyphY + y) ushr 24 != 0 } }
+		if (last == null) SPACE_ADVANCE else ((last + 1) * GLYPH_SIZE + cellWidth - 1) / cellWidth + 1
 	}
 }
 

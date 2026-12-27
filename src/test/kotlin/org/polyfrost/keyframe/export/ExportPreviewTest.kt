@@ -44,4 +44,17 @@ class ExportPreviewTest {
 	fun statusOmitsTimeLeftWithoutARate() {
 		assertEquals(3, statusLines(0, 100, 0.0, 0.0, 0.0, 0.0, 0.0).size)
 	}
+
+	@Test
+	fun shrunkGlyphsKeepEveryFontPixel() {
+		for (cell in listOf(16, 32, 64)) for (size in listOf(8, 16, 24)) {
+			if (cell >= size) assertEquals((0 until cell).toList(), (0 until size).flatMap { sourceSpan(it, cell, size) }, "$cell to $size")
+		}
+	}
+
+	@Test
+	fun enlargedGlyphsReadOneFontPixel() {
+		assertEquals(listOf(0, 0, 0, 0, 1, 1, 1, 1), (0 until 8).flatMap { sourceSpan(it, 8, 32) })
+		assertEquals(listOf(0, 0, 1, 2, 2, 3), (0 until 6).flatMap { sourceSpan(it, 16, 24) })
+	}
 }

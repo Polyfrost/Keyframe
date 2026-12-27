@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The editor's "Video settings" button is now an "Options" button.
+
 ### Fixed
 
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.
@@ -14,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
 - Recordings no longer save the Simple Voice Chat connection secret.
 - Turning the HUD off for an export now also hides OneConfig HUDs.
+- Opening the editor while in a world now leaves the world first.
+- Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
+- On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 
 ## [1.0.2] - 2026-12-26
 

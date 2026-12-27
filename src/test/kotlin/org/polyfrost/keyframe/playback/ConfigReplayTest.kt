@@ -93,6 +93,18 @@ class ConfigReplayTest {
 	}
 
 	@Test
+	fun editingBackToTheRecordedValueIsKept() {
+		val hits = Properties.simple("comboHits", null, null, 5)
+		val live = LiveConfig(Tree.tree("test.json").put(hits))
+		live.show(code("comboHits", 10))
+		hits.set(12)
+		assertEquals<Any?>(12, live.withLiveValues { hits.get() })
+		hits.set(10)
+		live.restore()
+		assertEquals(10, hits.get())
+	}
+
+	@Test
 	fun restoringBringsBackAListTheRecordingCleared() {
 		val sizes = Properties.simple("sizes", null, null, arrayListOf(1, 2))
 		val live = LiveConfig(Tree.tree("test.json").put(sizes))
@@ -133,5 +145,35 @@ class ConfigReplayTest {
 		live.show(code("on", false))
 		live.restore()
 		assertEquals(true, on.get())
+	}
+
+	@Test
+	fun savingDuringAReplayWritesTheUsersValues() {
+		val hits = Properties.simple("comboHits", null, null, 5)
+		val width = Properties.simple("width", null, null, 1920)
+		val nested = Properties.simple("comboHits", null, null, 5)
+		val live = LiveConfig(Tree.tree("test.json").put(hits, width, Tree.tree("nested").put(nested)))
+		fun saved() = live.withLiveValues { listOf<Any?>(hits.get(), width.get(), nested.get()) }
+		live.show(code("comboHits", 10))
+		width.set(1280)
+		assertEquals(listOf<Any?>(5, 1280, 5), saved())
+		assertEquals(10, hits.get())
+		hits.set(12)
+		assertEquals(listOf<Any?>(12, 1280, 5), saved())
+		live.show(code("comboHits", 15))
+		assertEquals(listOf<Any?>(12, 1280, 5), saved())
+		assertEquals(15, hits.get())
+	}
+
+	@Test
+	fun savingDuringAReplayLeavesFieldsWrittenInPlaceAsRecorded() {
+		val fields = Fields()
+		val tree = Tree.tree("test.json").put(Properties.field<Any>(null, null, Fields::class.java.getDeclaredField("names"), fields))
+		val live = LiveConfig(tree)
+		live.show(code("names", arrayListOf("recorded")))
+		repeat(2) {
+			assertEquals(listOf("mine"), live.withLiveValues { fields.names.toList() })
+			assertEquals(listOf("recorded"), fields.names)
+		}
 	}
 }

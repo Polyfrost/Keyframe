@@ -978,11 +978,14 @@ internal class GpuBuffer(private val size: Int) {
 
 internal object CommandEncoder {
 	private fun readFrom(source: GpuTexture, read: () -> Unit) {
-		if (source.framebuffer < 0) return read()
+		if (source.framebuffer < 0 && source.id < 0) return read()
 		val previous = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING)
-		GLX.bindFramebuffer(GLX.GL_FRAMEBUFFER, source.framebuffer)
+		val temporary = if (source.framebuffer < 0) GL30.glGenFramebuffers() else 0
+		GLX.bindFramebuffer(GLX.GL_FRAMEBUFFER, if (temporary != 0) temporary else source.framebuffer)
+		if (temporary != 0) GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, source.id, 0)
 		read()
 		GLX.bindFramebuffer(GLX.GL_FRAMEBUFFER, previous)
+		if (temporary != 0) GL30.glDeleteFramebuffers(temporary)
 	}
 
 	fun copyTextureToBuffer(texture: GpuTexture, buffer: GpuBuffer, offset: Int, callback: Runnable, mip: Int) {

@@ -17,20 +17,49 @@ private fun keys(vararg labels: String): List<ShortcutInput> = labels.map { Shor
 
 private fun keysAt(vararg positions: Int): List<ShortcutInput> = positions.map { ShortcutInput.Key(OneConfigKeybind.keyName(it)) }
 
+private fun symbolKeys(vararg symbols: Int): List<ShortcutInput>? =
+	symbols.map { ShortcutInput.Key(symbolLabel(it) ?: return null) }
+
 internal fun flyKeyNames(): List<String> =
 	listOf(InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D).map(OneConfigKeybind::keyName)
 
-@Composable
-internal fun keyLabel(key: Int): String = remember(key) { OneConfigKeybind.keyName(key) }
+private val SYMBOLS = mapOf(
+	',' to InputConstants.KEY_COMMA,
+	'.' to InputConstants.KEY_PERIOD,
+	'[' to InputConstants.KEY_LBRACKET,
+	']' to InputConstants.KEY_RBRACKET,
+	'-' to InputConstants.KEY_MINUS,
+	'=' to InputConstants.KEY_EQUALS,
+	'\\' to InputConstants.KEY_BACKSLASH,
+)
+
+private val PRINTING_KEYS = (InputConstants.KEY_A..InputConstants.KEY_Z) + (InputConstants.KEY_1..InputConstants.KEY_9) + SYMBOLS.values +
+	listOf(InputConstants.KEY_0, InputConstants.KEY_SEMICOLON, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_SLASH, InputConstants.KEY_GRAVE)
 
 internal fun printedKey(key: Int, name: String = OneConfigKeybind.keyName(key)): Int {
 	val char = name.singleOrNull() ?: return key
 	return when {
 		char in 'A'..'Z' -> InputConstants.KEY_A + (char - 'A')
+		char in SYMBOLS -> SYMBOLS.getValue(char)
 		key in InputConstants.KEY_A..InputConstants.KEY_Z && char.code < 128 -> InputConstants.UNKNOWN.value
 		else -> key
 	}
 }
+
+internal fun symbolLabel(symbol: Int, nameOf: (Int) -> String = OneConfigKeybind::keyName): String? {
+	val printed = SYMBOLS.entries.first { it.value == symbol }.key.toString()
+	if (PRINTING_KEYS.any { nameOf(it) == printed }) return printed
+	return nameOf(symbol).takeIf { printedKey(symbol, it) == symbol }
+}
+
+@Composable
+internal fun rememberSymbolLabels(first: Int, second: Int, fallback: String): String = remember(first, second) {
+	val labels = listOfNotNull(symbolLabel(first), symbolLabel(second))
+	if (labels.size == 2) labels.joinToString(" and ") else fallback
+}
+
+@Composable
+internal fun rememberSymbolHint(symbol: Int): String = remember(symbol) { symbolLabel(symbol)?.let { " ($it)" }.orEmpty() }
 
 private fun shortcutGroups(): List<ShortcutGroup> {
 	val action = if (DesktopHelper.isMac) "Cmd" else "Ctrl"
@@ -46,7 +75,7 @@ private fun shortcutGroups(): List<ShortcutGroup> {
 	)
 	val timeline = ShortcutGroup(
 		"Timeline",
-		listOf(
+		listOfNotNull(
 			Shortcut("Split at the playhead", keys("S")),
 			Shortcut("Blade tool", keys("B")),
 			Shortcut("Select tool", keys("A")),
@@ -54,8 +83,8 @@ private fun shortcutGroups(): List<ShortcutGroup> {
 			Shortcut("Set the export in or out point", keys("Shift", "I", "O")),
 			Shortcut("Clear the export in and out points", keys("Shift", "X")),
 			Shortcut("Delete the selection", keys("Delete")),
-			Shortcut("Zoom in or out", keysAt(InputConstants.KEY_EQUALS, InputConstants.KEY_MINUS)),
-			Shortcut("Reset the zoom", keysAt(InputConstants.KEY_BACKSLASH)),
+			symbolKeys(InputConstants.KEY_EQUALS, InputConstants.KEY_MINUS)?.let { Shortcut("Zoom in or out", it) },
+			Shortcut("Reset the zoom", symbolKeys(InputConstants.KEY_BACKSLASH) ?: keys("Shift", "Z")),
 		),
 	)
 	val editing = ShortcutGroup(
@@ -74,7 +103,7 @@ private fun shortcutGroups(): List<ShortcutGroup> {
 		listOf(
 			Shortcut("Start or stop the free camera", keys("F")),
 			Shortcut("Add a camera keyframe", keys("I")),
-			Shortcut("Jump to the previous or next keyframe", keysAt(InputConstants.KEY_LBRACKET, InputConstants.KEY_RBRACKET)),
+			Shortcut("Jump to the previous or next keyframe", symbolKeys(InputConstants.KEY_LBRACKET, InputConstants.KEY_RBRACKET) ?: keys("Page Up", "Page Down")),
 			Shortcut("Fly", keys(*flyKeyNames().toTypedArray())),
 			Shortcut("Rise or sink", keys("Space", "Shift")),
 			Shortcut("Fly faster", keys("Ctrl")),

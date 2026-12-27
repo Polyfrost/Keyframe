@@ -46,31 +46,31 @@ internal fun pixelInsets(size: Float, radius: Float): IntArray {
 }
 
 class RecordingHud : Hud("keyframe_recording.json", "Recording", Category.INFO) {
-	@Text(title = "Text")
+	@Text(title = "keyframe.hud.recording.text")
 	var text = "Recording"
 
-	@Switch(title = "Show dot")
+	@Switch(title = "keyframe.hud.recording.show-circle")
 	var showCircle = true
 
-	@Slider(title = "Dot size", min = 2f, max = 24f, step = 1f)
+	@Slider(title = "keyframe.hud.recording.circle-size", min = 2f, max = 24f, step = 1f)
 	var circleSize = 7f
 
-	@Slider(title = "Corner radius", min = 0f, max = 12f, step = 0.5f)
+	@Slider(title = "keyframe.hud.recording.circle-radius", min = 0f, max = 12f, step = 0.5f)
 	var circleRadius = 3.5f
 
-	@Color(title = "Dot color")
+	@Color(title = "keyframe.hud.recording.circle-color")
 	var circleColor = PolyColor(0xFFFF5555.toInt())
 
-	@Switch(title = "Blink")
+	@Switch(title = "keyframe.hud.recording.blink")
 	var blink = false
 
-	@Slider(title = "Glow", min = 0f, max = 12f, step = 0.5f)
+	@Slider(title = "keyframe.hud.recording.glow", min = 0f, max = 12f, step = 0.5f)
 	var glow = 0f
 
-	@Switch(title = "Pixelated")
+	@Switch(title = "keyframe.hud.recording.pixelated")
 	var pixelated = false
 
-	@Slider(title = "Gap", min = 0f, max = 12f, step = 0.5f)
+	@Slider(title = "keyframe.hud.recording.gap", min = 0f, max = 12f, step = 0.5f)
 	var gap = 3f
 
 	private data class Look(val text: String, val size: Float, val radius: Float, val color: PolyColor, val gap: Float, val glow: Float, val pixelated: Boolean)

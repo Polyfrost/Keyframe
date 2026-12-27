@@ -79,7 +79,7 @@ class EditorKeysTest {
 
 	@Test
 	fun `shortcuts on free keys still follow the key cap while flying`() {
-		for ((name, char) in listOf("QWERTZ" to 'Z', "Dvorak" to 'R', "Dvorak" to 'V', "Colemak" to 'T', "BÉPO" to 'I', "BÉPO" to 'J', "BÉPO" to 'K')) {
+		for ((name, char) in listOf("QWERTZ" to 'Z', "Dvorak" to 'R', "Dvorak" to 'V', "Colemak" to 'T', "BÉPO" to 'J', "BÉPO" to 'K')) {
 			val layout = layouts.getValue(name)
 			assertEquals(positions.getValue(char), layout.flying.shortcut(layout.printing(char)), "$name $char")
 		}

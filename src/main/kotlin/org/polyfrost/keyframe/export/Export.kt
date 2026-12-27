@@ -101,7 +101,7 @@ internal fun frameNanos(frame: Long, fps: Int): Long = frame * NANOS_PER_SECOND 
 internal fun audioSamples(frame: Long, fps: Int): Int =
 	((frame + 1) * AUDIO_SAMPLE_RATE / fps - frame * AUDIO_SAMPLE_RATE / fps).toInt()
 
-internal fun preRollFrames(startTick: Int, fps: Int): Int = minOf(startTick, MAX_PRE_ROLL_TICKS) * fps / 20
+internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps / 20
 
 private val HOME = System.getProperty("user.home").orEmpty().trimEnd('/', '\\')
 
@@ -142,7 +142,7 @@ object Export {
 	@JvmStatic
 	fun guiScale(guiScale: Int, height: Int): Int = if (session == null) guiScale else normalizedGuiScale(guiScale, height, screenHeight)
 
-	fun start(settings: ExportSettings, totalFrames: Int, startTick: Int) {
+	fun start(settings: ExportSettings, totalFrames: Int, preRollTicks: Int) {
 		val problem = if (busy) "an export is already running" else problem(settings, totalFrames)
 		if (problem != null) {
 			report("Export failed: $problem")
@@ -162,7 +162,7 @@ object Export {
 			try {
 				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
 				Files.createDirectories(settings.outputDir)
-				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, startTick, ffmpeg, nv12)
+				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, preRollTicks, ffmpeg, nv12)
 				mc.execute { begin(session) }
 			} catch (e: Exception) {
 				mc.execute { nv12?.close() }
@@ -721,7 +721,7 @@ object Export {
 		var data: ByteBuffer? = null
 	}
 
-	private class Session(val settings: ExportSettings, val totalFrames: Int, startTick: Int, val ffmpeg: Path, val nv12: Nv12Converter?) {
+	private class Session(val settings: ExportSettings, val totalFrames: Int, preRollTicks: Int, val ffmpeg: Path, val nv12: Nv12Converter?) {
 		private val stem = settings.outputDir.resolve("keyframe-${Util.getFilenameFormattedDateTime()}").toString()
 		val video: Path = Path.of("$stem.tmp.mkv")
 		val pcm: Path = Path.of("$stem.tmp.pcm")
@@ -747,7 +747,7 @@ object Export {
 
 		val schedule = TickSchedule(settings.renderFps)
 		val renderFrames = totalFrames * settings.blurSamples
-		val firstFrame = -preRollFrames(startTick, settings.renderFps)
+		val firstFrame = -preRollFrames(preRollTicks, settings.renderFps)
 		var frame = firstFrame
 		var pendingTicks = 0
 		var origin = 0L

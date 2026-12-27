@@ -691,7 +691,7 @@ abstract class KeyframeCore {
 		if (!session.handedOff) {
 			session.handedOff = true
 			val ticks = session.clip.end - session.clip.start
-			Export.start(session.export!!, exportFrames(ticks, session.export.fps, session.export.speed), session.clip.start)
+			Export.start(session.export!!, exportFrames(ticks, session.export.fps, session.export.speed), maxOf(session.clip.start - session.tick, 0))
 		}
 		if (Export.ticking) {
 			session.exporting = true

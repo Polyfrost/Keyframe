@@ -12,7 +12,7 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.gui.Gui
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.ReceivingLevelScreen
-import net.minecraft.client.gui.screen.menu.options.VideoOptionsScreen
+import net.minecraft.client.gui.screens.options.OptionsScreen
 import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.render.Window
 import com.mojang.renderpearl.api.pipeline.RenderTarget
@@ -44,7 +44,7 @@ import java.nio.file.Path
 import java.util.UUID
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.options.VideoSettingsScreen
+import net.minecraft.client.gui.screens.options.OptionsScreen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.util.TimeSource
@@ -376,7 +376,11 @@ internal fun Screen.resize(width: Int, height: Int) = resize(Minecraft.getInstan
 internal val SoundInstance.identifier get() = location
 *///?}
 
-internal fun videoOptionsScreen(parent: Screen): Screen = Minecraft.getInstance().let { VideoSettingsScreen(parent, it, it.options) }
+//? if >=26.1 <26.3 {
+/*internal fun optionsScreen(parent: Screen): Screen = OptionsScreen(parent, Minecraft.getInstance().options, false)
+*///?} else {
+internal fun optionsScreen(parent: Screen): Screen = OptionsScreen(parent, Minecraft.getInstance().options)
+//?}
 
 internal var Minecraft.profilerChart: Boolean
 	get() = debugOverlay.showProfilerChart()
@@ -732,9 +736,7 @@ internal fun Minecraft.hasAltDown() = Screen.isAltDown()
 
 internal fun Minecraft.hasShiftDown() = Screen.hasShiftDown()
 
-internal fun videoOptionsScreen(parent: Screen): Screen =
-	(if (FabricLoader.getInstance().isModLoaded("polyplus")) null else ArgentumCompat.videoOptionsScreen(parent))
-		?: VideoOptionsScreen(parent, Minecraft.getInstance().options)
+internal fun optionsScreen(parent: Screen): Screen = OptionsScreen(parent, Minecraft.getInstance().options)
 
 internal fun Gui.screen(): Screen? = Minecraft.getInstance().screen
 
@@ -1113,8 +1115,6 @@ object ArgentumCompat {
 			}
 		}
 	}
-
-	fun videoOptionsScreen(parent: Screen): Screen? = linked { dev.rdh.argentum.impl.gui.VideoOptionsScreen(parent) }
 
 	private fun worldRenderer(renderer: LevelRenderer) = (renderer as WorldRendererExtension).`argentum$getWorldRenderer`()
 

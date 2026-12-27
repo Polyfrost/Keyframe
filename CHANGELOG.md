@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
 - Recordings no longer save the Simple Voice Chat connection secret.
+- Turning the HUD off for an export now also hides OneConfig HUDs.
 
 ## [1.0.2] - 2026-12-26
 

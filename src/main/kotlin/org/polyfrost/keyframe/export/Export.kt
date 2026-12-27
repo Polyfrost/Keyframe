@@ -43,7 +43,9 @@ import org.polyfrost.keyframe.compat.colorTexture
 *///?}
 //? if <26.2 {
 /*import org.polyfrost.keyframe.compat.hud
+import org.polyfrost.keyframe.compat.isHidden
 import org.polyfrost.keyframe.compat.mainRenderTarget
+import org.polyfrost.keyframe.compat.toggle
 *///?}
 //? if >=1.21.1 <1.21.11 {
 /*import org.polyfrost.keyframe.compat.init
@@ -324,6 +326,23 @@ object Export {
 
 	@JvmStatic
 	fun renderHud(): Boolean = FreeCamera.current == null && (session?.settings?.hud ?: (!Keyframe.previewing || KeyframeConfig.hud))
+
+	private var hidingHud = false
+
+	@JvmStatic
+	fun hideHud() {
+		val hud = Minecraft.getInstance().gui.hud
+		if (hidingHud || renderHud() || hud.isHidden) return
+		hud.toggle()
+		hidingHud = true
+	}
+
+	@JvmStatic
+	fun restoreHud() {
+		if (!hidingHud) return
+		hidingHud = false
+		Minecraft.getInstance().gui.hud.toggle()
+	}
 
 	@JvmStatic
 	fun renderHand(): Boolean = FreeCamera.current == null && (session?.settings?.hand ?: (!Keyframe.previewing || KeyframeConfig.hand))

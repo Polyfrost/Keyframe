@@ -26,10 +26,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 //? if <1.21.11
 /*import org.polyfrost.keyframe.export.PreviewTexture;*/
-//? if >=26.2 || <1.21.11 {
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-//?}
 
 //? if >=26.2 {
 @Mixin(Gui.class)
@@ -44,6 +42,24 @@ abstract class Mixin_Gui_Editor {
 
 	//?}
 	//? if >=26.2 {
+	// OneConfig's prepareHud runs at this call and reads the hidden flag, so this has to run first
+	@Inject(
+		method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"),
+		order = 900
+	)
+	private void keyframe$hideHud(CallbackInfo ci) {
+		Export.hideHud();
+	}
+
+	@Inject(
+		method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", shift = At.Shift.AFTER)
+	)
+	private void keyframe$restoreHud(CallbackInfo ci) {
+		Export.restoreHud();
+	}
+
 	@WrapOperation(
 		method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
@@ -61,7 +77,25 @@ abstract class Mixin_Gui_Editor {
 		});
 	}
 	//?} else {
-	/*@WrapOperation(
+	/*// OneConfig's prepareHud runs at this call and reads the hidden flag, so this has to run first
+	@Inject(
+		method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"),
+		order = 900
+	)
+	private void keyframe$hideHud(CallbackInfo ci) {
+		Export.hideHud();
+	}
+
+	@Inject(
+		method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER)
+	)
+	private void keyframe$restoreHud(CallbackInfo ci) {
+		Export.restoreHud();
+	}
+
+	@WrapOperation(
 		method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
 	)

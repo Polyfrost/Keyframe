@@ -93,6 +93,7 @@ object Keyframe : KeyframeCore() {
 	private val BLOCKED_TYPES by lazy {
 		setOf(
 			CommonPacketTypes.CLIENTBOUND_RESOURCE_PACK_PUSH,
+			CommonPacketTypes.CLIENTBOUND_RESOURCE_PACK_POP,
 			CommonPacketTypes.CLIENTBOUND_DISCONNECT,
 			CommonPacketTypes.CLIENTBOUND_TRANSFER,
 			CookiePacketTypes.CLIENTBOUND_COOKIE_REQUEST,

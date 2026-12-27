@@ -213,6 +213,7 @@ object Recorder {
 			worldDue = false
 		}
 		val id = packetId(frame)
+		if (id >= 0 && Keyframe.skipsFrame(frame, id)) return
 		if (id >= 0) {
 			if (Keyframe.latestPlay[id]) synchronized(recordedLatest) {
 				recordedLatest.remove(id)

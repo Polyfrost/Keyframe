@@ -42,6 +42,11 @@ class PrintedKeyTest {
 	}
 
 	@Test
+	fun `numpad keys keep their own function`() {
+		assertEquals(InputConstants.KEY_NUMPADEQUALS, printedKey(InputConstants.KEY_NUMPADEQUALS, "="))
+	}
+
+	@Test
 	fun `BEPO brackets have no key of their own`() {
 		val names = mapOf(InputConstants.KEY_LBRACKET to "Z", InputConstants.KEY_RBRACKET to "W", InputConstants.KEY_G to ",", InputConstants.KEY_V to ".")
 		val nameOf = { key: Int -> names[key] ?: "?" }

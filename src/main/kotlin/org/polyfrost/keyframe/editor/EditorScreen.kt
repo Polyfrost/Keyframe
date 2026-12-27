@@ -313,8 +313,13 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 				Editor.releaseMouse()
 				return true
 			}
-			if (printed == InputConstants.KEY_R) {
+			if (printed == InputConstants.KEY_R || Editor.steering && key == InputConstants.KEY_R) {
 				FreeCamera.resetLens()
+				return true
+			}
+			// Colemak prints F and R on keys that fly, so their positions work too while steering
+			if (Editor.steering && key == InputConstants.KEY_F) {
+				Editor.toggleFlying()
 				return true
 			}
 		}
@@ -352,8 +357,10 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_I -> if (shift) Editor.markIn() else Editor.addCameraKey()
 			InputConstants.KEY_O -> if (shift) Editor.markOut() else return false
 			InputConstants.KEY_X -> if (shift) Editor.clearRange() else return false
-			InputConstants.KEY_LBRACKET, InputConstants.KEY_PAGEUP -> Editor.previousKey()
-			InputConstants.KEY_RBRACKET, InputConstants.KEY_PAGEDOWN -> Editor.nextKey()
+			InputConstants.KEY_LBRACKET -> Editor.previousKey()
+			InputConstants.KEY_RBRACKET -> Editor.nextKey()
+			InputConstants.KEY_PAGEUP -> if (bracketsPrinted()) return false else Editor.previousKey()
+			InputConstants.KEY_PAGEDOWN -> if (bracketsPrinted()) return false else Editor.nextKey()
 			InputConstants.KEY_C, InputConstants.KEY_B -> Editor.blade = true
 			InputConstants.KEY_V, InputConstants.KEY_A -> Editor.blade = false
 			InputConstants.KEY_Q -> Editor.trimToPlayhead(atEnd = false)

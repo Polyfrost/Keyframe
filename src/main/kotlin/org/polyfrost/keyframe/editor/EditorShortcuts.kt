@@ -37,7 +37,7 @@ private val PRINTING_KEYS = (InputConstants.KEY_A..InputConstants.KEY_Z) + (Inpu
 	listOf(InputConstants.KEY_0, InputConstants.KEY_SEMICOLON, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_SLASH, InputConstants.KEY_GRAVE)
 
 internal fun printedKey(key: Int, name: String = OneConfigKeybind.keyName(key)): Int {
-	val char = name.singleOrNull() ?: return key
+	val char = name.singleOrNull()?.takeIf { key in PRINTING_KEYS } ?: return key
 	return when {
 		char in 'A'..'Z' -> InputConstants.KEY_A + (char - 'A')
 		char in SYMBOLS -> SYMBOLS.getValue(char)
@@ -51,6 +51,8 @@ internal fun symbolLabel(symbol: Int, nameOf: (Int) -> String = OneConfigKeybind
 	if (PRINTING_KEYS.any { nameOf(it) == printed }) return printed
 	return nameOf(symbol).takeIf { printedKey(symbol, it) == symbol }
 }
+
+internal fun bracketsPrinted(): Boolean = symbolLabel(InputConstants.KEY_LBRACKET) != null && symbolLabel(InputConstants.KEY_RBRACKET) != null
 
 @Composable
 internal fun rememberSymbolLabels(first: Int, second: Int, fallback: String): String = remember(first, second) {

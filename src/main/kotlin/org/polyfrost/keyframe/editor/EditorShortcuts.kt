@@ -20,7 +20,7 @@ private fun keysAt(vararg positions: Int): List<ShortcutInput> = positions.map {
 internal fun flyKeyNames(): List<String> =
 	listOf(InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D).map(OneConfigKeybind::keyName)
 
-private val SHORTCUT_KEYS = ('A'..'Z').associateWith { InputConstants.KEY_A + (it - 'A') } + mapOf(
+private val SHORTCUT_KEYS = "ABCEFIJKLMOQRSTVWXYZ".associateWith { InputConstants.KEY_A + (it - 'A') } + mapOf(
 	',' to InputConstants.KEY_COMMA,
 	'.' to InputConstants.KEY_PERIOD,
 	'[' to InputConstants.KEY_LBRACKET,
@@ -30,16 +30,16 @@ private val SHORTCUT_KEYS = ('A'..'Z').associateWith { InputConstants.KEY_A + (i
 	'\\' to InputConstants.KEY_BACKSLASH,
 )
 
-internal val PRINTING_KEYS = SHORTCUT_KEYS.values + (InputConstants.KEY_1..InputConstants.KEY_9) +
+internal val PRINTING_KEYS = (InputConstants.KEY_A..InputConstants.KEY_Z).toSet() + SHORTCUT_KEYS.values + (InputConstants.KEY_1..InputConstants.KEY_9) +
 	listOf(InputConstants.KEY_0, InputConstants.KEY_SEMICOLON, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_SLASH, InputConstants.KEY_GRAVE)
 
-/** Finds the key for each US shortcut on the current layout, so that every shortcut has exactly one key. */
-internal class EditorKeys(private val nameOf: (Int) -> String = OneConfigKeybind::keyName) {
+/** Finds the key for each US shortcut on the current layout. Shortcuts that end up on a [taken] key have no key. */
+internal class EditorKeys(private val taken: Set<Int> = emptySet(), private val nameOf: (Int) -> String = OneConfigKeybind::keyName) {
 	private val shortcuts = HashMap<Int, Int>()
 	private val positions = HashMap<Int, Int>()
 
 	init {
-		for (key in PRINTING_KEYS) {
+		for (key in PRINTING_KEYS - taken) {
 			val shortcut = SHORTCUT_KEYS[nameOf(key).singleOrNull()] ?: continue
 			if (positions.putIfAbsent(shortcut, key) == null) shortcuts[key] = shortcut
 		}
@@ -52,15 +52,13 @@ internal class EditorKeys(private val nameOf: (Int) -> String = OneConfigKeybind
 		}
 	}
 
-	fun shortcut(key: Int): Int = shortcuts[key] ?: if (key in PRINTING_KEYS) InputConstants.UNKNOWN.value else key
-
-	/** While [taken] keys do something else, a shortcut printed on one of them is on its US position. */
-	fun shortcut(key: Int, taken: Set<Int>): Int = if (key !in taken && positions[key] in taken) key else shortcut(key)
+	fun shortcut(key: Int): Int? = if (key in taken) null else shortcuts[key] ?: key.takeIf { it !in PRINTING_KEYS }
 
 	fun label(shortcut: Char): String {
 		val key = SHORTCUT_KEYS.getValue(shortcut)
 		val position = positions.getValue(key)
-		return if (shortcut.isLetter() && position == key) shortcut.toString() else nameOf(position)
+		val name = nameOf(position)
+		return if (shortcut.isLetter() && position == key && name.singleOrNull() !in 'A'..'Z') shortcut.toString() else name
 	}
 }
 

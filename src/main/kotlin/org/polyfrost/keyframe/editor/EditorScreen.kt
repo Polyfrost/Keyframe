@@ -306,8 +306,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			Editor.menu = null
 			if (key == InputConstants.KEY_ESCAPE) return true
 		}
-		val keys = EditorKeys()
-		val printed = if (Editor.flying && Editor.steering) keys.shortcut(key, FLY_INPUTS.keys) else keys.shortcut(key)
+		val printed = EditorKeys(if (Editor.flying && Editor.steering) FLY_INPUTS.keys else emptySet()).shortcut(key)
 		if (Editor.flying) {
 			if (Editor.steering && key in FLY_INPUTS) return false
 			if (key == InputConstants.KEY_ESCAPE) {
@@ -362,7 +361,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> Editor.deleteSelected()
 			InputConstants.KEY_LEFT -> Editor.step(if (shift) -TICKS_PER_SECOND else -1)
 			InputConstants.KEY_RIGHT -> Editor.step(if (shift) TICKS_PER_SECOND else 1)
-			InputConstants.KEY_COMMA -> Editor.step(-1)
+			InputConstants.KEY_COMMA -> if (shift) return false else Editor.step(-1)
 			InputConstants.KEY_PERIOD -> Editor.step(1)
 			InputConstants.KEY_UP -> Editor.previousEdit()
 			InputConstants.KEY_DOWN -> Editor.nextEdit()
@@ -777,10 +776,12 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 			}
 			Crossfade(message, animationSpec = tween(FADE_MILLIS)) { if (it != null) PreviewMessage(it) }
 			val flyKeys = remember { flyKeyNames().joinToString("") }
+			val exitKey = remember { EditorKeys().label('F') }
+			val addKey = remember { EditorKeys(FLY_INPUTS.keys).label('I') }
 			AnimatedVisibility(Editor.flying, Modifier.align(Alignment.BottomCenter).padding(8.dp), fadeIn(tween(FADE_MILLIS)), fadeOut(tween(FADE_MILLIS))) {
 				PreviewMessage(
-					if (!Editor.steering) "Click the preview to keep flying. F exits the free camera"
-					else "%s to fly, mouse to look, scroll for speed (%.1f blocks/s)\nI adds a keyframe · ? shows all keys · Esc frees the mouse".format(flyKeys, Editor.flySpeed),
+					if (!Editor.steering) "Click the preview to keep flying. $exitKey exits the free camera"
+					else "%s to fly, mouse to look, scroll for speed (%.1f blocks/s)\n%s adds a keyframe · ? shows all keys · Esc frees the mouse".format(flyKeys, Editor.flySpeed, addKey),
 				)
 			}
 		}

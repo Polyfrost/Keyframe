@@ -152,6 +152,15 @@ internal data class Snapshot(
 	val effects: ScreenEffects? = null,
 ) {
 	fun has(flag: Int) = flags and flag != 0
+
+	fun atRest() = copy(
+		xBobO = xBob,
+		yBobO = yBob,
+		oldSwingAnimation = swingAnimation,
+		oMainHandHeight = mainHandHeight,
+		oOffHandHeight = offHandHeight,
+		effects = effects?.run { copy(oPortalIntensity = portalIntensity, spinningTime = spinningTime + spinningSpeed, spinningSpeed = 0f) },
+	)
 }
 
 interface Timed {
@@ -395,15 +404,15 @@ abstract class PuppetCore {
 		return if (dx * dx + dy * dy + dz * dz > SNAP_DISTANCE_SQR) snapshot else previous
 	}
 
-	// The world keeps ticking after the last record, and each tick would replay the move between the last two snapshots.
-	fun holdPosition() {
+	// A snapshot's move plays for one tick only. The world can tick again without a new one, and one tick can record two.
+	fun startTick() {
+		snapshot = snapshot?.atRest()
 		previous = snapshot
 	}
 
 	fun onSnapshot(record: ReplayRecord) {
 		try {
 			val snapshot = decodeSnapshot(record.payload)
-			previous = this.snapshot
 			this.snapshot = snapshot
 			for (change in snapshot.slots) {
 				pendingSlots[change.slot] = change.stack
@@ -421,7 +430,7 @@ abstract class PuppetCore {
 		if (Keyframe.rolling) return
 		val camera = camera ?: return
 		val player = Minecraft.getInstance().player ?: return
-		val sample = camera.at(Keyframe.tick + deltaTracker.getGameTimeDeltaPartialTick(true).toDouble()) ?: return
+		val sample = camera.at(Keyframe.recordedTime(deltaTracker.getGameTimeDeltaPartialTick(true))) ?: return
 		applySample(player, sample)
 	}
 

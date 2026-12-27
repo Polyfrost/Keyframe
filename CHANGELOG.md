@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
 - Exported clips no longer lose their start and jitter at the end when the world loads slowly, for example with shaders.
+- The player and camera no longer jump back and forth after moving the playhead, or when an export runs out of recording.
 
 ## [1.0.2] - 2026-12-26
 

@@ -342,6 +342,9 @@ abstract class KeyframeCore {
 		return session.tick + partialTick.toDouble()
 	}
 
+	/** Where the recorded camera and cursor are. A tick's samples run up to the next tick, and stay there until it is read. */
+	fun recordedTime(partialTick: Float): Double = tick + if (session?.resting == true) 1.0 else partialTick.toDouble()
+
 	val previewing: Boolean
 		get() = session?.preview == true
 
@@ -670,6 +673,9 @@ abstract class KeyframeCore {
 	}
 
 	private fun pump(session: Session) {
+		// A paused world stays in the middle of its tick.
+		if (!Minecraft.getInstance().isPaused) session.resting = true
+		Puppet.startTick()
 		if (Minecraft.getInstance().gui.overlay() != null) return
 		Voice.pump(session.preview && !session.playing)
 		if (Minecraft.getInstance().level == null) session.connection.tick()
@@ -701,7 +707,7 @@ abstract class KeyframeCore {
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
-			if (session.export == null) stop() else Puppet.holdPosition()
+			if (session.export == null) stop()
 			return
 		}
 		advance(session)
@@ -742,6 +748,8 @@ abstract class KeyframeCore {
 
 	private fun advanceRecords(session: Session) {
 		session.tick++
+		session.resting = false
+		Puppet.startTick()
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)
@@ -854,6 +862,7 @@ abstract class KeyframeCore {
 		var exporting = false
 		var waitingSince = 0L
 		var frozen = false
+		var resting = false
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false

@@ -60,17 +60,47 @@ class PuppetTest {
 		assertFailsWith<IOException> { decodeSnapshot(payload.copyOf(20)) }
 	}
 
-	@Test
-	fun holdingThePositionStopsTheLastMoveFromRepeating() {
-		val puppet = object : PuppetCore() {
-			override fun playPortalTrigger() = Unit
-			override fun applySample(player: LocalPlayer, sample: CameraSample) = Unit
+	private val puppet = object : PuppetCore() {
+		override fun playPortalTrigger() = Unit
+		override fun applySample(player: LocalPlayer, sample: CameraSample) = Unit
+
+		fun move() = snapshot!!.x - oldPosition(snapshot!!).x
+
+		fun play(vararg xs: Double) {
+			startTick()
+			xs.forEach { onSnapshot(ReplayRecord(ReplayFile.SNAPSHOT, 7, encodeSnapshot(this@PuppetTest.snapshot.copy(x = it)))) }
 		}
-		val moved = snapshot.copy(x = snapshot.x + 0.3)
-		listOf(snapshot, moved).forEach { puppet.onSnapshot(ReplayRecord(ReplayFile.SNAPSHOT, 7, encodeSnapshot(it))) }
-		assertEquals(snapshot.x, puppet.oldPosition(puppet.snapshot!!).x)
-		puppet.holdPosition()
-		assertEquals(moved.x, puppet.oldPosition(puppet.snapshot!!).x)
+	}
+
+	@Test
+	fun aMovePlaysForOneTickOnly() {
+		puppet.play(1.0)
+		puppet.play(1.25)
+		assertEquals(0.25, puppet.move())
+		repeat(3) {
+			puppet.play()
+			assertEquals(0.0, puppet.move())
+			assertEquals(1.25, puppet.snapshot!!.x)
+		}
+		puppet.play(1.5)
+		assertEquals(0.25, puppet.move())
+	}
+
+	@Test
+	fun twoSnapshotsInOneTickKeepItsMove() {
+		puppet.play(1.0)
+		puppet.play(1.25, 1.25)
+		assertEquals(0.25, puppet.move())
+	}
+
+	@Test
+	fun aSnapshotAtRestStartsWhereItsTickEnds() {
+		val rest = snapshot.atRest()
+		assertEquals(snapshot.xBob to snapshot.yBob, rest.xBobO to rest.yBobO)
+		assertEquals(snapshot.swingAnimation, rest.oldSwingAnimation)
+		assertEquals(snapshot.mainHandHeight to snapshot.offHandHeight, rest.oMainHandHeight to rest.oOffHandHeight)
+		assertEquals(ScreenEffects(123456, 0.5f, 0.5f, 830.75f, 0f), rest.effects)
+		assertEquals(rest, rest.atRest())
 	}
 
 	@Test

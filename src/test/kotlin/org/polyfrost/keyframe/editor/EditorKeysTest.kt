@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 private const val US = "ABCDEFGHIJKLMNOPQRSTUVWXYZ,.[]-=\\1234567890;'/`"
 
 class EditorKeysTest {
-	private val positions = US.zip(PRINTING_KEYS.toList()).toMap()
+	private val positions = US.toList().zip(PRINTING_KEYS).toMap()
 
 	private val shortcuts = "ABCEFIJKLMOQRSTVWXYZ,.[]-=\\".map(positions::getValue)
 	private val fly = setOf(InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D, InputConstants.KEY_Q, InputConstants.KEY_E, InputConstants.KEY_Z, InputConstants.KEY_X)

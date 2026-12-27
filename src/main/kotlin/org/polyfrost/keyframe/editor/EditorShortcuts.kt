@@ -33,7 +33,6 @@ private val SHORTCUT_KEYS = "ABCEFIJKLMOQRSTVWXYZ".associateWith { InputConstant
 internal val PRINTING_KEYS = (InputConstants.KEY_A..InputConstants.KEY_Z).toSet() + SHORTCUT_KEYS.values + (InputConstants.KEY_1..InputConstants.KEY_9) +
 	listOf(InputConstants.KEY_0, InputConstants.KEY_SEMICOLON, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_SLASH, InputConstants.KEY_GRAVE)
 
-/** Finds the key for each US shortcut on the current layout. Shortcuts that end up on a [taken] key have no key. */
 internal class EditorKeys(private val taken: Set<Int> = emptySet(), private val nameOf: (Int) -> String = OneConfigKeybind::keyName) {
 	private val shortcuts = HashMap<Int, Int>()
 	private val positions = HashMap<Int, Int>()
@@ -43,7 +42,6 @@ internal class EditorKeys(private val taken: Set<Int> = emptySet(), private val 
 			val shortcut = SHORTCUT_KEYS[nameOf(key).singleOrNull()] ?: continue
 			if (positions.putIfAbsent(shortcut, key) == null) shortcuts[key] = shortcut
 		}
-		// one that no key prints keeps its US position, or moves to where the shortcut printed there would have been
 		val printed = shortcuts.toMap()
 		for (shortcut in SHORTCUT_KEYS.values - positions.keys) {
 			val key = generateSequence(shortcut) { printed[it] }.last()

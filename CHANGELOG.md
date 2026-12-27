@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Server resource packs removed during a recording no longer stay loaded when you watch it back.
+- Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
+- The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
+
 ## [1.0.2] - 2026-12-26
 
 ### Added

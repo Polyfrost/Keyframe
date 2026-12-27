@@ -33,153 +33,153 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@MasterToggle
 	var enabled = true
 
-	@NumberOption(title = "Width", unit = "px", min = 2f, max = 16384f, category = "Export")
+	@NumberOption(title = "keyframe.config.width", unit = "px", min = 2f, max = 16384f, category = "keyframe.config.category.export")
 	var width = 1920
 
-	@NumberOption(title = "Height", unit = "px", min = 2f, max = 16384f, category = "Export")
+	@NumberOption(title = "keyframe.config.height", unit = "px", min = 2f, max = 16384f, category = "keyframe.config.category.export")
 	var height = 1080
 
-	@NumberOption(title = "Frame rate", unit = "fps", min = MIN_FRAME_RATE.toFloat(), max = MAX_FRAME_RATE.toFloat(), category = "Export")
+	@NumberOption(title = "keyframe.config.fps", unit = "fps", min = MIN_FRAME_RATE.toFloat(), max = MAX_FRAME_RATE.toFloat(), category = "keyframe.config.category.export")
 	var fps = 60
 
-	@NumberOption(title = "Keyframe interval", description = "Longest gap between keyframes. Lower seeks faster, higher makes smaller files", unit = "s", min = 0.1f, max = 60f, category = "Export")
+	@NumberOption(title = "keyframe.config.keyframe-interval", description = "keyframe.config.keyframe-interval.description", unit = "s", min = 0.1f, max = 60f, category = "keyframe.config.category.export")
 	var keyframeInterval = 2f
 
-	@Switch(title = "Pick encoder automatically", description = "Uses the fastest encoder that works on this PC with the chosen file type and color format", category = "Export")
+	@Switch(title = "keyframe.config.auto-encoder", description = "keyframe.config.auto-encoder.description", category = "keyframe.config.category.export")
 	var autoEncoder = true
 
 	@Dropdown(
-		title = "Encoder",
-		description = "Encoders that do not work on this PC are hidden",
+		title = "keyframe.config.encoder",
+		description = "keyframe.config.encoder.description",
 		options = ["H.264 (x264)", "HEVC (x265)", "AV1 (SVT-AV1)", "VP9", "H.264 (NVENC)", "HEVC (NVENC)", "AV1 (NVENC)", "H.264 (AMF)", "HEVC (AMF)", "H.264 (Quick Sync)", "HEVC (Quick Sync)", "H.264 (VAAPI)", "HEVC (VAAPI)", "H.264 (VideoToolbox)", "HEVC (VideoToolbox)", "AV1 (VAAPI)", "ProRes", "FFV1"],
-		category = "Export",
+		category = "keyframe.config.category.export",
 	)
 	var encoder = VideoEncoder.X264
 
-	@NumberOption(title = "Quality", description = "Lower is better. The scale depends on the encoder, and ProRes and FFV1 ignore it", min = 0f, max = 63f, category = "Export")
+	@NumberOption(title = "keyframe.config.quality", description = "keyframe.config.quality.description", min = 0f, max = 63f, category = "keyframe.config.category.export")
 	var quality = 18
 
 	@Dropdown(
-		title = "Color format",
-		description = "4:2:0 8-bit plays almost everywhere",
+		title = "keyframe.config.color-format",
+		description = "keyframe.config.color-format.description",
 		options = ["4:2:0 8-bit", "4:2:2 8-bit", "4:4:4 8-bit", "4:2:0 10-bit", "4:2:2 10-bit", "4:4:4 10-bit"],
-		category = "Export",
+		category = "keyframe.config.category.export",
 	)
 	var colorFormat = ColorFormat.YUV420
 
-	@Dropdown(title = "File type", options = ["MP4", "MKV", "MOV", "WebM"], category = "Export")
+	@Dropdown(title = "keyframe.config.container", options = ["MP4", "MKV", "MOV", "WebM"], category = "keyframe.config.category.export")
 	var container = Container.MP4
 
 	@Dropdown(
-		title = "File size",
-		description = "Aims the whole video at a size you can upload. Lower sizes look worse on long videos",
-		options = ["Best quality", "20 MB (Discord)", "50 MB (Nitro Basic)", "100 MB (Boosted Server)", "1 GB (Nitro)"],
-		category = "Export",
+		title = "keyframe.config.size-target",
+		description = "keyframe.config.size-target.description",
+		options = ["keyframe.config.size-target.option.best-quality", "keyframe.config.size-target.option.20-mb-discord", "keyframe.config.size-target.option.50-mb-nitro-basic", "keyframe.config.size-target.option.100-mb-boosted-server", "keyframe.config.size-target.option.1-gb-nitro"],
+		category = "keyframe.config.category.export",
 	)
 	var sizeTarget = SizeTarget.BEST
 
-	@Switch(title = "Motion blur", description = "Blends several rendered frames into each video frame, like a real camera. Exports take longer", category = "Export", subcategory = "Motion blur")
+	@Switch(title = "keyframe.config.motion-blur", description = "keyframe.config.motion-blur.description", category = "keyframe.config.category.export", subcategory = "keyframe.config.category.motion-blur")
 	var motionBlur = false
 
-	@NumberOption(title = "Blur samples", description = "Frames rendered for each video frame. More is smoother but slower to export", min = 2f, max = 32f, category = "Export", subcategory = "Motion blur")
+	@NumberOption(title = "keyframe.config.blur-samples", description = "keyframe.config.blur-samples.description", min = 2f, max = 32f, category = "keyframe.config.category.export", subcategory = "keyframe.config.category.motion-blur")
 	var blurSamples = 8
 
-	@NumberOption(title = "Shutter angle", description = "How much of each frame's motion is blended. 180° looks like film, 360° blurs the most", unit = "°", min = 15f, max = 360f, category = "Export", subcategory = "Motion blur")
+	@NumberOption(title = "keyframe.config.shutter-angle", description = "keyframe.config.shutter-angle.description", unit = "°", min = 15f, max = 360f, category = "keyframe.config.category.export", subcategory = "keyframe.config.category.motion-blur")
 	var shutterAngle = 180
 
-	@Text(title = "Output folder", description = "Empty saves to keyframe/exports", category = "Export")
+	@Text(title = "keyframe.config.output-folder", description = "keyframe.config.output-folder.description", category = "keyframe.config.category.export")
 	var outputFolder = ""
 
-	@Switch(title = "Export game sound", description = "Uses your volume sliders. Music is picked during the export, so it can differ from the recording", category = "Export")
+	@Switch(title = "keyframe.config.audio", description = "keyframe.config.audio.description", category = "keyframe.config.category.export")
 	var audio = true
 
-	@Switch(title = "Show HUD", category = "Export")
+	@Switch(title = "keyframe.config.hud", category = "keyframe.config.category.export")
 	var hud = true
 
-	@Switch(title = "Show hand", category = "Export")
+	@Switch(title = "keyframe.config.hand", category = "keyframe.config.category.export")
 	var hand = true
 
-	@Switch(title = "Scale GUI with resolution", description = "Keeps the HUD the same size it is on your screen when exporting at a higher or lower resolution. Auto GUI scale already does this", category = "Export")
+	@Switch(title = "keyframe.config.normalize-gui-scale", description = "keyframe.config.normalize-gui-scale.description", category = "keyframe.config.category.export")
 	var normalizeGuiScale = true
 
-	@Switch(title = "Show preview while exporting", description = "Off shows only the status text", category = "Export")
+	@Switch(title = "keyframe.config.preview", description = "keyframe.config.preview.description", category = "keyframe.config.category.export")
 	var preview = true
 
-	@Text(title = "Extra ffmpeg arguments", description = "Added after the options above, so they can override them", category = "Export")
+	@Text(title = "keyframe.config.extra-args", description = "keyframe.config.extra-args.description", category = "keyframe.config.category.export")
 	var extraArgs = ""
 
-	@Text(title = "ffmpeg path", description = "Empty uses your system ffmpeg if it can encode on the GPU, and otherwise installs one", category = "Export")
+	@Text(title = "keyframe.config.ffmpeg-path", description = "keyframe.config.ffmpeg-path.description", category = "keyframe.config.category.export")
 	var ffmpegPath = ""
 
-	@Switch(title = "Free camera collision", description = "Stops the free camera from flying through blocks", category = "Editor")
+	@Switch(title = "keyframe.config.free-camera-collision", description = "keyframe.config.free-camera-collision.description", category = "keyframe.config.category.editor")
 	var freeCameraCollision = false
 
-	@Switch(title = "Keep recording through the main menu", description = "Leaving a server doesn't finish the recording, so the main menu and the next server you join end up in the same replay", category = "Recording")
+	@Switch(title = "keyframe.config.record-main-menu", description = "keyframe.config.record-main-menu.description", category = "keyframe.config.category.recording")
 	var recordMainMenu = true
 
-	@Switch(title = "Record voice chat", description = "Saves what you hear and say in Simple Voice Chat and PolyPlus party voice", category = "Recording")
+	@Switch(title = "keyframe.config.record-voice", description = "keyframe.config.record-voice.description", category = "keyframe.config.category.recording")
 	var recordVoice = true
 
-	@Switch(title = "Record microphone", description = "Saves your default microphone as its own track", category = "Recording")
+	@Switch(title = "keyframe.config.record-microphone", description = "keyframe.config.record-microphone.description", category = "keyframe.config.category.recording")
 	var recordMicrophone = false
 
-	@Keybind(title = "Toggle recording", description = "Starts or stops recording. Works on the title screen, where it finishes the recording", category = "Recording")
-	var recordKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F9).name("Toggle recording").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.record-key", description = "keyframe.config.record-key.description", category = "keyframe.config.category.recording")
+	var recordKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F9).name("keyframe.config.record-key").category("Keyframe").inScreens()
 		.action(unlessTyping(Recorder::toggle)).register()
 
-	@Switch(title = "Shadow Replay", description = "Lets you save the last few seconds at any time, even when you are not recording", category = "Shadow Replay")
+	@Switch(title = "keyframe.config.shadow-replay", description = "keyframe.config.shadow-replay.description", category = "keyframe.config.category.shadow-replay")
 	var shadowReplay = true
 
-	@Keybind(title = "Save Shadow Replay", description = "Saves the last few seconds as a clip, using your clip length. Tap twice to save twice as much", category = "Shadow Replay")
-	var saveKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F8).name("Save Shadow Replay").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.save-key", description = "keyframe.config.save-key.description", category = "keyframe.config.category.shadow-replay")
+	var saveKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F8).name("keyframe.config.save-key").category("Keyframe").inScreens()
 		.action(unlessTyping(ShadowReplay::saveLast)).register()
 
-	@Keybind(title = "Save last 15 seconds", description = "Saves the last 15 seconds as a clip, ignoring your clip length", category = "Shadow Replay")
-	var save15Key: OneConfigKeybind = KeybindHelper.builder().name("Save last 15 seconds").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.save15-key", description = "keyframe.config.save15-key.description", category = "keyframe.config.category.shadow-replay")
+	var save15Key: OneConfigKeybind = KeybindHelper.builder().name("keyframe.config.save15-key").category("Keyframe").inScreens()
 		.action(unlessTyping { ShadowReplay.save(15) }).register()
 
-	@Keybind(title = "Save last 30 seconds", description = "Saves the last 30 seconds as a clip, ignoring your clip length", category = "Shadow Replay")
-	var save30Key: OneConfigKeybind = KeybindHelper.builder().name("Save last 30 seconds").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.save30-key", description = "keyframe.config.save30-key.description", category = "keyframe.config.category.shadow-replay")
+	var save30Key: OneConfigKeybind = KeybindHelper.builder().name("keyframe.config.save30-key").category("Keyframe").inScreens()
 		.action(unlessTyping { ShadowReplay.save(30) }).register()
 
-	@Keybind(title = "Pause Shadow Replay", description = "Stops Shadow Replay from keeping the last few seconds. Press again to resume", category = "Shadow Replay")
-	var pauseKey: OneConfigKeybind = KeybindHelper.builder().name("Pause Shadow Replay").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.pause-key", description = "keyframe.config.pause-key.description", category = "keyframe.config.category.shadow-replay")
+	var pauseKey: OneConfigKeybind = KeybindHelper.builder().name("keyframe.config.pause-key").category("Keyframe").inScreens()
 		.action(unlessTyping(ShadowReplay::togglePause)).register()
 
-	@Keybind(title = "Add marker", description = "Adds a marker to the timeline so you can find this moment later", category = "Shadow Replay")
-	var markerKey: OneConfigKeybind = KeybindHelper.builder().name("Add marker").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.marker-key", description = "keyframe.config.marker-key.description", category = "keyframe.config.category.shadow-replay")
+	var markerKey: OneConfigKeybind = KeybindHelper.builder().name("keyframe.config.marker-key").category("Keyframe").inScreens()
 		.action(unlessTyping(ShadowReplay::addMarker)).register()
 
-	@Slider(title = "Clip length", description = "Seconds of gameplay in each clip", min = 5f, max = 120f, step = 5f, category = "Shadow Replay")
+	@Slider(title = "keyframe.config.clip-length", description = "keyframe.config.clip-length.description", min = 5f, max = 120f, step = 5f, category = "keyframe.config.category.shadow-replay")
 	var clipLength = 30
 
-	@Switch(title = "Notify when a clip is saved", category = "Shadow Replay")
+	@Switch(title = "keyframe.config.clip-notifications", category = "keyframe.config.category.shadow-replay")
 	var clipNotifications = true
 
-	@Text(title = "Clips folder", description = "Empty saves to keyframe/clips", category = "Shadow Replay")
+	@Text(title = "keyframe.config.clips-folder", description = "keyframe.config.clips-folder.description", category = "keyframe.config.category.shadow-replay")
 	var clipsFolder = ""
 
-	@Keybind(title = "Save highlight", description = "Keeps the highlight clip Keyframe just offered", category = "Shadow Replay", subcategory = "Highlights")
-	var acceptHighlightKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_Y).name("Save highlight").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.accept-highlight-key", description = "keyframe.config.accept-highlight-key.description", category = "keyframe.config.category.shadow-replay", subcategory = "keyframe.config.category.highlights")
+	var acceptHighlightKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_Y).name("keyframe.config.accept-highlight-key").category("Keyframe").inScreens()
 		.action(unlessTyping(ShadowReplay::acceptOffer)).register()
 
-	@Keybind(title = "Skip highlight", description = "Throws away the highlight clip Keyframe just offered", category = "Shadow Replay", subcategory = "Highlights")
-	var declineHighlightKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_N).name("Skip highlight").category("Keyframe").inScreens()
+	@Keybind(title = "keyframe.config.decline-highlight-key", description = "keyframe.config.decline-highlight-key.description", category = "keyframe.config.category.shadow-replay", subcategory = "keyframe.config.category.highlights")
+	var declineHighlightKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_N).name("keyframe.config.decline-highlight-key").category("Keyframe").inScreens()
 		.action(unlessTyping(ShadowReplay::declineOffer)).register()
 
-	@Slider(title = "Seconds after highlight", description = "How much of each highlight clip comes after the event", min = 0f, max = 15f, step = 1f, category = "Shadow Replay", subcategory = "Highlights")
+	@Slider(title = "keyframe.config.after-highlight", description = "keyframe.config.after-highlight.description", min = 0f, max = 15f, step = 1f, category = "keyframe.config.category.shadow-replay", subcategory = "keyframe.config.category.highlights")
 	var afterHighlight = 3
 
-	@Switch(title = "Clip combos", category = "Shadow Replay", subcategory = "Highlights")
+	@Switch(title = "keyframe.config.clip-combos", category = "keyframe.config.category.shadow-replay", subcategory = "keyframe.config.category.highlights")
 	var clipCombos = true
 
-	@Slider(title = "Combo hits", description = "Hits in a row that count as a combo", min = 3f, max = 20f, step = 1f, category = "Shadow Replay", subcategory = "Highlights")
+	@Slider(title = "keyframe.config.combo-hits", description = "keyframe.config.combo-hits.description", min = 3f, max = 20f, step = 1f, category = "keyframe.config.category.shadow-replay", subcategory = "keyframe.config.category.highlights")
 	var comboHits = 5
 
-	@Switch(title = "Clip kills", category = "Shadow Replay", subcategory = "Highlights")
+	@Switch(title = "keyframe.config.clip-kills", category = "keyframe.config.category.shadow-replay", subcategory = "keyframe.config.category.highlights")
 	var clipKills = true
 
-	@Switch(title = "Clip bed breaks", category = "Shadow Replay", subcategory = "Highlights")
+	@Switch(title = "keyframe.config.clip-beds", category = "keyframe.config.category.shadow-replay", subcategory = "keyframe.config.category.highlights")
 	var clipBeds = false
 
 	init {

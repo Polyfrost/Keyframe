@@ -142,6 +142,7 @@ import org.lwjgl.input.Keyboard
 import org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyFromScancode
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.config.v1.MetaKeys
+import org.polyfrost.oneconfig.api.platform.v1.Platform
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.get
 import org.polyfrost.oneconfig.api.ui.v1.components.LabeledField
@@ -920,12 +921,16 @@ internal fun ExportFooter() {
 
 internal var settingsVersion by mutableIntStateOf(0)
 
+// config titles/descriptions/options are translation keys; resolve them for display
+private fun translated(text: String): String =
+	if (Platform.i18n().hasTranslation(text)) Platform.i18n().translateString(text) else text
+
 @Composable
 private fun Setting(id: String) {
 	settingsVersion
 	val property = KeyframeConfig.getTree().getProp(id)
-	val title = "${property.title}"
-	val description = property.description?.let { "$it" }
+	val title = translated("${property.title}")
+	val description = property.description?.let { translated("$it") }
 	val value = property.get()
 	if (value is Boolean) {
 		ToggleRow(title, value, { write(property, it) }, description = description, control = ToggleControl.Switch)
@@ -936,7 +941,7 @@ private fun Setting(id: String) {
 			is Enum<*> -> {
 				val labels = property[MetaKeys.OPTIONS].orEmpty()
 				val options = property.getMetadata<List<Enum<*>>>("optionValues") ?: value.declaringJavaClass.enumConstants.toList()
-				Select(value, options, { write(property, it) }, Modifier.fillMaxWidth(), label = { labels.getOrElse(it.ordinal) { _ -> it.name } })
+				Select(value, options, { write(property, it) }, Modifier.fillMaxWidth(), label = { translated(labels.getOrElse(it.ordinal) { _ -> it.name }) })
 			}
 			is Number -> NumberField(
 				value.toFloat(),

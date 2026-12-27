@@ -1040,7 +1040,7 @@ private fun BarGroup(gap: Dp = 4.dp, content: @Composable () -> Unit) {
 @Composable
 internal fun Transport() {
 	BarGroup(PANEL_GAP) {
-		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Comma and period step one tick", lines = 3) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Step one tick with ${keyLabel(InputConstants.KEY_COMMA)} and ${keyLabel(InputConstants.KEY_PERIOD)}", lines = 3) }, Modifier, Alignment.TopCenter) {
 			ActionButton(if (Editor.playing) "Pause" else "Play", if (Editor.playing) PAUSE_ICON else PLAY_ICON, Modifier.width(84.dp), Editor.clips.isNotEmpty()) {
 				Editor.togglePlaying()
 			}

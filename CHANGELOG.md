@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Turning off Show HUD now hides VanillaHUD and other OneConfig HUDs again with OneConfig 1.13.0 and newer, instead of leaving them frozen on screen.
+- The hotbar, hearts and food are at the bottom of the replay editor and export previews again with OneConfig 1.13.0 and newer.
+- Turning off Show HUD, and flying the free camera, hide VanillaHUD and other OneConfig HUDs again with OneConfig 1.13.0 and newer, instead of leaving them frozen on screen.
 
 ## [1.0.2] - 2026-12-26
 

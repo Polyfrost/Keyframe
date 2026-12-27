@@ -149,7 +149,8 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 					val glyphX = char.code % 16 * cellWidth
 					val glyphY = char.code / 16 * cellHeight
 					for (y in 0 until glyphSize) for (x in 0 until glyphSize) {
-						if (font.getPixel(glyphX + x * cellWidth / glyphSize, glyphY + y * cellHeight / glyphSize) ushr 24 == 0) continue
+						val columns = sourceSpan(x, cellWidth, glyphSize)
+						if (sourceSpan(y, cellHeight, glyphSize).none { sy -> columns.any { sx -> font.getPixel(glyphX + sx, glyphY + sy) ushr 24 != 0 } }) continue
 						val px = lineX + x
 						val py = image.height - 1 - (MARGIN + row * lineHeight + y)
 						if (px in 0 until image.width && py in 0 until image.height) image.setPixelABGR(px, py, WHITE)
@@ -161,6 +162,11 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 	}
 }
 
+internal fun sourceSpan(pixel: Int, cell: Int, glyphSize: Int): IntRange {
+	val start = pixel * cell / glyphSize
+	return start..maxOf(start, (pixel + 1) * cell / glyphSize - 1)
+}
+
 private fun glyphAdvances(font: NativeImage): IntArray {
 	val cellWidth = font.width / 16
 	val cellHeight = font.height / 16
@@ -168,7 +174,7 @@ private fun glyphAdvances(font: NativeImage): IntArray {
 		val glyphX = code % 16 * cellWidth
 		val glyphY = code / 16 * cellHeight
 		val last = (cellWidth - 1 downTo 0).firstOrNull { x -> (0 until cellHeight).any { y -> font.getPixel(glyphX + x, glyphY + y) ushr 24 != 0 } }
-		if (last == null) SPACE_ADVANCE else ((last + 1) * GLYPH_SIZE + cellWidth / 2) / cellWidth + 1
+		if (last == null) SPACE_ADVANCE else ((last + 1) * GLYPH_SIZE + cellWidth - 1) / cellWidth + 1
 	}
 }
 

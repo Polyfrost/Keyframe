@@ -1,9 +1,12 @@
 package org.polyfrost.keyframe.export
 
+import com.sun.net.httpserver.HttpServer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
@@ -187,6 +190,38 @@ class FfmpegTest {
 	fun `system path that runs is returned`() {
 		val binary = writeInstall("system", passing)
 		assertEquals(binary, Ffmpeg.resolve(" $binary ", root) { error("should not download") })
+	}
+
+	@Test
+	fun `failed install falls back to the system ffmpeg`() {
+		val system = writeInstall("system", passing)
+		assertEquals(system, Ffmpeg.installOr(system) { throw IOException("HTTP 403") })
+
+		val installed = root.resolve("installed")
+		assertEquals(installed, Ffmpeg.installOr(system) { installed })
+
+		val failure = assertFailsWith<IOException> { Ffmpeg.installOr(null) { throw IOException("HTTP 403") } }
+		assertContains(assertNotNull(failure.message), "HTTP 403")
+	}
+
+	@Test
+	fun `download saves the body and reports errors`() {
+		val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+		server.createContext("/ok") {
+			it.sendResponseHeaders(200, 4)
+			it.responseBody.use { body -> body.write("data".toByteArray()) }
+		}
+		server.start()
+		val file = root.resolve("download")
+		val url = "http://127.0.0.1:${server.address.port}"
+		try {
+			Ffmpeg.download("$url/ok", file) {}
+			assertEquals("data", file.readText())
+			assertContains(assertNotNull(assertFailsWith<IOException> { Ffmpeg.download("$url/missing", file) {} }.message), "404")
+		} finally {
+			server.stop(0)
+		}
+		assertFailsWith<IOException> { Ffmpeg.download("$url/ok", file) {} }
 	}
 
 	@Test

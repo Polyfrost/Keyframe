@@ -1,5 +1,7 @@
 package org.polyfrost.keyframe.export
 
+import org.polyfrost.keyframe.KeyframeMod
+import org.slf4j.LoggerFactory
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -18,7 +20,9 @@ import java.time.Duration
 import java.util.HexFormat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.zip.ZipFile
 import kotlin.math.roundToInt
 
@@ -89,6 +93,7 @@ object Ffmpeg {
 
 	private const val BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59"
 	private const val RIEDL = "https://ffmpeg.martin-riedl.de/download"
+	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 	private const val MAX_DOWNLOAD_BYTES = 512L * 1024 * 1024
 	private val HASH_DIRECTORY = Regex("[0-9a-f]{64}")
 
@@ -127,22 +132,34 @@ object Ffmpeg {
 
 	private val HARDWARE = VideoEncoder.entries.filter { it.ffmpegName.substringAfter('_') in setOf("nvenc", "amf", "qsv", "vaapi", "videotoolbox") }
 
-	private val systemWithHardware: Path? by lazy {
+	private val systemFfmpeg: Path? by lazy {
 		onPath(System.getenv("PATH").orEmpty(), if (File.separatorChar == '\\') "ffmpeg.exe" else "ffmpeg")
-			?.takeIf { ffmpeg -> runs(ffmpeg) && HARDWARE.any { succeeds(probeCommand(ffmpeg, it)) } }
+			?.takeIf(::runs)
 	}
+
+	private val systemWithHardware: Path? by lazy {
+		systemFfmpeg?.takeIf { ffmpeg -> HARDWARE.any { succeeds(probeCommand(ffmpeg, it)) } }
+	}
+
+	@Volatile
+	private var fallback: Path? = null
 
 	fun resolve(ffmpegPath: String, installRoot: Path, progress: (Float) -> Unit = {}): Path {
 		if (ffmpegPath.isNotBlank()) return system(ffmpegPath.trim())
-		systemWithHardware?.let { return it }
+		(systemWithHardware ?: fallback)?.let { return it }
 
 		val pin = pinFor(System.getProperty("os.name"), System.getProperty("os.arch"))
-			?: throw IOException("No ffmpeg build is available for this platform. Set ffmpegPath to your own ffmpeg install.")
-		try {
-			return install(pin, installRoot) { download(pin.url, it, progress) }
-		} catch (e: IOException) {
-			throw IOException("Could not install ffmpeg (${e.message ?: e.javaClass.simpleName}). Set ffmpegPath to your own ffmpeg install.", e)
-		}
+			?: return systemFfmpeg ?: throw IOException("No ffmpeg build is available for this platform. Set ffmpegPath to your own ffmpeg install.")
+		return installOr(systemFfmpeg) { install(pin, installRoot) { download(pin.url, it, progress) } }
+	}
+
+	internal fun installOr(system: Path?, install: () -> Path): Path = try {
+		install()
+	} catch (e: IOException) {
+		if (system == null) throw IOException("Could not install ffmpeg (${e.message ?: e.javaClass.simpleName}). Set ffmpegPath to your own ffmpeg install.", e)
+		LOGGER.warn("Could not install ffmpeg, using {}", system, e)
+		fallback = system
+		system
 	}
 
 	private val supported = ConcurrentHashMap<Path, List<VideoEncoder>>()
@@ -419,14 +436,21 @@ object Ffmpeg {
 		return false
 	}
 
-	private fun download(url: String, file: Path, progress: (Float) -> Unit) {
+	internal fun download(url: String, file: Path, progress: (Float) -> Unit) {
 		HttpClient.newBuilder()
 			.followRedirects(HttpClient.Redirect.NORMAL)
 			.connectTimeout(Duration.ofSeconds(30))
 			.build()
 			.use { client ->
-				val request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).build()
-				val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+				val pending = client.sendAsync(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofInputStream())
+				val response = try {
+					pending.get(60, TimeUnit.SECONDS)
+				} catch (e: ExecutionException) {
+					throw IOException(e.cause?.message ?: "${e.cause}", e)
+				} catch (e: TimeoutException) {
+					pending.cancel(true)
+					throw IOException("the server did not answer", e)
+				}
 				response.body().use { body ->
 					if (response.statusCode() != 200) throw IOException("the download returned HTTP ${response.statusCode()}")
 					val total = response.headers().firstValueAsLong("content-length").orElse(-1)

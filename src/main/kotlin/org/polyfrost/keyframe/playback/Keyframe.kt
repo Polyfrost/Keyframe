@@ -135,6 +135,22 @@ object Keyframe : KeyframeCore() {
 		playIds(setOf(GamePacketTypes.CLIENTBOUND_SYSTEM_CHAT, GamePacketTypes.CLIENTBOUND_PLAYER_CHAT, GamePacketTypes.CLIENTBOUND_DISGUISED_CHAT))
 	}
 
+	override val screenPlay by lazy {
+		playIds(
+			setOf(
+				GamePacketTypes.CLIENTBOUND_OPEN_SCREEN,
+				//? if >=1.21.11 {
+				GamePacketTypes.CLIENTBOUND_MOUNT_SCREEN_OPEN,
+				//?} else
+				//GamePacketTypes.CLIENTBOUND_HORSE_SCREEN_OPEN,
+				GamePacketTypes.CLIENTBOUND_OPEN_BOOK,
+				GamePacketTypes.CLIENTBOUND_OPEN_SIGN_EDITOR,
+				GamePacketTypes.CLIENTBOUND_CONTAINER_CLOSE,
+				GamePacketTypes.CLIENTBOUND_PLAYER_COMBAT_KILL,
+			),
+		)
+	}
+
 	override val bundlePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_BUNDLE_DELIMITER)) }
 
 	override val latestPlay by lazy {

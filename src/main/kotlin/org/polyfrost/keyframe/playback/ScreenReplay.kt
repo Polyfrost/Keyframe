@@ -305,6 +305,40 @@ internal fun decodeTransition(payload: ByteArray): Pair<String, String?> {
 	return parts[0] to parts.getOrNull(1)
 }
 
+/**
+ * Holds screen changes made after a frame was drawn until the time of the next recorded frame, which was the first to show them.
+ * Changes with no frame after them in their tick wait for the next tick.
+ */
+internal class HeldTransitions {
+	private class Held(val record: ReplayRecord, var shownAt: Double = Double.POSITIVE_INFINITY)
+
+	private val held = ArrayDeque<Held>()
+	private var frameTick = -1
+
+	val isEmpty: Boolean
+		get() = held.isEmpty()
+
+	fun onFrame(record: ReplayRecord) {
+		frameTick = record.tick
+		if (held.isEmpty()) return
+		val time = decodeCamera(record)?.time ?: return
+		held.forEach { if (it.shownAt == Double.POSITIVE_INFINITY) it.shownAt = time }
+	}
+
+	fun hold(record: ReplayRecord): Boolean {
+		if (record.tick != frameTick) return false
+		held += Held(record)
+		return true
+	}
+
+	fun next(time: Double): ReplayRecord? = held.firstOrNull()?.takeIf { it.shownAt <= time }?.let { held.removeFirst().record }
+
+	fun clear() {
+		held.clear()
+		frameTick = -1
+	}
+}
+
 internal class ChangedPayload {
 	private var last: ByteArray? = null
 
@@ -344,6 +378,7 @@ abstract class ScreenReplayCore {
 
 	private var reader: ReplayReader? = null
 	private var track: SampleTrack<CursorSample>? = null
+	private val held = HeldTransitions()
 	private var pending: String? = null
 	private var recorded: String? = null
 	private var recordedStyle: String? = null
@@ -357,6 +392,9 @@ abstract class ScreenReplayCore {
 	private var ownHideGui = false
 	private var ownProfilerChart = false
 	private var ownChatPeek = false
+
+	internal val holding: Boolean
+		get() = !held.isEmpty
 
 	val screenAge: Int
 		get() = Keyframe.tick - recordedAt
@@ -420,6 +458,7 @@ abstract class ScreenReplayCore {
 		reader?.close()
 		reader = null
 		track = null
+		held.clear()
 		pending = null
 		recorded = null
 		recordedStyle = null
@@ -435,7 +474,19 @@ abstract class ScreenReplayCore {
 		heldButtons = 0
 	}
 
+	fun onFrame(record: ReplayRecord) = held.onFrame(record)
+
 	fun onTransition(record: ReplayRecord) {
+		if (!held.hold(record)) transition(record)
+	}
+
+	fun showUntil(time: Double) {
+		while (true) transition(held.next(time) ?: return)
+	}
+
+	fun settle() = showUntil(Double.POSITIVE_INFINITY)
+
+	private fun transition(record: ReplayRecord) {
 		val (screen, style) = decodeTransition(record.payload)
 		pending = screen
 		recorded = screen

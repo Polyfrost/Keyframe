@@ -608,10 +608,12 @@ abstract class KeyframeCore {
 
 	fun allowsScreen(screen: Screen?): Boolean {
 		if (ScreenReplay.clicking) return false
-		if (screen is ComposeScreen && screen !is EditorScreen) Editor.stepAside()
+		// Other mods can replace the disconnect screen with a ComposeScreen, which isn't a page opened from the editor.
+		val failed = session?.channel?.isOpen == false
+		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
-		ScreenReplay.adopt(screen)
+		if (!failed) ScreenReplay.adopt(screen)
 		if (Minecraft.getInstance().gui.screen() !is EditorScreen) Minecraft.getInstance().gui.setScreen(EditorScreen())
 		return false
 	}
@@ -646,7 +648,11 @@ abstract class KeyframeCore {
 	fun pump() {
 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
-		if (!session.channel.isOpen) return stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+		if (!session.channel.isOpen) {
+			stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+			if (session.preview) Editor.replayFailed()
+			return
+		}
 		LocalEvents.muted { pump(session) }
 	}
 

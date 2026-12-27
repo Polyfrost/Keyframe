@@ -283,10 +283,20 @@ object Editor {
 		away = true
 	}
 
+	fun replayFailed() {
+		if (!opened) return
+		stop()
+		previewFile = null
+		detour = null
+		frozen = false
+		Notifications.error("Keyframe", "The replay stopped because a recorded packet could not be played back")
+	}
+
 	fun close() {
 		exportPage = false
 		leave()
-		if (Keyframe.active) Keyframe.stop() else Minecraft.getInstance().gui.setScreen(TitleScreen())
+		val mc = Minecraft.getInstance()
+		if (Keyframe.active) Keyframe.stop() else mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
 	}
 
 	fun export() {
@@ -337,6 +347,7 @@ object Editor {
 
 	private fun comeBack() {
 		val mc = Minecraft.getInstance()
+		if (mc.level != null && !Keyframe.active) return leave()
 		when (mc.gui.screen()) {
 			null, is TitleScreen -> mc.gui.setScreen(EditorScreen())
 			!is EditorScreen -> return

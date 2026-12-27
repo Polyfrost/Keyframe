@@ -369,6 +369,30 @@ class HighlightsTest {
 	}
 
 	@Test
+	fun smallCapitalMessagesAreRead() {
+		detector.message("Steve ᴡᴀs sʟᴀɪɴ ʙʏ Alex", "Alex", 0)
+		detector.message("Alex ᴡᴀs sʟᴀɪɴ ʙʏ Steve", "Alex", 100)
+		assertEquals(listOf(HighlightKind.KILL to 0), marks)
+	}
+
+	@Test
+	fun announcedDeathOfAPlayerYouHitIsAKill() {
+		val nameOf = { id: Int -> if (id == ENEMY) "Steve" else null }
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 0, nameOf)
+		hit(10)
+		detector.message("Steve » died", "Alex", 11, nameOf)
+		detector.message("Steve ᴡᴀs sʟᴀɪɴ ʙʏ Bob", "Alex", 12, nameOf)
+		detector.message("Bob ᴅɪᴇᴅ", "Alex", 13, nameOf)
+		assertEquals(emptyList(), marks)
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 14, nameOf)
+		hit(200)
+		detector.message("Steve ᴡᴀs sʟᴀɪɴ ʙʏ Steve", "Alex", 201, nameOf)
+		hit(400)
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 501, nameOf)
+		assertEquals(listOf(HighlightKind.KILL to 14, HighlightKind.KILL to 201), marks)
+	}
+
+	@Test
 	fun nameIsMatchedLiterally() {
 		assertEquals(HighlightKind.KILL, classifyMessage("Steve was slain by A.ex", "A.ex"))
 		assertNull(classifyMessage("Steve was slain by Alex", "A.ex"))

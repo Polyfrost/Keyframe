@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Crystal and anchor chains: several of your end crystals or respawn anchors hurting players in quick succession.
   - Mace hits: a mace smash on a player after a long fall, 50 blocks by default.
 - Kills with end crystals and respawn anchors now count as kills.
+- Kills announced in small capitals, or without naming the killer, now count on servers that end the round without a real death.
 
 ### Changed
 

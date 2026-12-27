@@ -58,6 +58,21 @@ internal enum class HighlightKind(val colour: Int, val label: String) {
 	BED(0x55FFFF, "Bed broken"),
 }
 
+private const val SMALL_CAPS = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"
+
+// PvP servers often write their messages in small capitals.
+internal fun plainLetters(text: String): String = buildString(text.length) {
+	for (char in text) {
+		val index = SMALL_CAPS.indexOf(char)
+		append(if (index < 0) char else 'a' + index)
+	}
+}
+
+internal fun isDeathOf(text: String, victim: String): Boolean {
+	val player = Regex.escape(victim)
+	return Regex("^$player (?:died|blew up|was (?:slain|killed|blown up)(?: by $player)?)[.!]?$").matches(text)
+}
+
 internal fun classifyMessage(text: String, name: String): HighlightKind? {
 	if (':' in text || text.startsWith(name) || !Regex("\\bby ${Regex.escape(name)}\\b").containsMatchIn(text)) return null
 	val lower = text.lowercase()
@@ -186,8 +201,19 @@ internal class HighlightDetector(
 		brokenBeds[pos] = now
 	}
 
-	fun message(text: String, name: String, now: Int) {
-		classifyMessage(text, name)?.let { detected(it, now) }
+	fun message(text: String, name: String, now: Int, nameOf: (Int) -> String? = { null }) {
+		val plain = plainLetters(text)
+		val kind = classifyMessage(plain, name)
+		if (kind != null) {
+			detected(kind, now)
+			return
+		}
+		// Some servers end the round without a real death, or without naming the killer.
+		val victim = hitPlayers.entries.firstOrNull { (entity, tick) ->
+			now - tick <= KILL_CREDIT_TICKS && nameOf(entity)?.let { isDeathOf(plain, it) } == true
+		} ?: return
+		hitPlayers.remove(victim.key)
+		detected(HighlightKind.KILL, now)
 	}
 
 	fun tick(now: Int, isDead: (Int) -> Boolean, isBed: (Long) -> Boolean) {
@@ -273,8 +299,11 @@ object Highlights {
 			if (state.`is`(BlockTags.BEDS) && !Keyframe.active) detector.bedBroken(pos.asLong(), Recorder.currentTick)
 		}
 		ClientReceiveMessageEvents.GAME.register { message, overlay ->
-			val name = Minecraft.getInstance().player?.name?.string
-			if (!overlay && name != null && !Keyframe.active) detector.message(message.string, name, Recorder.currentTick)
+			val minecraft = Minecraft.getInstance()
+			val name = minecraft.player?.name?.string
+			if (!overlay && name != null && !Keyframe.active) {
+				detector.message(message.string, name, Recorder.currentTick) { (minecraft.level?.getEntity(it) as? Player)?.name?.string }
+			}
 		}
 	}
 
@@ -349,7 +378,9 @@ object Highlights {
 	@JvmStatic
 	fun onMessage(message: String) {
 		val name = Minecraft.getInstance().player?.name
-		if (name != null && !Keyframe.active) detector.message(message, name, Recorder.currentTick)
+		if (name != null && !Keyframe.active) {
+			detector.message(message, name, Recorder.currentTick) { (Minecraft.getInstance().level?.getEntity(it) as? Player)?.name }
+		}
 	}
 
 	@JvmStatic

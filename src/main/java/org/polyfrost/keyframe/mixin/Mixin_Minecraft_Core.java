@@ -27,6 +27,7 @@ import org.polyfrost.keyframe.editor.Editor;
 import org.polyfrost.keyframe.editor.EditorExport;
 import org.polyfrost.keyframe.export.Export;
 import org.polyfrost.keyframe.export.PreviewFrame;
+import org.polyfrost.keyframe.playback.ConfigReplay;
 import org.polyfrost.keyframe.playback.InputGate;
 import org.polyfrost.keyframe.playback.Puppet;
 import org.polyfrost.keyframe.playback.ScreenReplay;
@@ -138,6 +139,7 @@ abstract class Mixin_Minecraft_Core {
 		Recorder.INSTANCE.finish();
 		Thumbnails.INSTANCE.stop();
 		Export.INSTANCE.cancel();
+		ConfigReplay.INSTANCE.end();
 	}
 
 	@Inject(method = "lockMouse", at = @At("HEAD"), cancellable = true, order = 1100)

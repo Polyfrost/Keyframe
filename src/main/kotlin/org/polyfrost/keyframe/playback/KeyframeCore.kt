@@ -69,6 +69,19 @@ private const val CHECKPOINT_TICKS = 200
 private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
 
+private const val LOAD_TIMEOUT_NANOS = 35_000_000_000L
+
+internal enum class LoadStep { ADVANCE, WAIT, START }
+
+// Reading records never goes past the clip's first tick, except when there is no world to show at all.
+internal fun loadStep(tick: Int, clip: Clip, hasLevel: Boolean, hasChunks: Boolean, timedOut: Boolean): LoadStep = when {
+	!hasLevel -> if (tick < clip.end) LoadStep.ADVANCE else LoadStep.START
+	timedOut -> LoadStep.START
+	hasChunks -> LoadStep.WAIT
+	tick < clip.start -> LoadStep.ADVANCE
+	else -> LoadStep.START
+}
+
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
 
 internal fun packetId(payload: ByteArray): Int {
@@ -222,6 +235,12 @@ abstract class KeyframeCore {
 
 	protected open val levelReady: Boolean
 		get() = true
+
+	/** Whether the world around the player can finish loading without more recorded packets. */
+	protected open val playerChunksPresent: Boolean
+		get() = false
+
+	protected open fun freezeWorld(frozen: Boolean) {}
 
 	protected abstract fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection>
 
@@ -677,7 +696,7 @@ abstract class KeyframeCore {
 		}
 
 		if (session.export != null) {
-			if (!loaded && !inMenu && !session.exporting) return advance(session)
+			if (!session.handedOff && awaitsWorld(session)) return
 			if (!holdForExport(session)) return stop(EditorScreen())
 			if (!session.exporting) return
 		}
@@ -686,6 +705,21 @@ abstract class KeyframeCore {
 			return
 		}
 		advance(session)
+	}
+
+	private fun awaitsWorld(session: Session): Boolean {
+		val step = if (loaded || inMenu) LoadStep.START else {
+			val timedOut = session.waitingSince != 0L && System.nanoTime() - session.waitingSince > LOAD_TIMEOUT_NANOS
+			loadStep(session.tick, session.clip, Minecraft.getInstance().level != null, playerChunksPresent, timedOut)
+		}
+		val wait = step == LoadStep.WAIT
+		if (wait && session.waitingSince == 0L) session.waitingSince = System.nanoTime()
+		if (wait != session.frozen) {
+			session.frozen = wait
+			freezeWorld(wait)
+		}
+		if (step == LoadStep.ADVANCE) advance(session)
+		return step != LoadStep.START
 	}
 
 	private fun holdForExport(session: Session): Boolean {
@@ -818,6 +852,8 @@ abstract class KeyframeCore {
 		var pending: ReplayRecord? = null
 		var handedOff = false
 		var exporting = false
+		var waitingSince = 0L
+		var frozen = false
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false

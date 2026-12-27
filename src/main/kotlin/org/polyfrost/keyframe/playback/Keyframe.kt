@@ -189,6 +189,24 @@ object Keyframe : KeyframeCore() {
 		get() = Minecraft.getInstance().connection?.hasClientLoaded() == true
 	//?}
 
+	override val playerChunksPresent: Boolean
+		get() {
+			val mc = Minecraft.getInstance()
+			val chunks = mc.level?.chunkSource ?: return false
+			val center = mc.player?.blockPosition() ?: return false
+			// A section compiles only once all chunks around it are there.
+			return (-1..1).all { x -> (-1..1).all { z -> chunks.hasChunk((center.x shr 4) + x, (center.z shr 4) + z) } }
+		}
+
+	private var wasFrozen = false
+
+	override fun freezeWorld(frozen: Boolean) {
+		val ticks = Minecraft.getInstance().level?.tickRateManager() ?: return
+		if (frozen) wasFrozen = ticks.isFrozen
+		ticks.setFrozen(frozen || wasFrozen)
+		ticks.tick()
+	}
+
 	override fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection> {
 		val channel = EmbeddedChannel(false, false)
 		val connection = Connection(PacketFlow.CLIENTBOUND)

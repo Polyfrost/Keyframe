@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Crit chains: several critical hits in a row on the same player.
   - Crystal and anchor chains: several of your end crystals or respawn anchors hurting players in quick succession.
   - Mace hits: a mace smash on a player after a long fall, 50 blocks by default.
+- Kills with end crystals and respawn anchors now count as kills.
 
 ## [1.0.2] - 2026-12-26
 

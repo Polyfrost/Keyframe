@@ -126,8 +126,10 @@ internal class HighlightDetector(
 	//? if >1.8.9 {
 	private class Chain(var hits: Int = 0, var tick: Int = 0)
 
+	private class Trigger(val tick: Int, var counted: Boolean = false)
+
 	private val chains = HashMap<HighlightKind, Chain>()
-	private val triggered = HashMap<Pair<HighlightKind, Long>, Int>()
+	private val triggered = HashMap<Pair<HighlightKind, Long>, Trigger>()
 	private var lastY = 0.0
 	private var descent = 0.0
 	private var fall = 0.0
@@ -135,8 +137,8 @@ internal class HighlightDetector(
 	private var fallTick = 0
 
 	fun triggered(kind: HighlightKind, source: Long, now: Int) {
-		triggered.values.removeIf { now - it > HIT_CONFIRM_TICKS }
-		triggered[kind to source] = now
+		triggered.values.removeIf { now - it.tick > HIT_CONFIRM_TICKS }
+		triggered[kind to source] = Trigger(now)
 	}
 
 	fun crystalDamage(crystal: Int, cause: Int, entity: Int, self: Int, now: Int) {
@@ -147,8 +149,11 @@ internal class HighlightDetector(
 
 	private fun exploded(kind: HighlightKind, source: Long, entity: Int, self: Int, now: Int) {
 		if (entity == self) return
-		val tick = triggered.remove(kind to source) ?: return
-		if (now - tick > HIT_CONFIRM_TICKS) return
+		val trigger = triggered[kind to source] ?: return
+		if (now - trigger.tick > HIT_CONFIRM_TICKS) return
+		hitPlayers[entity] = now
+		if (trigger.counted) return
+		trigger.counted = true
 		val chain = chains.getOrPut(kind, ::Chain)
 		if (now - chain.tick > EXPLOSION_TIMEOUT_TICKS) chain.hits = 0
 		chain.tick = now

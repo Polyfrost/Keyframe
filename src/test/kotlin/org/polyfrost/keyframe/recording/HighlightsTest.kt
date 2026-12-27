@@ -221,6 +221,23 @@ class HighlightsTest {
 	}
 
 	@Test
+	fun crystalAndAnchorKillsCount() {
+		crystal(10, 0)
+		tick(5, dead = true)
+		anchor(20, 60)
+		tick(65, dead = true)
+		assertEquals(listOf(HighlightKind.KILL to 5, HighlightKind.KILL to 65), marks)
+	}
+
+	@Test
+	fun oneCrystalCanKillTwoPlayers() {
+		crystal(10, 0)
+		detector.crystalDamage(10, SELF, ENEMY + 1, SELF, 0)
+		detector.tick(5, { it == ENEMY + 1 }, { false })
+		assertEquals(listOf(HighlightKind.KILL to 5), marks)
+	}
+
+	@Test
 	fun thirdCrystalIsAChain() {
 		crystal(10, 0)
 		crystal(11, 40)

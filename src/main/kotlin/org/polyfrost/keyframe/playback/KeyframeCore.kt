@@ -732,6 +732,7 @@ abstract class KeyframeCore {
 		if (!session.handedOff) {
 			session.handedOff = true
 			val ticks = session.clip.end - session.clip.start
+			logger.info("Exporting ticks {} to {}, starting at tick {}", session.clip.start, session.clip.end, session.tick)
 			Export.start(session.export!!, exportFrames(ticks, session.export.fps, session.export.speed), maxOf(session.clip.start - session.tick, 0))
 		}
 		if (Export.ticking) {
@@ -758,7 +759,7 @@ abstract class KeyframeCore {
 			Puppet.ageWhileRolling()
 		}
 		while (true) {
-			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return
+			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return ranOut(session)
 			if (record.tick > session.tick) {
 				session.pending = record
 				return
@@ -781,6 +782,12 @@ abstract class KeyframeCore {
 				ReplayFile.WORLD_STATE -> seedState(record)
 			}
 		}
+	}
+
+	private fun ranOut(session: Session) {
+		if (session.export == null || session.ranOut || session.tick >= session.clip.end) return
+		session.ranOut = true
+		logger.warn("The recording ends at tick {}, before the end of the clip at tick {}", session.tick, session.clip.end)
 	}
 
 	private fun seedState(record: ReplayRecord) {
@@ -863,6 +870,7 @@ abstract class KeyframeCore {
 		var waitingSince = 0L
 		var frozen = false
 		var resting = false
+		var ranOut = false
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false

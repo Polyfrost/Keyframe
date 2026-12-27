@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /*@Mixin(GameRenderer.class)*/
 abstract class Mixin_Gui_Editor {
 	//? if >=26.2 {
-	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, order = 1100)
+	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, order = 900)
 	private void keyframe$gateScreen(Screen screen, CallbackInfo ci) {
 		if (!Keyframe.INSTANCE.allowsScreen(screen)) ci.cancel();
 	}

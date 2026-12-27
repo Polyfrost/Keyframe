@@ -52,7 +52,7 @@ object KeyframeMod : ClientModInitializer {
 		}
 		ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
 			if (screen is TitleScreen && KeyframeConfig.enabled) {
-				Screens.getWidgets(screen).add(Button.builder(Component.literal("Edit")) { Editor.open() }.bounds(4, 4, 60, 20).build())
+				Screens.getWidgets(screen).add(Button.builder(Component.translatable("keyframe.ui.edit")) { Editor.open() }.bounds(4, 4, 60, 20).build())
 			}
 			if (screen is PauseScreen && screen.showsPauseMenu() && (Recorder.writing || Keyframe.active)) {
 				val widgets = Screens.getWidgets(screen)
@@ -66,12 +66,12 @@ object KeyframeMod : ClientModInitializer {
 					widgets.add(Button.builder(Component.literal(label)) {
 						Minecraft.getInstance().gui.setScreen(null)
 						action()
-					}.bounds(right + 4 + index * 24, y, 20, 20).tooltip(Tooltip.create(Component.literal(tooltip))).build())
+					}.bounds(right + 4 + index * 24, y, 20, 20).tooltip(Tooltip.create(Component.translatable(tooltip))).build())
 				}
-				add(0, if (recording) "■" else "§c●", if (recording) "Stop Recording" else "Start Recording", if (recording) ::stopRecordingAndName else Recorder::toggle)
+				add(0, if (recording) "■" else "§c●", if (recording) "keyframe.ui.stop-recording" else "keyframe.ui.start-recording", if (recording) ::stopRecordingAndName else Recorder::toggle)
 				if (recording) {
-					add(1, if (paused) "▶" else "||", if (paused) "Resume Recording" else "Pause Recording", Recorder::togglePause)
-					add(2, "✕", "Cancel Recording", Recorder::cancel)
+					add(1, if (paused) "▶" else "||", if (paused) "keyframe.ui.resume-recording" else "keyframe.ui.pause-recording", Recorder::togglePause)
+					add(2, "✕", "keyframe.ui.cancel-recording", Recorder::cancel)
 				}
 			}
 		}

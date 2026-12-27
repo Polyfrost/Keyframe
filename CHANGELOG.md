@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- "Export clips separately" saves each clip on the timeline as its own video.
+
 ### Changed
 
 - The editor's "Video settings" button is now an "Options" button.

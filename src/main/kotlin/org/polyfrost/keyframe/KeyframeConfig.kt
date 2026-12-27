@@ -78,6 +78,9 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	)
 	var sizeTarget = SizeTarget.BEST
 
+	@Switch(title = "Export clips separately", description = "Saves each clip on the timeline as its own video. Blends between clips are left out, and File size applies to each video", category = "Export")
+	var separateClips = false
+
 	@Switch(title = "Motion blur", description = "Blends several rendered frames into each video frame, like a real camera. Exports take longer", category = "Export", subcategory = "Motion blur")
 	var motionBlur = false
 
@@ -197,7 +200,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		addCallback<ColorFormat>("colorFormat") { pickEncoder(colorFormat = it); false }
 		addCallback<SizeTarget>("sizeTarget") { pickEncoder(sizeTarget = it); false }
 		listOf(
-			"width", "height", "fps", "keyframeInterval", "autoEncoder", "encoder", "quality", "colorFormat", "container", "sizeTarget",
+			"width", "height", "fps", "keyframeInterval", "autoEncoder", "encoder", "quality", "colorFormat", "container", "sizeTarget", "separateClips",
 			"motionBlur", "blurSamples", "shutterAngle", "outputFolder", "audio", "hud", "hand", "normalizeGuiScale", "preview",
 			"extraArgs", "ffmpegPath",
 			"freeCameraCollision",

@@ -208,7 +208,7 @@ private val SHAPES = listOf(
 	Shape("Classic", 4, 3),
 )
 private val SIZES = mapOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K")
-private val SETTINGS = listOf("sizeTarget", "motionBlur", "audio", "hud", "hand")
+private val SETTINGS = listOf("sizeTarget", "separateClips", "motionBlur", "audio", "hud", "hand")
 private val MORE_SETTINGS = listOf("blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "normalizeGuiScale", "outputFolder", "extraArgs", "ffmpegPath", "freeCameraCollision")
 private const val MAX_NAME_LENGTH = 64
 
@@ -915,7 +915,9 @@ internal fun ExportFooter() {
 			wrap = true,
 		)
 	}
-	ActionButton("Export video", null, Modifier.fillMaxWidth(), Editor.clips.isNotEmpty() && problem == null, primary = true) { Editor.export() }
+	settingsVersion
+	val videos = if (KeyframeConfig.separateClips) cropped(Editor.project).clips.size else 1
+	ActionButton(if (videos > 1) "Export $videos videos" else "Export video", null, Modifier.fillMaxWidth(), Editor.clips.isNotEmpty() && problem == null, primary = true) { Editor.export() }
 }
 
 internal var settingsVersion by mutableIntStateOf(0)

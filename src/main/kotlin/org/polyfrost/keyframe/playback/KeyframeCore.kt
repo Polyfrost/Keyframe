@@ -682,7 +682,7 @@ abstract class KeyframeCore {
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
-			if (session.export == null) stop()
+			if (session.export == null) stop() else Puppet.holdPosition()
 			return
 		}
 		advance(session)

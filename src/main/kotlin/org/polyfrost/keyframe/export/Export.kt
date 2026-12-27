@@ -103,7 +103,7 @@ internal fun frameNanos(frame: Long, fps: Int): Long = frame * NANOS_PER_SECOND 
 internal fun audioSamples(frame: Long, fps: Int): Int =
 	((frame + 1) * AUDIO_SAMPLE_RATE / fps - frame * AUDIO_SAMPLE_RATE / fps).toInt()
 
-internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps / 20
+internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = ceil(minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps / 20.0).toInt()
 
 private val HOME = System.getProperty("user.home").orEmpty().trimEnd('/', '\\')
 

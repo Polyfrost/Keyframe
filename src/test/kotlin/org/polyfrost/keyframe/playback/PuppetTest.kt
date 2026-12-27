@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.playback
 
+import net.minecraft.client.player.LocalPlayer
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayRecord
 import java.io.IOException
@@ -57,6 +58,19 @@ class PuppetTest {
 		val payload = encodeSnapshot(snapshot)
 		assertFailsWith<IOException> { decodeSnapshot(payload.copyOf(payload.size - 2)) }
 		assertFailsWith<IOException> { decodeSnapshot(payload.copyOf(20)) }
+	}
+
+	@Test
+	fun holdingThePositionStopsTheLastMoveFromRepeating() {
+		val puppet = object : PuppetCore() {
+			override fun playPortalTrigger() = Unit
+			override fun applySample(player: LocalPlayer, sample: CameraSample) = Unit
+		}
+		val moved = snapshot.copy(x = snapshot.x + 0.3)
+		listOf(snapshot, moved).forEach { puppet.onSnapshot(ReplayRecord(ReplayFile.SNAPSHOT, 7, encodeSnapshot(it))) }
+		assertEquals(snapshot.x, puppet.oldPosition(puppet.snapshot!!).x)
+		puppet.holdPosition()
+		assertEquals(moved.x, puppet.oldPosition(puppet.snapshot!!).x)
 	}
 
 	@Test

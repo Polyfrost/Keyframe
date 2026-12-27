@@ -395,6 +395,11 @@ abstract class PuppetCore {
 		return if (dx * dx + dy * dy + dz * dz > SNAP_DISTANCE_SQR) snapshot else previous
 	}
 
+	// The world keeps ticking after the last record, and each tick would replay the move between the last two snapshots.
+	fun holdPosition() {
+		previous = snapshot
+	}
+
 	fun onSnapshot(record: ReplayRecord) {
 		try {
 			val snapshot = decodeSnapshot(record.payload)

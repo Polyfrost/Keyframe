@@ -63,7 +63,6 @@ private val MIN_VIDEO_WIDTH = 220.dp
 private val TAB_LINE = 2.dp
 private const val WIDE_ASPECT = 16f / 9f
 private val PROJECT_WIDTH = 180.dp
-private const val MAX_PROJECT_NAME = 64
 
 @Composable
 internal fun EditorPages() {

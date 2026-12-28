@@ -45,6 +45,22 @@ class TimelineTest {
 	}
 
 	@Test
+	fun watchingNeverReusesAProjectWithOtherClips() {
+		val projects = mapOf(
+			"Untitled" to Project(listOf(a, b)),
+			"nov 3, 23-33" to Project(listOf(a, b)),
+			"Nov 3, 23-33 2" to Project(),
+			"Bed" to Project(listOf(a, c)),
+		)
+		val pick = { label: String, file: String -> projectNameFor(label, file, projects.keys.toList(), projects::getValue) }
+		assertEquals("Nov 3, 23-33 3", pick("Nov 3, 23:33", "a"))
+		assertEquals("Nov 4, 10-00", pick("Nov 4, 10:00", "a"))
+		assertEquals("Bed", pick("bed", "a"))
+		assertEquals("bed 2", pick("bed", "b"))
+		assertEquals("Untitled 2", pick("...", "a"))
+	}
+
+	@Test
 	fun croppingKeepsOnlyTheExportRange() {
 		val title = TimelineTitle("t", 90, 130)
 		val project = Project(listOf(a.copy(fadeIn = 5, fadeOut = 5), b.copy(fadeOut = 5)), listOf(title), Clip(80, 120))

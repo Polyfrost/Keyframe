@@ -49,6 +49,8 @@ import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.copyRecords
 import org.polyfrost.keyframe.recording.decodeClip
+import org.polyfrost.keyframe.recording.highlightKind
+import org.polyfrost.keyframe.recording.recordingMatches
 import org.polyfrost.keyframe.recording.THUMBNAIL_TICKS
 import org.polyfrost.keyframe.recording.recordedTime
 import org.polyfrost.keyframe.recording.scanRecording
@@ -63,6 +65,8 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
+import java.time.ZoneOffset
+import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.io.path.exists
 import kotlin.io.path.extension
@@ -82,7 +86,13 @@ data class ContextMenu(val x: Float, val y: Float, val clip: Int?, val title: In
 
 data class KeyRef(val clip: Int, val key: Int)
 
-private data class EditorPrefs(val names: Map<String, String> = emptyMap(), val starred: List<String>? = null, val project: String? = null)
+private data class EditorPrefs(
+	val names: Map<String, String> = emptyMap(),
+	val starred: List<String>? = null,
+	val project: String? = null,
+	val sort: String? = null,
+	val reversed: Boolean? = null,
+)
 
 private const val DEFAULT_PROJECT = "Untitled"
 internal const val NAME_UNSAFE = "<>:\"/\\|?*"
@@ -92,6 +102,34 @@ enum class LibraryTab(val title: String) {
 	RECORDINGS("Recordings"),
 	CLIPS("Clips"),
 	STARRED("Favorites"),
+}
+
+enum class LibrarySort(val title: String) {
+	DATE("Date"),
+	ACTIVITY("Activity"),
+	DURATION("Duration"),
+	KILLS("Kills"),
+	BEDS("Beds"),
+	COMBOS("Combos"),
+	FILE_SIZE("File size"),
+}
+
+internal data class TimelineMarker(val tick: Int, val kind: HighlightKind?, val description: String, val clip: Int)
+
+private fun sortValue(info: RecordingInfo, sort: LibrarySort): Long = when (sort) {
+	LibrarySort.DATE -> info.recordedAt?.toInstant(ZoneOffset.UTC)?.toEpochMilli() ?: Long.MIN_VALUE
+	LibrarySort.ACTIVITY -> (info.averageActivity * 1_000_000f).toLong()
+	LibrarySort.DURATION -> info.durationTicks.toLong()
+	LibrarySort.KILLS -> info.killCount.toLong()
+	LibrarySort.BEDS -> info.bedCount.toLong()
+	LibrarySort.COMBOS -> info.comboCount.toLong()
+	LibrarySort.FILE_SIZE -> info.fileSize
+}
+
+internal fun libraryComparator(sort: LibrarySort, reversed: Boolean, label: (RecordingInfo) -> String): Comparator<RecordingInfo> {
+	val primary = compareBy<RecordingInfo> { sortValue(it, sort) }.reversed()
+	val tie = compareBy<RecordingInfo> { label(it).lowercase(Locale.ROOT) }.thenBy { it.key }
+	return if (reversed) primary.reversed().then(tie) else primary.then(tie)
 }
 
 internal enum class ClipFilter(val title: String, val matches: (HighlightKind?) -> Boolean) {
@@ -199,10 +237,14 @@ object Editor {
 	var blade by mutableStateOf(false)
 	var deleting by mutableStateOf<List<RecordingInfo>?>(null)
 	var shortcuts by mutableStateOf(false)
+	var markers by mutableStateOf(false)
 	var guides by mutableStateOf(false)
 	var path by mutableStateOf(false)
 	var libraryTab by mutableStateOf(LibraryTab.ALL)
 	internal var clipFilter by mutableStateOf(ClipFilter.ALL)
+	var search by mutableStateOf("")
+	var librarySort by mutableStateOf(LibrarySort.DATE)
+	var sortReversed by mutableStateOf(false)
 	var worldFilter by mutableStateOf<String?>(null)
 	var starred by mutableStateOf(emptySet<String>())
 		private set
@@ -563,12 +605,26 @@ object Editor {
 	fun shown(tab: LibraryTab): List<RecordingInfo> {
 		val world = activeWorld
 		val inWorld = if (world == null) library else library.filter { it.world == world }
-		return when (tab) {
+		val filtered = when (tab) {
 			LibraryTab.ALL -> inWorld
 			LibraryTab.RECORDINGS -> inWorld.filter { !it.isClipFile }
 			LibraryTab.CLIPS -> inWorld.filter { it.isClipFile && clipFilter.matches(it.highlightKind) }
 			LibraryTab.STARRED -> inWorld.filter { it.key in starred }
 		}
+		return filtered.filter { recordingMatches(it, label(it), search) }.sortedWith(libraryComparator(librarySort, sortReversed) { label(it) })
+	}
+
+	internal fun timelineMarkers(): List<TimelineMarker> {
+		var offset = 0
+		val found = mutableListOf<TimelineMarker>()
+		clips.forEachIndexed { index, clip ->
+			val info = info(clip)
+			info?.highlights?.filter { it.tick in clip.start..clip.end }?.forEach { highlight ->
+				found += TimelineMarker(offset + clip.timelineOffset(highlight.tick), highlightKind(highlight), highlight.description, index)
+			}
+			offset += clip.duration
+		}
+		return found.sortedBy { it.tick }
 	}
 
 	fun toggleStar(info: RecordingInfo) {
@@ -980,7 +1036,7 @@ object Editor {
 		scans[path] = file.withClips(file.clips.filter { it.start !in span })
 	}
 
-	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), projectName))
+	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), projectName, librarySort.name, sortReversed))
 
 	private fun projectFileOf(name: String): Path = projectsDir.resolve("$name.json")
 
@@ -1100,6 +1156,8 @@ object Editor {
 			names.clear()
 			names.putAll(prefs.names)
 			starred = prefs.starred.orEmpty().toSet()
+			prefs.sort?.let { name -> LibrarySort.entries.find { it.name == name } }?.let { librarySort = it }
+			prefs.reversed?.let { sortReversed = it }
 			prefs.project
 		} catch (e: Exception) {
 			LOGGER.warn("Could not read the editor settings", e)

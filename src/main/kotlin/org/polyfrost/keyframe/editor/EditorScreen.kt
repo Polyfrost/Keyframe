@@ -238,6 +238,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 				Editor.menu?.let { ContextMenuLayer(it) }
 				Crossfade(Editor.deleting, animationSpec = tween(FADE_MILLIS)) { if (it != null) DeleteDialog(it) }
 				if (Editor.shortcuts) ShortcutsDialog { Editor.shortcuts = false }
+				if (Editor.markers) MarkersDialog(Editor.timelineMarkers()) { Editor.markers = false }
 			}
 		}
 	}
@@ -278,7 +279,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 	*///?}
 
 	private fun typed(codepoint: Int): Boolean {
-		if (codepoint != '?'.code || Editor.deleting != null || TextInputFocus.isTyping) return false
+		if (codepoint != '?'.code || Editor.deleting != null || Editor.markers || TextInputFocus.isTyping) return false
 		Editor.shortcuts = !Editor.shortcuts
 		return true
 	}
@@ -300,6 +301,10 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 		}
 		if (Editor.shortcuts) {
 			if (key == InputConstants.KEY_ESCAPE) Editor.shortcuts = false
+			return true
+		}
+		if (Editor.markers) {
+			if (key == InputConstants.KEY_ESCAPE) Editor.markers = false
 			return true
 		}
 		if (TextInputFocus.isTyping) return false
@@ -525,17 +530,42 @@ internal fun ColumnScope.RecordingList() {
 			label = { it ?: "All worlds and servers" },
 		)
 	}
+	TextInput(
+		Editor.search,
+		Modifier.fillMaxWidth().padding(bottom = PANEL_GAP),
+		placeholder = "Search by name, world or keyword",
+		onChange = { Editor.search = it },
+	) {
+		Editor.search = it
+		it
+	}
+	Row(
+		Modifier.fillMaxWidth().padding(bottom = PANEL_GAP),
+		horizontalArrangement = Arrangement.spacedBy(PANEL_GAP),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Select(Editor.librarySort, LibrarySort.entries, { Editor.librarySort = it }, Modifier.weight(1f), label = { it.title })
+		Tooltip({ Label(if (Editor.sortReversed) "Sorted ascending. Click for descending" else "Sorted descending. Click for ascending", wrap = true) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Reverse", "undo", Modifier.width(96.dp), primary = Editor.sortReversed) { Editor.sortReversed = !Editor.sortReversed }
+		}
+	}
 	val shown = Editor.shown(Editor.libraryTab)
 	val today = LocalDate.now()
 	when {
 		shown.isNotEmpty() -> Box(Modifier.weight(1f)) {
 			val list = rememberLazyListState()
 			LazyColumn(state = list, contentPadding = PaddingValues(end = LocalScrollbarStyle.current.thickness + 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-				shown.groupBy { dayLabel(it.recordedAt?.toLocalDate(), today) }.forEach { (day, infos) ->
-					item(key = "day:$day") {
-						Label(day, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)).padding(top = 4.dp, bottom = 2.dp), muted(), 12.sp, FontWeight.Medium)
+				if (Editor.librarySort == LibrarySort.DATE) {
+					shown.groupBy { dayLabel(it.recordedAt?.toLocalDate(), today) }.forEach { (day, infos) ->
+						item(key = "day:$day") {
+							Label(day, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)).padding(top = 4.dp, bottom = 2.dp), muted(), 12.sp, FontWeight.Medium)
+						}
+						items(infos, key = { it.key }) {
+							RecordingRow(it, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)))
+						}
 					}
-					items(infos, key = { it.key }) {
+				} else {
+					items(shown, key = { it.key }) {
 						RecordingRow(it, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)))
 					}
 				}
@@ -543,6 +573,7 @@ internal fun ColumnScope.RecordingList() {
 			VerticalScrollbar(rememberScrollbarAdapter(list), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
 		}
 		Editor.scanning -> Label("Reading your recordings", color = muted())
+		Editor.library.isNotEmpty() && Editor.search.isNotBlank() -> Label("No matches for \"${Editor.search.trim()}\".", color = muted(), wrap = true)
 		Editor.library.isNotEmpty() -> Label(emptyTab(Editor.libraryTab), color = muted(), wrap = true)
 		else -> Label(
 			"No recordings yet. Join a world and press your Toggle recording key (F9 by default) to start one.",
@@ -601,7 +632,7 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
 						val mc = Minecraft.getInstance()
 						if (!renaming && (mc.hasControlDown() || mc.hasShiftDown() || Editor.picked.isNotEmpty())) Editor.togglePick(info)
 					},
-					onDoubleTap = { if (!renaming && Editor.picked.isEmpty()) Editor.add(info) },
+					onDoubleTap = { if (!renaming && Editor.picked.isEmpty()) renaming = true },
 				)
 			}
 			.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -639,6 +670,47 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
 		}
 		AnimatedVisibility(!renaming) {
 			PanelIcon("plus", "Add to the timeline. Ctrl+click picks several") { Editor.add(info) }
+		}
+	}
+}
+
+@Composable
+private fun MarkersDialog(markers: List<TimelineMarker>, onDismiss: () -> Unit) {
+	Box(
+		Modifier.fillMaxSize()
+			.background(Color.Black.copy(alpha = 0.5f))
+			.pointerInput(Unit) { detectTapGestures { onDismiss() } },
+		contentAlignment = Alignment.Center,
+	) {
+		Panel(Modifier.width(DIALOG_WIDTH).pointerInput(Unit) { detectTapGestures {} }) {
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Label("Event markers", Modifier.weight(1f), size = 15.sp, weight = FontWeight.SemiBold)
+				PanelIcon("close", "Close") { onDismiss() }
+			}
+			if (markers.isEmpty()) {
+				Label("No events on the timeline yet. Kills, final kills, bed breaks and combos from your recordings show up here.", Modifier.padding(top = PANEL_GAP), muted(), wrap = true)
+			} else {
+				LazyColumn(Modifier.fillMaxWidth().padding(top = PANEL_GAP).height(280.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+					items(markers) { marker ->
+						val source = rememberInteractionSource()
+						val hovered by source.collectIsHoveredAsState()
+						Row(
+							Modifier.fillMaxWidth()
+								.clip(OneConfigTheme.current.buttonShape)
+								.background(if (hovered) OneConfigTheme.current.chipBackground else Color.Transparent)
+								.hoverable(source)
+								.pointerInput(marker) { detectTapGestures { Editor.seek(marker.tick); onDismiss() } }
+								.padding(horizontal = 8.dp, vertical = 6.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(8.dp),
+						) {
+							Box(Modifier.size(8.dp).clip(OneConfigTheme.current.buttonShape).background(Color(marker.kind?.colour ?: 0xFFFFFFFF.toInt())))
+							Label(marker.description, Modifier.weight(1f), weight = FontWeight.Medium)
+							Label(formatTimecode(marker.tick), color = muted(), size = 12.sp)
+						}
+					}
+				}
+			}
 		}
 	}
 }
@@ -971,6 +1043,7 @@ internal fun TextInput(
 	value: String,
 	modifier: Modifier = Modifier,
 	unit: String? = null,
+	placeholder: String? = null,
 	focusNow: Boolean = false,
 	filter: (String) -> String = { it },
 	onChange: ((String) -> Unit)? = null,
@@ -993,38 +1066,43 @@ internal fun TextInput(
 			.padding(horizontal = 10.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		BasicTextField(
-			field,
-			{
-				val text = filter(it.text)
-				if (text != field.text) onChange?.invoke(text)
-				field = it.copy(text = text)
-			},
-			Modifier.weight(1f)
-				.focusRequester(requester)
-				.trackTextInputFocus()
-				.onFocusChanged {
-					if (!focused && it.isFocused) original = value
-					if (focused && !it.isFocused) field = TextFieldValue(commit(field.text))
-					focused = it.isFocused
-				}
-				.onPreviewKeyEvent {
-					if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-					when (it.key) {
-						Key.Enter, Key.NumPadEnter -> focus.clearFocus()
-						Key.Escape -> {
-							field = TextFieldValue(original)
-							onChange?.invoke(original)
-							focus.clearFocus()
-						}
-						else -> return@onPreviewKeyEvent false
-					}
-					true
+		Box(Modifier.weight(1f)) {
+			if (field.text.isEmpty() && placeholder != null) {
+				Label(placeholder, Modifier.align(Alignment.CenterStart), muted(), 13.sp)
+			}
+			BasicTextField(
+				field,
+				{
+					val text = filter(it.text)
+					if (text != field.text) onChange?.invoke(text)
+					field = it.copy(text = text)
 				},
-			singleLine = true,
-			textStyle = TextStyle(theme.textColor, 13.sp, fontFamily = theme.fontFamily),
-			cursorBrush = SolidColor(accent),
-		)
+				Modifier.fillMaxWidth()
+					.focusRequester(requester)
+					.trackTextInputFocus()
+					.onFocusChanged {
+						if (!focused && it.isFocused) original = value
+						if (focused && !it.isFocused) field = TextFieldValue(commit(field.text))
+						focused = it.isFocused
+					}
+					.onPreviewKeyEvent {
+						if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+						when (it.key) {
+							Key.Enter, Key.NumPadEnter -> focus.clearFocus()
+							Key.Escape -> {
+								field = TextFieldValue(original)
+								onChange?.invoke(original)
+								focus.clearFocus()
+							}
+							else -> return@onPreviewKeyEvent false
+						}
+						true
+					},
+				singleLine = true,
+				textStyle = TextStyle(theme.textColor, 13.sp, fontFamily = theme.fontFamily),
+				cursorBrush = SolidColor(accent),
+			)
+		}
 		if (unit != null) Label(unit, color = muted(), size = 12.sp)
 	}
 }
@@ -1079,6 +1157,9 @@ internal fun EditTools() {
 		}
 		Tooltip({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Path", PATH_ICON, primary = Editor.path) { Editor.path = !Editor.path }
+		}
+		Tooltip({ Label("List kills, bed breaks and combos on the timeline and jump to them", wrap = true) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Markers", "star", primary = Editor.markers) { Editor.markers = !Editor.markers }
 		}
 	}
 }

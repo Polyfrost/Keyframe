@@ -3,6 +3,7 @@ package org.polyfrost.keyframe.recording
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -56,8 +57,17 @@ class RecordingInfo(
 	val key: String get() = if (clip == null) fileName else "$fileName#${clip.start}-${clip.end}"
 	val recordedAt: LocalDateTime? get() = recordedTime(path, clip)
 	private val clipHighlights: List<Highlight> get() = clip?.let { c -> highlights.filter { it.tick in c.start..c.end } }.orEmpty()
+	private val scopedHighlights: List<Highlight> get() = clip?.let { c -> highlights.filter { it.tick in c.start..c.end } } ?: highlights
 	internal val clipHighlight: Highlight? get() = clipHighlights.lastOrNull()
 	internal val highlightKind: HighlightKind? get() = clipHighlight?.let { h -> HighlightKind.entries.find { it.label == h.description } }
+	val durationTicks: Int get() = clip?.let { maxOf(it.end - it.start, 0) } ?: maxOf(lastTick - firstTick, 0)
+	val rangeStart: Int get() = clip?.start ?: firstTick
+	val rangeEnd: Int get() = clip?.end ?: lastTick
+	val averageActivity: Float get() = activityAverage(activity, rangeStart, rangeEnd)
+	val killCount: Int get() = scopedHighlights.count { highlightKind(it).let { kind -> kind == HighlightKind.KILL || kind == HighlightKind.FINAL_KILL } }
+	val bedCount: Int get() = scopedHighlights.count { highlightKind(it) == HighlightKind.BED }
+	val comboCount: Int get() = scopedHighlights.count { highlightKind(it) == HighlightKind.COMBO }
+	val fileSize: Long by lazy { runCatching { Files.size(path) }.getOrDefault(0L) }
 	val label: String
 		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, clipTitle(clipHighlights) ?: "Clip")
 
@@ -184,3 +194,30 @@ internal fun normalizeActivity(packets: List<Long>): FloatArray {
 
 internal fun activityPeak(activity: FloatArray, fromTick: Int, toTick: Int): Float =
 	(fromTick / ACTIVITY_TICKS..toTick / ACTIVITY_TICKS).maxOf { activity.getOrElse(it) { 0f } }
+
+internal fun activityAverage(activity: FloatArray, fromTick: Int, toTick: Int): Float {
+	if (activity.isEmpty() || toTick < fromTick) return 0f
+	val from = (fromTick / ACTIVITY_TICKS).coerceAtLeast(0)
+	val to = (toTick / ACTIVITY_TICKS).coerceAtLeast(from)
+	var sum = 0f
+	for (bucket in from..to) sum += activity.getOrElse(bucket) { 0f }
+	return sum / (to - from + 1)
+}
+
+internal fun highlightKind(highlight: Highlight): HighlightKind? = HighlightKind.entries.find { it.label == highlight.description }
+
+internal fun searchTokens(query: String): List<String> =
+	query.trim().lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotEmpty() }
+
+internal fun recordingMatches(info: RecordingInfo, label: String, query: String): Boolean {
+	val tokens = searchTokens(query)
+	if (tokens.isEmpty()) return true
+	val text = buildString {
+		append(label).append('\n')
+		append(info.label).append('\n')
+		append(info.fileName).append('\n')
+		append(info.world).append('\n')
+		info.highlights.forEach { append(it.description).append('\n') }
+	}.lowercase(Locale.ROOT)
+	return tokens.all { it in text }
+}

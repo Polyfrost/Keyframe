@@ -43,6 +43,7 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer
 /*import com.mojang.blaze3d.opengl.BufferStorage
 import com.mojang.blaze3d.opengl.GlBuffer
 import org.lwjgl.opengl.GL11
+import org.lwjgl.opengl.GL30
 import java.util.Locale
 *///?}
 import net.minecraft.client.Minecraft
@@ -312,7 +313,7 @@ internal fun createReadback(label: String, size: Long): GpuBuffer = RenderSystem
 
 internal fun GpuBuffer.map(read: Boolean, write: Boolean): GpuBuffer.MappedView {
 	if (this is GlBuffer && persistentBuffer == null) {
-		return READBACK_STORAGE.mapBuffer(dsa, this, 0L, size(), org.lwjgl.opengl.GL30.GL_MAP_READ_BIT)
+		return READBACK_STORAGE.mapBuffer(dsa, this, 0L, size(), GL30.GL_MAP_READ_BIT)
 	}
 	return RenderSystem.getDevice().createCommandEncoder().mapBuffer(this, read, write)
 }

@@ -60,10 +60,16 @@ stonecutter parameters {
         string(current.parsed < "1.21.11") {
             replace("extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", "renderWithTooltip(Lnet/minecraft/client/gui/GuiGraphics;IIF)V")
         }
+        // RenderTarget did not move to renderpearl with the rest of its package
+        string(true) {
+            replace("com.mojang.renderpearl.api.pipeline.RenderTarget", "com.mojang.blaze3d.pipeline.RenderTarget")
+            replace("com/mojang/renderpearl/api/pipeline/RenderTarget", "com/mojang/blaze3d/pipeline/RenderTarget")
+        }
         string(current.parsed < "26.3") {
             replace("com.mojang.renderpearl.api.pipeline", "com.mojang.blaze3d.pipeline")
             replace("com/mojang/renderpearl/api/pipeline", "com/mojang/blaze3d/pipeline")
             replace("com.mojang.renderpearl.api.buffers", "com.mojang.blaze3d.buffers")
+            replace("com/mojang/renderpearl/api/buffers", "com/mojang/blaze3d/buffers")
             replace("com/mojang/renderpearl/api/commands/CommandEncoder", "com/mojang/blaze3d/systems/CommandEncoder")
             replace("com.mojang.renderpearl.api.commands.CommandEncoder", "com.mojang.blaze3d.systems.CommandEncoder")
             replace("com.mojang.renderpearl.api.commands.GpuFence", "com.mojang.blaze3d.buffers.GpuFence")

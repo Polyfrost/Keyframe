@@ -2,7 +2,9 @@ package org.polyfrost.keyframe.recording
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 private const val SELF = 1
 private const val ENEMY = 2
@@ -352,6 +354,17 @@ class HighlightsTest {
 		detector.smashed(ENEMY + 1, 1)
 		detector.smashed(ENEMY, 11)
 		assertEquals(emptyList(), marks)
+	}
+	//?}
+
+	//? if >1.8.9 {
+	@Test
+	fun genericDamageWithoutAnAttackerCanBeMelee() {
+		assertTrue(isMelee(SELF, SELF, SELF, false))
+		assertTrue(isMelee(-1, -1, SELF, true))
+		assertFalse(isMelee(-1, -1, SELF, false))
+		assertFalse(isMelee(SELF, 9, SELF, false))
+		assertFalse(isMelee(ENEMY, ENEMY, SELF, true))
 	}
 	//?}
 

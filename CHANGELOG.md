@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Shadow Replay now also offers clips for more PvP moments. Each has its own switch in the Highlights settings.
   - Crit chains: several critical hits in a row on the same player.
-  - Crystal and anchor chains: several of your end crystals or respawn anchors hurting players in quick succession.
+  - Crystal and anchor chains: several of your end crystals or respawn anchors hurting players in quick succession. Needs a server on 1.19.4 or newer.
   - Mace hits: a mace smash on a player after a long fall, 50 blocks by default.
 - Kills with end crystals and respawn anchors now count as kills.
 - Kills announced in small capitals, or without naming the killer, now count on servers that end the round without a real death.
@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
+- Hits by other players no longer count toward your combo on 1.21.1 and newer.
 - Clip filters in the library now find a clip by any highlight in it, not only the last one.
 
 ## [1.0.2] - 2026-12-26

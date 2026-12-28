@@ -85,6 +85,11 @@ internal fun classifyMessage(text: String, name: String): HighlightKind? {
 	}
 }
 
+//? if >1.8.9 {
+internal fun isMelee(cause: Int, direct: Int, self: Int, generic: Boolean): Boolean =
+	cause == self && direct == self || cause < 0 && direct < 0 && generic
+//?}
+
 internal fun highlightClip(now: Int, afterSeconds: Int, clipLength: Int): Clip {
 	val end = now + minOf(afterSeconds, clipLength) * TICKS_PER_SECOND
 	return Clip(maxOf(0, end - clipLength * TICKS_PER_SECOND), end)
@@ -329,14 +334,14 @@ object Highlights {
 		val cause = packet.sourceCauseId()
 		if (entity != self && cause >= 0 && cause != self) return
 		val type = packet.sourceType()
-		val melee = cause == self && packet.sourceDirectId() == self && !type.`is`(DamageTypes.THORNS)
+		val melee = isMelee(cause, packet.sourceDirectId(), self, type.`is`(DamageTypes.GENERIC)) && !type.`is`(DamageTypes.THORNS)
 		detector.damaged(entity, self, now, melee)
 		if (minecraft.level?.getEntity(entity) !is Player) return
 		// 1.21.1 has no smash damage type, so there the mace is checked when attacking.
 		//? if >=1.21.11 {
 		val smash = melee && type.`is`(DamageTypes.MACE_SMASH)
 		//?} else {
-		/*val smash = melee
+		/*val smash = melee && cause == self
 		*///?}
 		if (smash) detector.smashed(entity, now)
 		detector.crystalDamage(packet.sourceDirectId(), cause, entity, self, now)

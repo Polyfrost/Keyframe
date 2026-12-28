@@ -148,6 +148,7 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible field net/minecraft/client/gui/Gui title Ljava/lang/String;
 #accessible field net/minecraft/client/gui/Gui subtitle Ljava/lang/String;
 #accessible field net/minecraft/client/gui/Gui titleDuration I
+#accessible field net/minecraft/client/gui/Gui overlayMessageCooldown I
 #accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen draggedInvSlots Ljava/util/Set;
 #accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen isDraggingItem Z
 #accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen clickDragMode I

@@ -297,6 +297,21 @@ class TimelineTest {
 	}
 
 	@Test
+	fun separateClipsNeverReuseATakenName() {
+		val dir = Files.createTempDirectory("keyframe-separate")
+		try {
+			fun names(count: Int) = separateOutputs(dir, "Film", count, "mp4").map { it.fileName.toString() }
+			assertEquals(listOf("Film - clip 1.mp4", "Film - clip 2.mp4"), names(2))
+			assertEquals("Film - clip 01.mp4", names(10).first())
+			Files.createFile(dir.resolve("Film - clip 2.mp4"))
+			assertEquals(listOf("Film 2 - clip 1.mp4", "Film 2 - clip 2.mp4"), names(2))
+			assertEquals(listOf("Film - clip 1.mp4"), names(1))
+		} finally {
+			dir.toFile().deleteRecursively()
+		}
+	}
+
+	@Test
 	fun frameRateClampsAndFallsBackWhenEmpty() {
 		assertEquals(120, frameRate("120", 60))
 		assertEquals(24, frameRate("1", 60))

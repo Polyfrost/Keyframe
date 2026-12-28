@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
+- Clip popups like "Save the kill?" now close when the recording ends, so saving one can no longer clip the wrong moment in the next world.
+- Expired clip popups no longer stay in the notification list with a Save button that does nothing.
 
 ## [1.0.2] - 2026-12-26
 

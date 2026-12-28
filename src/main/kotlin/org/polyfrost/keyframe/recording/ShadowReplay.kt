@@ -18,6 +18,7 @@ import org.polyfrost.oneconfig.api.notifications.v1.Notification
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationAction
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
+import org.polyfrost.oneconfig.api.notifications.v1.NotificationsManager
 import org.polyfrost.oneconfig.utils.v1.NetworkUtils
 import java.nio.file.Files
 import java.nio.file.Path
@@ -225,7 +226,7 @@ object ShadowReplay {
 		val keys = listOf(KeyframeConfig.acceptHighlightKey to "save", KeyframeConfig.declineHighlightKey to "skip")
 			.filter { (key) -> key.isBound }
 			.joinToString { (key, action) -> "${key.displayName()} to $action" }
-		// Expired popups stay clickable in OneConfig's notification history, so the buttons must not touch a newer offer.
+		// Replaced popups stay in OneConfig's notification history while they animate out, so the buttons must not touch a newer offer.
 		next.notification = Notifications.builder("Keyframe", if (keys.isEmpty()) "Save the $label?" else "Save the $label? ($keys)")
 			.duration(OFFER_MILLIS)
 			.action(NotificationAction("Save", primary = true) { if (offer === next) acceptOffer() })
@@ -234,7 +235,10 @@ object ShadowReplay {
 				if (offer === next) declineOffer()
 				KeyframeConfig.stopOffering(kind)
 			}
-			.onDismiss { if (offer === next) offer = null }
+			.onDismiss {
+				if (offer === next) offer = null
+				NotificationsManager.removeFromHistory(next.notification)
+			}
 			.send()
 	}
 

@@ -233,6 +233,8 @@ object Keyframe : KeyframeCore() {
 
 	override fun clearTitles() {
 		val hud = Minecraft.getInstance().gui.hud
+		//? if >=1.21.11
+		hud.clearTitles()
 		//? if <1.21.11
 		/*hud.clear()*/
 		hud.overlayMessageTime = 0
@@ -527,7 +529,7 @@ object Keyframe : KeyframeCore() {
 
 	override fun clearTitles() {
 		val gui = Minecraft.getInstance().gui
-		gui.titleTime = 0
+		gui.setTitles(null, null, -1, -1, -1)
 		gui.overlayMessageCooldown = 0
 	}
 

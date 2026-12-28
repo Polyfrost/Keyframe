@@ -271,8 +271,6 @@ abstract class KeyframeCore {
 
 	internal open fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld>? = null
 
-	internal open fun seeded(world: CapturedWorld) = restored(world)
-
 	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, spawnPlay, positionPlay, ::expandWorld) }
 
 	private fun expandWorld(payload: ByteArray, tick: Int): List<ReplayRecord>? = try {
@@ -746,7 +744,7 @@ abstract class KeyframeCore {
 
 	private fun seedState(record: ReplayRecord) {
 		try {
-			decodeWorld(record.payload)?.let(::seeded)
+			decodeWorld(record.payload)?.let(::restored)
 		} catch (e: Exception) {
 			logger.warn("Could not apply the clip's world state at tick {}", record.tick, e)
 		}

@@ -276,19 +276,15 @@ internal fun GameRenderer.mainRenderTarget(): RenderTarget = Minecraft.getInstan
 private const val READBACK_USAGE = GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST
 
 //? if >=1.21.11 <26.3 {
-/*// Intel Gen7 drivers (HD 2500, HD 4000) never show glReadPixels results in a persistent mapping, which vanilla uses for
-// readable GL buffers. Vanilla 26.3 avoids it on these GPUs itself. This storage is mapped again for each read.
+/*// The Windows drivers for Intel HD 2500 and 4000 never show glReadPixels results in a persistent mapping, which vanilla uses
+// for readable GL buffers. This storage is mapped again for each read.
 private val READBACK_STORAGE = BufferStorage.Mutable()
 
-// The same check as vanilla 26.3, without the newer UHD Graphics.
-internal fun couldBeIntelGen7(vendor: String, renderer: String): Boolean {
-	val name = renderer.lowercase(Locale.ROOT)
-	return "intel" in vendor.lowercase(Locale.ROOT) &&
-		("2500" in name || "4000" in name || "hd graphics (byt)" in name || name.endsWith(" hd graphics"))
-}
+internal fun hidesPersistentReadback(os: Util.OS, vendor: String, renderer: String): Boolean =
+	os == Util.OS.WINDOWS && "intel" in vendor.lowercase(Locale.ROOT) && ("2500" in renderer || "4000" in renderer)
 
-private val intelGen7 by lazy {
-	couldBeIntelGen7(GL11.glGetString(GL11.GL_VENDOR).orEmpty(), GL11.glGetString(GL11.GL_RENDERER).orEmpty())
+private val hidesPersistentReadback by lazy {
+	hidesPersistentReadback(Util.getPlatform(), GL11.glGetString(GL11.GL_VENDOR).orEmpty(), GL11.glGetString(GL11.GL_RENDERER).orEmpty())
 }
 *///?}
 
@@ -297,7 +293,7 @@ internal fun createReadback(label: String, size: Long): GpuBuffer = RenderSystem
 //?} elif >=26.2 {
 /*internal fun createReadback(label: String, size: Long): GpuBuffer {
 	val buffer = RenderSystem.getDevice().createBuffer({ label }, READBACK_USAGE, size)
-	if (buffer !is GlBuffer.Direct || !buffer.canPersistentMap || !intelGen7) return buffer
+	if (buffer !is GlBuffer.Direct || !buffer.canPersistentMap || !hidesPersistentReadback) return buffer
 	val access = buffer.dsa
 	buffer.close()
 	return READBACK_STORAGE.createBuffer(access, READBACK_USAGE, size)
@@ -305,7 +301,7 @@ internal fun createReadback(label: String, size: Long): GpuBuffer = RenderSystem
 *///?} elif >=1.21.11 {
 /*internal fun createReadback(label: String, size: Long): GpuBuffer {
 	val buffer = RenderSystem.getDevice().createBuffer({ label }, READBACK_USAGE, size)
-	if (buffer !is GlBuffer || buffer.persistentBuffer == null || !intelGen7) return buffer
+	if (buffer !is GlBuffer || buffer.persistentBuffer == null || !hidesPersistentReadback) return buffer
 	val access = buffer.dsa
 	buffer.close()
 	return READBACK_STORAGE.createBuffer(access, { label }, READBACK_USAGE, size)

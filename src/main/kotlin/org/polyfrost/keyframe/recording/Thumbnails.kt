@@ -243,7 +243,13 @@ object Thumbnails {
 		job.fence.close()
 		val buffer = readback ?: return run { busy = false }
 		val (outWidth, outHeight) = thumbnailSize(job.width, job.height)
-		val view = buffer.map(true, false)
+		val view = try {
+			buffer.map(true, false)
+		} catch (e: RuntimeException) {
+			LOGGER.warn("Could not read timeline thumbnails back", e)
+			failed = true
+			return
+		}
 		val mc = Minecraft.getInstance()
 		worker.execute {
 			val thumbnail = runCatching { Thumbnail(job.tick, encode(downscale(view.data(), job.width, job.height, outWidth, outHeight), outWidth, outHeight), job.packs) }

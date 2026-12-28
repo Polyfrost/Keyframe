@@ -31,12 +31,19 @@ object PolyPlusCompat {
 		attempt { Stage(Class.forName("$PAUSE_PACKAGE.PauseStage")) }
 	}
 
+	private val menuCheck: Method? by lazy {
+		if (!FabricLoader.getInstance().isModLoaded("polyplus")) return@lazy null
+		attempt { Class.forName("org.polyfrost.polyplus.client.gui.MainMenuReplacement").getMethod("isMenu", Screen::class.java) }
+	}
+
 	val staging: Boolean
 		get() = stage?.let { it.animating.invoke(null) == true || it.hidesHud.invoke(null) == true } == true
 
 	fun onScreen(screen: Screen?) {
 		stage?.let { attempt { it.onScreen.invoke(null, screen) } }
 	}
+
+	fun isMenu(screen: Screen): Boolean = menuCheck?.let { attempt { it.invoke(null, screen) } } == true
 
 	@JvmStatic
 	fun skip(ticks: Int) {
@@ -63,13 +70,13 @@ object PolyPlusCompat {
 	private fun <T> attempt(call: () -> T): T? = try {
 		call()
 	} catch (e: ReflectiveOperationException) {
-		LOGGER.warn("Could not reach the PolyPlus pause screen", e)
+		LOGGER.warn("Could not reach PolyPlus", e)
 		null
 	} catch (e: LinkageError) {
-		LOGGER.warn("Could not reach the PolyPlus pause screen", e)
+		LOGGER.warn("Could not reach PolyPlus", e)
 		null
 	} catch (e: NoSuchElementException) {
-		LOGGER.warn("Could not reach the PolyPlus pause screen", e)
+		LOGGER.warn("Could not reach PolyPlus", e)
 		null
 	}
 }

@@ -273,7 +273,7 @@ object Export {
 			return
 		}
 
-		session.pendingTicks = session.schedule.step(nanosPerTick(), if (session.frame >= 0) session.settings.speed else 1f)
+		session.pendingTicks = session.schedule.step(nanosPerTick(), if (session.frame > 0) session.settings.speed else 1f)
 		session.now = session.origin + frameNanos((session.frame - session.firstFrame).toLong(), session.settings.renderFps)
 	}
 

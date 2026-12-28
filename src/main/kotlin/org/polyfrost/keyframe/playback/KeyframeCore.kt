@@ -235,7 +235,17 @@ abstract class KeyframeCore {
 	protected open val levelReady: Boolean
 		get() = true
 
-	/** Whether the world around the player can finish loading without more recorded packets. */
+	/**
+	 * Whether a loading screen hides the world although it counts as [loaded]. A seek in the same world shows none: the
+	 * world stays visible while its chunks rebuild, so playback goes on.
+	 */
+	protected open val behindLoadingScreen: Boolean
+		get() = false
+
+	/**
+	 * Whether the world around the player can finish loading without more recorded packets. 1.8.9 never waits: its loading
+	 * screen closes on a recorded packet, and the world is visible while its chunks build.
+	 */
 	protected open val playerChunksPresent: Boolean
 		get() = false
 
@@ -338,7 +348,7 @@ abstract class KeyframeCore {
 	fun time(partialTick: Float): Double {
 		val session = session ?: return 0.0
 		if (session.preview && !session.playing) return session.tick.toDouble()
-		return session.tick + partialTick.toDouble()
+		return recordedTime(partialTick)
 	}
 
 	/** Where the recorded camera and cursor are. A tick's samples run up to the next tick, and stay there until it is read. */
@@ -676,11 +686,12 @@ abstract class KeyframeCore {
 		if (!Minecraft.getInstance().isPaused) session.resting = true
 		Puppet.startTick()
 		if (Minecraft.getInstance().gui.overlay() != null) return
-		Voice.pump(session.preview && !session.playing)
+		Voice.pump(session.preview && (!session.playing || session.frozen))
 		if (Minecraft.getInstance().level == null) session.connection.tick()
 		ScreenReplay.flush()
 
 		if (session.tick < session.rollTo) {
+			session.expectWorld()
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
@@ -693,8 +704,12 @@ abstract class KeyframeCore {
 			if (session.settle > 0) session.settle--
 			val rate = session.clipSpeed * if (session.playing) session.speed else 1
 			scaleTicks(session, rate)
+			if (!session.playing) freeze(session, false)
 			if (session.playing && burst < ceil(rate)) {
-				if (session.tick < session.clip.end) advance(session)
+				if (!session.starting || !awaitsWorld(session)) {
+					session.starting = inMenu
+					if (session.tick < session.clip.end) advance(session)
+				}
 				ScreenReplay.tickPreview()
 			}
 			return
@@ -713,18 +728,21 @@ abstract class KeyframeCore {
 	}
 
 	private fun awaitsWorld(session: Session): Boolean {
-		val step = if (loaded || inMenu) LoadStep.START else {
+		val step = if (loaded && !behindLoadingScreen || inMenu) LoadStep.START else {
 			val timedOut = session.waitingSince != 0L && System.nanoTime() - session.waitingSince > LOAD_TIMEOUT_NANOS
 			loadStep(session.tick, session.clip, Minecraft.getInstance().level != null, playerChunksPresent, timedOut)
 		}
 		val wait = step == LoadStep.WAIT
 		if (wait && session.waitingSince == 0L) session.waitingSince = System.nanoTime()
-		if (wait != session.frozen) {
-			session.frozen = wait
-			freezeWorld(wait)
-		}
+		freeze(session, wait)
 		if (step == LoadStep.ADVANCE) advance(session)
 		return step != LoadStep.START
+	}
+
+	private fun freeze(session: Session, frozen: Boolean) {
+		if (frozen == session.frozen) return
+		session.frozen = frozen
+		freezeWorld(frozen)
 	}
 
 	private fun holdForExport(session: Session): Boolean {
@@ -800,6 +818,7 @@ abstract class KeyframeCore {
 	private fun crossBreak(session: Session) {
 		LocalEvents.clearLoops()
 		session.worldChanged = true
+		session.expectWorld()
 		session.checkpoints.clear()
 		session.rewound = false
 		Puppet.clearSnapshot()
@@ -819,6 +838,7 @@ abstract class KeyframeCore {
 	private fun skipsPlay(session: Session, id: Int): Boolean {
 		if (worldChangePlay[id]) {
 			session.worldChanged = true
+			session.expectWorld()
 			session.checkpoints.clear()
 			session.rewound = false
 		}
@@ -866,6 +886,7 @@ abstract class KeyframeCore {
 		var pending: ReplayRecord? = null
 		var handedOff = false
 		var exporting = false
+		var starting = true
 		var waitingSince = 0L
 		var frozen = false
 		var resting = false
@@ -877,5 +898,10 @@ abstract class KeyframeCore {
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()
 		var carried = LinkedHashMap<String, ReplayRecord>()
+
+		fun expectWorld() {
+			starting = true
+			waitingSince = 0L
+		}
 	}
 }

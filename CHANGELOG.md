@@ -7,10 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The editor's "Video settings" button is now an "Options" button.
+
 ### Fixed
 
+- Server resource packs removed during a recording no longer stay loaded when you watch it back.
+- Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
+- The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
+- Recordings no longer save the Simple Voice Chat connection secret.
+- Turning the HUD off for an export now also hides OneConfig HUDs.
+- Opening the editor while in a world now leaves the world first.
+- Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
+- On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
+- Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
 - The hotbar, hearts and food are at the bottom of the replay editor and export previews again with OneConfig 1.13.0 and newer.
-- Turning off Show HUD, and flying the free camera, hide VanillaHUD and other OneConfig HUDs again with OneConfig 1.13.0 and newer, instead of leaving them frozen on screen.
 
 ## [1.0.2] - 2026-12-26
 

@@ -143,7 +143,7 @@ private fun ClipInspector(index: Int, clip: TimelineClip) {
 		},
 		color = muted(),
 		size = 11.sp,
-		lines = 3,
+		wrap = true,
 	)
 	if (clip.camera.isNotEmpty()) {
 		ChipRow {
@@ -245,7 +245,7 @@ private fun TitleInspector(index: Int, title: TimelineTitle) {
 		Modifier.padding(top = 12.dp),
 		muted(),
 		11.sp,
-		lines = 3,
+		wrap = true,
 	)
 	Row(Modifier.padding(top = 16.dp)) {
 		ActionButton("Delete", "trash") { Editor.deleteSelected() }
@@ -262,7 +262,7 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 			Modifier.padding(top = 8.dp),
 			muted(),
 			11.sp,
-			lines = 3,
+			wrap = true,
 		)
 		EaseChips(ref, key)
 		Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
@@ -295,7 +295,7 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 		Modifier.padding(top = 8.dp),
 		muted(),
 		11.sp,
-		lines = 3,
+		wrap = true,
 	)
 }
 

@@ -81,6 +81,11 @@ internal fun packetId(payload: ByteArray): Int {
 	return -1
 }
 
+/** Game events that open a screen: the credits and the demo messages. */
+internal val SCREEN_GAME_EVENTS = setOf(4, 5)
+
+internal fun gameEventId(payload: ByteArray): Int = payload.getOrNull(payload.indexOfFirst { it >= 0 } + 1)?.toInt() ?: -1
+
 internal interface CapturedWorld
 
 internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray) {
@@ -215,9 +220,10 @@ abstract class KeyframeCore {
 	protected abstract val worldChangePlay: BitSet
 	protected abstract val noisyPlay: BitSet
 	protected abstract val chatPlay: BitSet
-	protected open val screenPlay = BitSet()
 	internal open val latestPlay = BitSet()
 	internal open val bundlePlay = BitSet()
+
+	protected open fun changesScreen(id: Int, payload: ByteArray) = false
 
 	protected open val hidesLoadingScreen = false
 
@@ -733,7 +739,7 @@ abstract class KeyframeCore {
 						session.latest[id] = record.payload
 					}
 					// These packets were handled after the held changes, so a late close would shut the screen they open.
-					if (id >= 0 && screenPlay[id]) ScreenReplay.settle()
+					if (id >= 0 && changesScreen(id, record.payload)) ScreenReplay.settle()
 					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)

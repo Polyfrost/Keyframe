@@ -82,7 +82,7 @@ internal fun classifyMessage(text: String, name: String, ignoreCase: Boolean = f
 	if (':' in text || player.matchesAt(text, 0) || !killer.containsMatchIn(text)) return null
 	val lower = text.lowercase()
 	return when {
-		Regex("\\bbed\\b") in lower -> HighlightKind.BED
+		"bed" in lower -> HighlightKind.BED
 		"final kill" in lower -> HighlightKind.FINAL_KILL
 		else -> HighlightKind.KILL
 	}

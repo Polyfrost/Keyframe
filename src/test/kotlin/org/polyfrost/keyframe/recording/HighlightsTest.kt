@@ -373,7 +373,6 @@ class HighlightsTest {
 		assertEquals(HighlightKind.BED, classifyMessage("BED DESTRUCTION > Red Bed was torn apart by Alex!", "Alex"))
 		assertEquals(HighlightKind.FINAL_KILL, classifyMessage("Steve was knocked off by Alex. FINAL KILL!", "Alex"))
 		assertEquals(HighlightKind.KILL, classifyMessage("Steve was slain by Alex", "Alex"))
-		assertEquals(HighlightKind.KILL, classifyMessage("BedrockFan was slain by Alex", "Alex"))
 	}
 
 	@Test

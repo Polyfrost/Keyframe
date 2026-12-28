@@ -29,5 +29,32 @@ abstract class Mixin_HudCapture_VanillaHud {
 		return keyframe$unfitted;
 	}
 }
-//?}
+//?} else {
+/*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import org.joml.Matrix4f;
+import org.polyfrost.keyframe.export.PreviewFrame;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Pseudo
+@Mixin(targets = "org.polyfrost.vanillahud.render.HudCapture", remap = false)
+abstract class Mixin_HudCapture_VanillaHud {
+	@Unique
+	private static final Matrix4f keyframe$unfitted = new Matrix4f();
+
+	@ModifyExpressionValue(
+		method = "pose",
+		at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack$Pose;pose()Lorg/joml/Matrix4f;", remap = true),
+		require = 0
+	)
+	private Matrix4f keyframe$unfitPreview(Matrix4f pose) {
+		float scale = PreviewFrame.INSTANCE.getFitScale();
+		if (scale == 0f) return pose;
+		float x = PreviewFrame.INSTANCE.getFitX();
+		return keyframe$unfitted.scaling(1f / scale, 1f / scale, 1f).translate(-x, 0f, 0f).mul(pose);
+	}
+}
+*///?}
 //?}

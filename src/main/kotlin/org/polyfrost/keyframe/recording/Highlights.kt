@@ -70,11 +70,13 @@ internal fun plainLetters(text: String): String = buildString(text.length) {
 
 internal fun isDeathOf(text: String, victim: String): Boolean {
 	val player = Regex.escape(victim)
-	return Regex("^$player (?:died|blew up|was (?:slain|killed|blown up)(?: by $player)?)[.!]?$").matches(text)
+	return Regex("^$player (?:died|blew up|was (?:slain|killed|blown up)(?: by $player)?)[.!]?$", RegexOption.IGNORE_CASE).matches(text)
 }
 
 internal fun classifyMessage(text: String, name: String): HighlightKind? {
-	if (':' in text || text.startsWith(name) || !Regex("\\bby ${Regex.escape(name)}\\b").containsMatchIn(text)) return null
+	val player = Regex("\\b${Regex.escape(name)}\\b", RegexOption.IGNORE_CASE)
+	val killer = Regex("\\bby $player", RegexOption.IGNORE_CASE)
+	if (':' in text || player.matchesAt(text, 0) || !killer.containsMatchIn(text)) return null
 	val lower = text.lowercase()
 	return when {
 		"bed" in lower -> HighlightKind.BED
@@ -96,9 +98,12 @@ internal class HighlightDetector(
 	private val explosionHits: () -> Int = { KeyframeConfig.explosionHits },
 	private val maceHeight: () -> Int = { KeyframeConfig.maceHeight },
 	//?}
+	private val nameOf: (Int) -> String? = { null },
 ) {
+	private class Hit(val tick: Int, val name: String?)
+
 	private val lastMarked = HashMap<HighlightKind, Int>()
-	private val hitPlayers = HashMap<Int, Int>()
+	private val hitPlayers = HashMap<Int, Hit>()
 	private val brokenBeds = HashMap<Long, Int>()
 	private var target = -1
 	private var attackTick = 0
@@ -122,7 +127,7 @@ internal class HighlightDetector(
 		if (entity != target || now - attackTick > HIT_CONFIRM_TICKS) return
 		if (now - hitTick > COMBO_TIMEOUT_TICKS) combo = 0
 		hitTick = now
-		hitPlayers[entity] = now
+		hitPlayers[entity] = Hit(now, nameOf(entity))
 		if (++combo == comboHits()) detected(HighlightKind.COMBO, now)
 		if (!melee) return
 		if (critPending || entity != critTarget || now - critTick > COMBO_TIMEOUT_TICKS) crits = 0
@@ -166,7 +171,7 @@ internal class HighlightDetector(
 		if (entity == self) return
 		val trigger = triggered[kind to source] ?: return
 		if (now - trigger.tick > HIT_CONFIRM_TICKS) return
-		hitPlayers[entity] = now
+		hitPlayers[entity] = Hit(now, nameOf(entity))
 		if (trigger.counted) return
 		trigger.counted = true
 		val chain = chains.getOrPut(kind, ::Chain)
@@ -201,24 +206,25 @@ internal class HighlightDetector(
 		brokenBeds[pos] = now
 	}
 
-	fun message(text: String, name: String, now: Int, nameOf: (Int) -> String? = { null }) {
+	fun message(text: String, name: String, now: Int) {
 		val plain = plainLetters(text)
 		val kind = classifyMessage(plain, name)
 		if (kind != null) {
+			if (kind != HighlightKind.BED) hitPlayers.values.removeIf { it.name.equals(plain.substringBefore(' '), ignoreCase = true) }
 			detected(kind, now)
 			return
 		}
 		// Some servers end the round without a real death, or without naming the killer.
-		val victim = hitPlayers.entries.firstOrNull { (entity, tick) ->
-			now - tick <= KILL_CREDIT_TICKS && nameOf(entity)?.let { isDeathOf(plain, it) } == true
+		val victim = hitPlayers.entries.firstOrNull { (_, hit) ->
+			now - hit.tick <= KILL_CREDIT_TICKS && hit.name?.let { isDeathOf(plain, it) } == true
 		} ?: return
 		hitPlayers.remove(victim.key)
 		detected(HighlightKind.KILL, now)
 	}
 
 	fun tick(now: Int, isDead: (Int) -> Boolean, isBed: (Long) -> Boolean) {
-		hitPlayers.entries.removeIf { (entity, tick) ->
-			val credited = now - tick <= KILL_CREDIT_TICKS
+		hitPlayers.entries.removeIf { (entity, hit) ->
+			val credited = now - hit.tick <= KILL_CREDIT_TICKS
 			val killed = credited && isDead(entity)
 			if (killed) detected(HighlightKind.KILL, now)
 			killed || !credited
@@ -259,7 +265,7 @@ internal fun record(kind: HighlightKind, now: Int) {
 
 //? if >=1.21.1 {
 object Highlights {
-	private var detector = HighlightDetector(::record)
+	private var detector = newDetector()
 
 	fun register() {
 		ClientTickEvents.END_CLIENT_TICK.register { minecraft ->
@@ -299,10 +305,9 @@ object Highlights {
 			if (state.`is`(BlockTags.BEDS) && !Keyframe.active) detector.bedBroken(pos.asLong(), Recorder.currentTick)
 		}
 		ClientReceiveMessageEvents.GAME.register { message, overlay ->
-			val minecraft = Minecraft.getInstance()
-			val name = minecraft.player?.name?.string
+			val name = Minecraft.getInstance().player?.name?.string
 			if (!overlay && name != null && !Keyframe.active) {
-				detector.message(message.string, name, Recorder.currentTick) { (minecraft.level?.getEntity(it) as? Player)?.name?.string }
+				detector.message(message.string, name, Recorder.currentTick)
 			}
 		}
 	}
@@ -321,8 +326,10 @@ object Highlights {
 		if (Keyframe.active) return
 		val now = Recorder.currentTick
 		val entity = packet.entityId()
+		val cause = packet.sourceCauseId()
+		if (entity != self && cause >= 0 && cause != self) return
 		val type = packet.sourceType()
-		val melee = packet.sourceCauseId() == self && packet.sourceDirectId() == self && !type.`is`(DamageTypes.THORNS)
+		val melee = cause == self && packet.sourceDirectId() == self && !type.`is`(DamageTypes.THORNS)
 		detector.damaged(entity, self, now, melee)
 		if (minecraft.level?.getEntity(entity) !is Player) return
 		// 1.21.1 has no smash damage type, so there the mace is checked when attacking.
@@ -332,7 +339,7 @@ object Highlights {
 		/*val smash = melee
 		*///?}
 		if (smash) detector.smashed(entity, now)
-		detector.crystalDamage(packet.sourceDirectId(), packet.sourceCauseId(), entity, self, now)
+		detector.crystalDamage(packet.sourceDirectId(), cause, entity, self, now)
 		if (type.`is`(DamageTypes.BAD_RESPAWN_POINT)) {
 			packet.sourcePosition().ifPresent { detector.anchorDamage(BlockPos.containing(it).asLong(), entity, self, now) }
 		}
@@ -343,14 +350,16 @@ object Highlights {
 	}
 
 	fun reset() {
-		detector = HighlightDetector(::record)
+		detector = newDetector()
 	}
+
+	private fun newDetector() = HighlightDetector(::record, nameOf = { (Minecraft.getInstance().level?.getEntity(it) as? Player)?.name?.string })
 }
 //?}
 
 //? if 1.8.9 {
 /*object Highlights {
-	private var detector = HighlightDetector(::record)
+	private var detector = newDetector()
 
 	@JvmStatic
 	fun tick() {
@@ -379,7 +388,7 @@ object Highlights {
 	fun onMessage(message: String) {
 		val name = Minecraft.getInstance().player?.name
 		if (name != null && !Keyframe.active) {
-			detector.message(message, name, Recorder.currentTick) { (Minecraft.getInstance().level?.getEntity(it) as? Player)?.name }
+			detector.message(message, name, Recorder.currentTick)
 		}
 	}
 
@@ -396,7 +405,9 @@ object Highlights {
 
 	@JvmStatic
 	fun reset() {
-		detector = HighlightDetector(::record)
+		detector = newDetector()
 	}
+
+	private fun newDetector() = HighlightDetector(::record, nameOf = { (Minecraft.getInstance().level?.getEntity(it) as? Player)?.name })
 }
 *///?}

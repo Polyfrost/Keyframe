@@ -9,6 +9,7 @@ private const val ENEMY = 2
 
 class HighlightsTest {
 	private val marks = mutableListOf<Pair<HighlightKind, Int>>()
+	private val names = mutableMapOf(ENEMY to "Steve")
 	private val detector = HighlightDetector(
 		onHighlight = { kind, tick -> marks += kind to tick },
 		comboHits = { 5 },
@@ -17,6 +18,7 @@ class HighlightsTest {
 		explosionHits = { 3 },
 		maceHeight = { 50 },
 		//?}
+		nameOf = { names[it] },
 	)
 
 	private fun hit(now: Int, entity: Int = ENEMY) {
@@ -376,25 +378,61 @@ class HighlightsTest {
 	}
 
 	@Test
-	fun announcedDeathOfAPlayerYouHitIsAKill() {
-		val nameOf = { id: Int -> if (id == ENEMY) "Steve" else null }
-		detector.message("Steve ᴅɪᴇᴅ", "Alex", 0, nameOf)
-		hit(10)
-		detector.message("Steve » died", "Alex", 11, nameOf)
-		detector.message("Steve ᴡᴀs sʟᴀɪɴ ʙʏ Bob", "Alex", 12, nameOf)
-		detector.message("Bob ᴅɪᴇᴅ", "Alex", 13, nameOf)
-		assertEquals(emptyList(), marks)
-		detector.message("Steve ᴅɪᴇᴅ", "Alex", 14, nameOf)
+	fun smallCapitalNamesAreRead() {
+		detector.message("sᴛᴇᴠᴇ ᴡᴀs sʟᴀɪɴ ʙʏ ᴀʟᴇx", "Alex", 0)
+		detector.message("ᴀʟᴇx ᴡᴀs sʟᴀɪɴ ʙʏ ᴀʟᴇx", "Alex", 100)
 		hit(200)
-		detector.message("Steve ᴡᴀs sʟᴀɪɴ ʙʏ Steve", "Alex", 201, nameOf)
+		detector.message("sᴛᴇᴠᴇ ᴅɪᴇᴅ", "Alex", 201)
+		assertEquals(listOf(HighlightKind.KILL to 0, HighlightKind.KILL to 201), marks)
+	}
+
+	@Test
+	fun announcedDeathOfAPlayerYouHitIsAKill() {
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 0)
+		hit(10)
+		detector.message("Steve » died", "Alex", 11)
+		detector.message("Steve ᴡᴀs sʟᴀɪɴ ʙʏ Bob", "Alex", 12)
+		detector.message("Bob ᴅɪᴇᴅ", "Alex", 13)
+		assertEquals(emptyList(), marks)
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 14)
+		hit(200)
+		detector.message("Steve ᴡᴀs sʟᴀɪɴ ʙʏ Steve", "Alex", 201)
 		hit(400)
-		detector.message("Steve ᴅɪᴇᴅ", "Alex", 501, nameOf)
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 501)
 		assertEquals(listOf(HighlightKind.KILL to 14, HighlightKind.KILL to 201), marks)
 	}
 
 	@Test
+	fun sameDeathAnnouncedTwiceIsOneKill() {
+		hit(0)
+		detector.message("Steve was slain by Alex", "Alex", 1)
+		detector.message("Steve died", "Alex", 60)
+		assertEquals(listOf(HighlightKind.KILL to 1), marks)
+	}
+
+	@Test
+	fun announcedDeathCountsAfterThePlayerIsRemoved() {
+		hit(0)
+		names.clear()
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 1)
+		assertEquals(listOf(HighlightKind.KILL to 1), marks)
+	}
+
+	//? if >1.8.9 {
+	@Test
+	fun announcedCrystalKillCountsAfterThePlayerIsRemoved() {
+		detector.triggered(HighlightKind.CRYSTAL, 9, 0)
+		detector.crystalDamage(9, SELF, ENEMY, SELF, 1)
+		names.clear()
+		detector.message("Steve ᴅɪᴇᴅ", "Alex", 2)
+		assertEquals(listOf(HighlightKind.KILL to 2), marks)
+	}
+	//?}
+
+	@Test
 	fun nameIsMatchedLiterally() {
 		assertEquals(HighlightKind.KILL, classifyMessage("Steve was slain by A.ex", "A.ex"))
+		assertEquals(HighlightKind.KILL, classifyMessage("Alexander was slain by Alex", "Alex"))
 		assertNull(classifyMessage("Steve was slain by Alex", "A.ex"))
 	}
 

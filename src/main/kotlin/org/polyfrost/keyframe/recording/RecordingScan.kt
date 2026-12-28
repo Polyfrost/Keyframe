@@ -57,7 +57,7 @@ class RecordingInfo(
 	val recordedAt: LocalDateTime? get() = recordedTime(path, clip)
 	private val clipHighlights: List<Highlight> get() = clip?.let { c -> highlights.filter { it.tick in c.start..c.end } }.orEmpty()
 	internal val clipHighlight: Highlight? get() = clipHighlights.lastOrNull()
-	internal val highlightKind: HighlightKind? get() = clipHighlight?.let { h -> HighlightKind.entries.find { it.label == h.description } }
+	internal val highlightKinds: Set<HighlightKind> get() = clipHighlights.mapNotNullTo(HashSet()) { h -> HighlightKind.entries.find { it.label == h.description } }
 	val label: String
 		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, clipTitle(clipHighlights) ?: "Clip")
 

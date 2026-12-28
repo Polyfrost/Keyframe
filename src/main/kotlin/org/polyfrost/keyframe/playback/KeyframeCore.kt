@@ -73,12 +73,11 @@ private const val LOAD_TIMEOUT_NANOS = 35_000_000_000L
 
 internal enum class LoadStep { ADVANCE, WAIT, START }
 
-// Reading records never goes past the clip's first tick, except when there is no world to show at all.
+// Reading records only goes past the clip's first tick while they have not brought the world around the player yet.
 internal fun loadStep(tick: Int, clip: Clip, hasLevel: Boolean, hasChunks: Boolean, timedOut: Boolean): LoadStep = when {
-	!hasLevel -> if (tick < clip.end) LoadStep.ADVANCE else LoadStep.START
-	timedOut -> LoadStep.START
-	hasChunks -> LoadStep.WAIT
-	tick < clip.start -> LoadStep.ADVANCE
+	hasLevel && timedOut -> LoadStep.START
+	hasLevel && hasChunks -> LoadStep.WAIT
+	tick < clip.end -> LoadStep.ADVANCE
 	else -> LoadStep.START
 }
 

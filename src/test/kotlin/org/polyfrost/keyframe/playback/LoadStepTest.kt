@@ -26,9 +26,16 @@ class LoadStepTest {
 	}
 
 	@Test
-	fun missingChunksOnlyTakeThePreRoll() {
+	fun missingChunksAreReadPastTheClipStart() {
 		assertEquals(975, startTick(960, 250, chunksAt = 975))
-		assertEquals(clip.start, startTick(960, 250, chunksAt = 1100))
+		assertEquals(1003, startTick(960, 250, chunksAt = 1003))
+		assertEquals(1003, startTick(1000, 250, levelAt = 1001, chunksAt = 1003))
+		assertEquals(clip.end, startTick(960, 1000, chunksAt = Int.MAX_VALUE))
+	}
+
+	@Test
+	fun aSlowLoadTakesNoTicksOnceTheChunksAreThere() {
+		for (loadTicks in listOf(10, 168, 600)) assertEquals(1003, startTick(1000, loadTicks, chunksAt = 1003))
 	}
 
 	@Test

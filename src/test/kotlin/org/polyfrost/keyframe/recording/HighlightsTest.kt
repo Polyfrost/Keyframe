@@ -234,17 +234,6 @@ class HighlightsTest {
 	}
 
 	@Test
-	fun lastHitByAnotherPlayerTakesTheKill() {
-		crystal(10, 0)
-		detector.damagedByOther(ENEMY)
-		tick(5, dead = true)
-		assertEquals(emptyList(), marks)
-		crystal(11, 10)
-		tick(15, dead = true)
-		assertEquals(listOf(HighlightKind.KILL to 15), marks)
-	}
-
-	@Test
 	fun oneCrystalCanKillTwoPlayers() {
 		crystal(10, 0)
 		detector.crystalDamage(10, SELF, ENEMY + 1, SELF, 0)

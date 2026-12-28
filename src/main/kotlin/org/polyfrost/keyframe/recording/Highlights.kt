@@ -141,12 +141,6 @@ internal class HighlightDetector(
 		critPending = true
 	}
 
-	//? if >1.8.9 {
-	fun damagedByOther(entity: Int) {
-		hitPlayers.remove(entity)
-	}
-	//?}
-
 	// The server sends the crit right after the damage it belongs to, without saying who dealt it.
 	fun crit(entity: Int, now: Int) {
 		if (!critPending || entity != critTarget || now - critTick > CRIT_CONFIRM_TICKS) return
@@ -338,10 +332,6 @@ object Highlights {
 		val now = Recorder.currentTick
 		val entity = packet.entityId()
 		val cause = packet.sourceCauseId()
-		if (entity != self && cause >= 0 && cause != self) {
-			if (minecraft.level?.getEntity(cause) is Player) detector.damagedByOther(entity)
-			return
-		}
 		val type = packet.sourceType()
 		val melee = isMelee(cause, packet.sourceDirectId(), self, type.`is`(DamageTypes.GENERIC)) && !type.`is`(DamageTypes.THORNS)
 		detector.damaged(entity, self, now, melee)

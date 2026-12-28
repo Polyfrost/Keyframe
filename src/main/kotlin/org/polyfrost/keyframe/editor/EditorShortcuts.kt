@@ -42,6 +42,7 @@ private fun shortcutGroups(): List<ShortcutGroup> {
 	val editing = ShortcutGroup(
 		"Editing",
 		listOf(
+			Shortcut("Select all clips", keys(action, "A")),
 			Shortcut("Undo", keys(action, "Z")),
 			Shortcut("Redo", keys(action, "Shift", "Z")),
 			Shortcut("Cut, copy or paste", keys(action) + keys("X", "C", "V")),

@@ -254,7 +254,9 @@ object Editor {
 
 	fun open(recording: Path) {
 		open()
-		if (!project.isOnly(recording.fileName.toString())) {
+		val file = recording.fileName.toString()
+		val alone = project.isOnly(file) && (projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(file))
+		if (!alone) {
 			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
 			if (!info.playable) return
 			val name = projectNameFor(label(info), info.fileName, projects) { readProject(projectFileOf(it), dropMissing = false) }
@@ -993,16 +995,18 @@ object Editor {
 
 	private fun projectFileOf(name: String): Path = projectsDir.resolve("$name.json")
 
-	private fun nameTaken(name: String) = projects.any { it.equals(name, ignoreCase = true) && !it.equals(projectName, ignoreCase = true) }
+	private fun nameTaken(name: String) = projects.any { sameProjectName(it, name) && !sameProjectName(it, projectName) }
 
 	fun openProject(name: String) {
 		if (name == projectName) return
-		switchProject(name, readProject(projectFileOf(name)))
+		showProject(name, readProject(projectFileOf(name)))
+		savePrefs()
 	}
 
 	fun newProject() {
 		val name = generateSequence(1) { it + 1 }.map { if (it == 1) DEFAULT_PROJECT else "$DEFAULT_PROJECT $it" }.first { n -> projects.none { it.equals(n, ignoreCase = true) } }
-		switchProject(name, Project())
+		showProject(name, Project())
+		afterEdit()
 	}
 
 	fun renameProject(name: String) {
@@ -1021,13 +1025,6 @@ object Editor {
 			return
 		}
 		projectName = clean
-		afterEdit()
-		projects = listProjects()
-		savePrefs()
-	}
-
-	private fun switchProject(name: String, next: Project) {
-		showProject(name, next)
 		afterEdit()
 		projects = listProjects()
 		savePrefs()

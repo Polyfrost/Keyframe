@@ -51,6 +51,7 @@ class TimelineTest {
 			"nov 3, 23-33" to Project(listOf(a, b)),
 			"Nov 3, 23-33 2" to Project(),
 			"Bed" to Project(listOf(a, c)),
+			"Caf\u00e9" to Project(listOf(a, b)),
 		)
 		val pick = { label: String, file: String -> projectNameFor(label, file, projects.keys.toList(), projects::getValue) }
 		assertEquals("Nov 3, 23-33 3", pick("Nov 3, 23:33", "a"))
@@ -58,6 +59,7 @@ class TimelineTest {
 		assertEquals("Bed", pick("bed", "a"))
 		assertEquals("bed 2", pick("bed", "b"))
 		assertEquals("Untitled 2", pick("...", "a"))
+		assertEquals("Cafe\u0301 2", pick("Cafe\u0301", "a"))
 	}
 
 	@Test

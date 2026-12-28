@@ -608,7 +608,6 @@ abstract class KeyframeCore {
 
 	fun allowsScreen(screen: Screen?): Boolean {
 		if (ScreenReplay.clicking) return false
-		// Other mods can replace the disconnect screen with a ComposeScreen, which isn't a page opened from the editor.
 		val failed = session?.channel?.isOpen == false
 		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true

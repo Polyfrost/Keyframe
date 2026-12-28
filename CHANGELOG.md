@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
-- Previews and exports no longer start with an old title, action bar message or held item name from earlier in the recording.
+- Previews and exports no longer start with an old title or action bar message from earlier in the recording.
 
 ## [1.0.2] - 2026-12-26
 

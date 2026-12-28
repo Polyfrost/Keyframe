@@ -1,7 +1,6 @@
 package org.polyfrost.keyframe.editor
 
 import org.polyfrost.keyframe.recording.Clip
-import kotlin.math.abs
 import kotlin.math.ceil
 
 const val TICKS_PER_SECOND = 20
@@ -11,7 +10,6 @@ internal const val SMOOTH_FRAME_RATE = 120
 internal const val MAX_FRAME_RATE_DIGITS = 4
 private const val MIN_CLIP_TICKS = 1
 private const val MAX_SCRUB_LAG = 600
-private const val MIN_SCRUB_BACK = 4
 
 data class TimelineClip(
 	val file: String,
@@ -152,10 +150,8 @@ internal fun locate(clips: List<TimelineClip>, time: Int): Located? {
 }
 
 internal fun scrubStep(from: Int, to: Int): Int {
-	val gap = abs(to - from)
-	val step = if (to > from) (gap + 4) / 5 else maxOf(gap / 3, MIN_SCRUB_BACK)
-	val moved = maxOf(step, gap - MAX_SCRUB_LAG).coerceAtMost(gap)
-	return if (to > from) from + moved else from - moved
+	val gap = to - from
+	return if (gap <= 0) to else from + maxOf((gap + 4) / 5, gap - MAX_SCRUB_LAG)
 }
 
 internal fun split(clips: List<TimelineClip>, time: Int): List<TimelineClip> {

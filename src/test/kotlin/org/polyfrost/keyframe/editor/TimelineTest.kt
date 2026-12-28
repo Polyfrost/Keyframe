@@ -215,13 +215,11 @@ class TimelineTest {
 		assertEquals((0..5).toList(), path(0, 5))
 		for (gap in listOf(1, 40, 600, 12000)) {
 			val forward = path(0, gap)
-			val back = path(gap, 0)
 			assertTrue(forward.zipWithNext().all { (x, y) -> y in (x + 1)..gap }, "$gap")
-			assertTrue(back.zipWithNext().all { (x, y) -> y in 0..<x }, "$gap")
-			assertTrue(forward.size <= 30 && back.size <= 15, "$gap takes ${forward.size} and ${back.size} steps")
+			assertTrue(forward.size <= 30, "$gap takes ${forward.size} steps")
+			assertEquals(listOf(gap, 0), path(gap, 0))
 		}
 		assertTrue(path(0, 100).size > 10)
-		assertTrue(path(100, 0).size > 6)
 		assertTrue(12000 - scrubStep(0, 12000) <= 600)
 	}
 

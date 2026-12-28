@@ -401,12 +401,15 @@ import net.minecraft.network.packet.s2c.play.AddEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.AddExperienceOrbS2CPacket
 import net.minecraft.network.packet.s2c.play.AddGlobalEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.MapDataS2CPacket
+import net.minecraft.network.packet.s2c.play.OpenSignEditorS2CPacket
+import net.minecraft.network.packet.s2c.play.OpenInventoryMenuS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerMoveS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldChunkS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldChunksS2CPacket
 import net.minecraft.network.packet.s2c.play.AddMobS2CPacket
 import net.minecraft.network.packet.s2c.play.AddPaintingS2CPacket
 import net.minecraft.network.packet.s2c.play.AddPlayerS2CPacket
+import net.minecraft.network.packet.s2c.play.CloseInventoryMenuS2CPacket
 import net.minecraft.network.packet.s2c.play.DifficultyS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerAbilitiesS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerHealthS2CPacket
@@ -420,6 +423,7 @@ import net.minecraft.network.packet.s2c.play.ParticleS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket
 import net.minecraft.network.packet.s2c.play.ResourcePackS2CPacket
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket
+import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket
 import net.minecraft.network.packet.s2c.play.CompressionThresholdS2CPacket
 import net.minecraft.network.packet.s2c.play.SoundEventS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket
@@ -448,6 +452,9 @@ object Keyframe : KeyframeCore() {
 	override val worldChangePlay by lazy { playIds { it is PlayerRespawnS2CPacket } }
 	override val noisyPlay by lazy { playIds { it is SoundEventS2CPacket || it is ParticleS2CPacket || it is WorldEventS2CPacket } }
 	override val chatPlay by lazy { playIds { it is ChatMessageS2CPacket } }
+	override val screenPlay by lazy {
+		playIds { it is OpenInventoryMenuS2CPacket || it is CloseInventoryMenuS2CPacket || it is OpenSignEditorS2CPacket }
+	}
 	override val latestPlay by lazy {
 		playIds {
 			it is ClientboundSetTimePacket || it is PlayerHealthS2CPacket || it is PlayerXpS2CPacket || it is PlayerAbilitiesS2CPacket ||
@@ -513,6 +520,8 @@ object Keyframe : KeyframeCore() {
 		if (mapPlay[id]) WorldCapture.onMap(payload)
 		val packet = NetworkProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, id) ?: error("Unknown packet $id")
 		packet.read(frame)
+		// A book opens through a custom payload, which a late close would shut.
+		if (packet is CustomPayloadS2CPacket && packet.channel == "MC|BOpen") ScreenReplay.settle()
 		return packet
 	}
 

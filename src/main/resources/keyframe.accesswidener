@@ -238,3 +238,18 @@ accessible field net/minecraft/client/gui/screens/achievement/StatsScreen tabNav
 #accessible class net/minecraft/client/gui/screens/achievement/StatsScreen$ItemStatisticsList
 #accessible class net/minecraft/client/gui/screens/achievement/StatsScreen$MobsStatisticsList
 #?}
+
+#? if >=1.21.11 && <26.3 {
+#accessible class com/mojang/blaze3d/opengl/BufferStorage$Mutable
+#accessible method com/mojang/blaze3d/opengl/BufferStorage$Mutable <init> ()V
+#?}
+
+#? if >=26.2 && <26.3 {
+#accessible field com/mojang/blaze3d/opengl/GlBuffer canPersistentMap Z
+#accessible field com/mojang/blaze3d/opengl/GlBuffer$Direct dsa Lcom/mojang/blaze3d/opengl/DirectStateAccess;
+#?}
+
+#? if >=1.21.11 && <26.2 {
+#accessible field com/mojang/blaze3d/opengl/GlBuffer persistentBuffer Ljava/nio/ByteBuffer;
+#accessible field com/mojang/blaze3d/opengl/GlBuffer dsa Lcom/mojang/blaze3d/opengl/DirectStateAccess;
+#?}

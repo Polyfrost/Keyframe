@@ -39,6 +39,12 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer
 //?} elif >=1.21.11 {
 /*import com.mojang.blaze3d.opengl.GlTexture
 *///?}
+//? if >=1.21.11 <26.3 {
+/*import com.mojang.blaze3d.opengl.BufferStorage
+import com.mojang.blaze3d.opengl.GlBuffer
+import org.lwjgl.opengl.GL11
+import java.util.Locale
+*///?}
 import net.minecraft.client.Minecraft
 import java.nio.file.Path
 import java.util.UUID
@@ -266,11 +272,56 @@ internal fun GameRenderer.mainRenderTarget(): RenderTarget = Minecraft.getInstan
 
 *///?}
 
-//? if >=1.21.11 <26.2 {
-/*internal fun GpuBuffer.map(read: Boolean, write: Boolean): GpuBuffer.MappedView =
-	RenderSystem.getDevice().createCommandEncoder().mapBuffer(this, read, write)
+private const val READBACK_USAGE = GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST
 
-internal fun CommandEncoder.submit() {
+//? if >=1.21.11 <26.3 {
+/*// Intel Gen7 drivers (HD 2500, HD 4000) never show glReadPixels results in a persistent mapping, which vanilla uses for
+// readable GL buffers. Vanilla 26.3 avoids it on these GPUs itself. This storage is mapped again for each read.
+private val READBACK_STORAGE = BufferStorage.Mutable()
+
+// The same check as vanilla 26.3, without the newer UHD Graphics.
+internal fun couldBeIntelGen7(vendor: String, renderer: String): Boolean {
+	val name = renderer.lowercase(Locale.ROOT)
+	return "intel" in vendor.lowercase(Locale.ROOT) &&
+		("2500" in name || "4000" in name || "hd graphics (byt)" in name || name.endsWith(" hd graphics"))
+}
+
+private val intelGen7 by lazy {
+	couldBeIntelGen7(GL11.glGetString(GL11.GL_VENDOR).orEmpty(), GL11.glGetString(GL11.GL_RENDERER).orEmpty())
+}
+*///?}
+
+//? if >=26.3 {
+internal fun createReadback(label: String, size: Long): GpuBuffer = RenderSystem.getDevice().createBuffer({ label }, READBACK_USAGE, size)
+//?} elif >=26.2 {
+/*internal fun createReadback(label: String, size: Long): GpuBuffer {
+	val buffer = RenderSystem.getDevice().createBuffer({ label }, READBACK_USAGE, size)
+	if (buffer !is GlBuffer.Direct || !buffer.canPersistentMap || !intelGen7) return buffer
+	val access = buffer.dsa
+	buffer.close()
+	return READBACK_STORAGE.createBuffer(access, READBACK_USAGE, size)
+}
+*///?} elif >=1.21.11 {
+/*internal fun createReadback(label: String, size: Long): GpuBuffer {
+	val buffer = RenderSystem.getDevice().createBuffer({ label }, READBACK_USAGE, size)
+	if (buffer !is GlBuffer || buffer.persistentBuffer == null || !intelGen7) return buffer
+	val access = buffer.dsa
+	buffer.close()
+	return READBACK_STORAGE.createBuffer(access, { label }, READBACK_USAGE, size)
+}
+
+internal fun GpuBuffer.map(read: Boolean, write: Boolean): GpuBuffer.MappedView {
+	if (this is GlBuffer && persistentBuffer == null) {
+		return READBACK_STORAGE.mapBuffer(dsa, this, 0L, size(), org.lwjgl.opengl.GL30.GL_MAP_READ_BIT)
+	}
+	return RenderSystem.getDevice().createCommandEncoder().mapBuffer(this, read, write)
+}
+*///?} else {
+/*internal fun createReadback(label: String, size: Long): GpuBuffer = RenderSystem.getDevice().createBuffer({ label }, READBACK_USAGE, size.toInt())
+*///?}
+
+//? if >=1.21.11 <26.2 {
+/*internal fun CommandEncoder.submit() {
 	if (Minecraft.getInstance().mainRenderTarget.colorTexture is GlTexture) org.lwjgl.opengl.GL11.glFlush()
 }
 *///?}
@@ -975,6 +1026,9 @@ internal class GpuBuffer(private val size: Int) {
 		const val USAGE_COPY_DST = 0
 	}
 }
+
+internal fun createReadback(label: String, size: Long): GpuBuffer =
+	RenderSystem.getDevice().createBuffer({ label }, GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST, size.toInt())
 
 internal object CommandEncoder {
 	private fun readFrom(source: GpuTexture, read: () -> Unit) {

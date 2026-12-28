@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ChatListener.class)
 abstract class Mixin_ChatListener_Replay {
-	@Inject(method = "logPlayerMessage", at = @At("HEAD"), cancellable = true)
+	@Inject(method = {"logPlayerMessage", "logSystemMessage"}, at = @At("HEAD"), cancellable = true)
 	private void keyframe$skipReportLog(CallbackInfo ci) {
 		if (Keyframe.INSTANCE.getActive()) ci.cancel();
 	}

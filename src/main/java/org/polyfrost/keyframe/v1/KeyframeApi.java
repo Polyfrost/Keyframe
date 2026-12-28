@@ -151,10 +151,10 @@ public final class KeyframeApi {
 	}
 
 	/**
-	 * Opens the Keyframe editor on a recording, in a project that holds only that recording. A project the player
-	 * already edited for the recording is opened again; otherwise a new one is started, which is saved on its first
-	 * edit. Other saved projects are left as they are. Finishes any recording in progress and leaves the current
-	 * world first. Call on the client thread.
+	 * Opens the Keyframe editor on a recording, in a project that holds only that recording. The open project, or a
+	 * saved one named after the recording, is used if it holds nothing else; otherwise a new one is started, which is
+	 * saved on its first edit. Other saved projects are left as they are. Finishes any recording in progress and
+	 * leaves the current world first. Call on the client thread.
 	 *
 	 * @param recording a {@code .pbrm} file from {@link #recordingsDirectory()} or {@link #clipsDirectory()}
 	 * @since 1.0.0-rc.24

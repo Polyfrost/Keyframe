@@ -970,7 +970,7 @@ object Editor {
 		if (clipboard?.file == info.fileName) clipboard = null
 		selected = null
 		project = project.copy(clips = clips.filter { it.file != info.fileName })
-		afterEdit()
+		if (projectName in projects) afterEdit()
 	}
 
 	private fun removeClip(path: Path, clip: Clip) {

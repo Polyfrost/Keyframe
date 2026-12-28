@@ -22,6 +22,7 @@ import net.minecraft.util.Util
 import org.polyfrost.keyframe.KeyframeConfig
 import org.polyfrost.keyframe.compat.FENCE_NO_TIMEOUT
 import org.polyfrost.keyframe.compat.backBufferProblem
+import org.polyfrost.keyframe.compat.createReadback
 import org.polyfrost.keyframe.compat.maxTextureSize
 import org.polyfrost.keyframe.compat.realNanos
 import org.polyfrost.keyframe.compat.resizeRenderTargets
@@ -378,14 +379,7 @@ object Export {
 		try {
 			resizeRenderTargets(settings.width, settings.height)
 			repeat(READBACK_SLOTS) {
-				session.slots += Readback(RenderSystem.getDevice().createBuffer(
-					{ "Keyframe readback" },
-					GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST,
-					//? if >=1.21.11 {
-					session.frameBytes.toLong(),
-					//?} else
-					/*session.frameBytes,*/
-				))
+				session.slots += Readback(createReadback("Keyframe readback", session.frameBytes.toLong()))
 			}
 			session.idle += session.slots
 		} catch (e: RuntimeException) {

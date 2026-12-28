@@ -14,6 +14,7 @@ import com.mojang.renderpearl.api.textures.GpuTexture
 //?}
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeMod
+import org.polyfrost.keyframe.compat.createReadback
 import org.polyfrost.keyframe.compat.supportsGl32
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.execute
@@ -220,14 +221,7 @@ object Thumbnails {
 		val height = texture.getHeight(0)
 		if (width <= 0 || height <= 0) return
 		val bytes = width.toLong() * height * 4
-		val buffer = readback?.takeIf { readbackBytes == bytes } ?: RenderSystem.getDevice().createBuffer(
-			{ "Keyframe thumbnail" },
-			GpuBuffer.USAGE_MAP_READ or GpuBuffer.USAGE_COPY_DST,
-			//? if >=1.21.11 {
-			bytes,
-			//?} else
-			/*bytes.toInt(),*/
-		).also {
+		val buffer = readback?.takeIf { readbackBytes == bytes } ?: createReadback("Keyframe thumbnail", bytes).also {
 			readback?.close()
 			readback = it
 			readbackBytes = bytes
@@ -249,7 +243,13 @@ object Thumbnails {
 		job.fence.close()
 		val buffer = readback ?: return run { busy = false }
 		val (outWidth, outHeight) = thumbnailSize(job.width, job.height)
-		val view = buffer.map(true, false)
+		val view = try {
+			buffer.map(true, false)
+		} catch (e: RuntimeException) {
+			LOGGER.warn("Could not read timeline thumbnails back", e)
+			failed = true
+			return
+		}
 		val mc = Minecraft.getInstance()
 		worker.execute {
 			val thumbnail = runCatching { Thumbnail(job.tick, encode(downscale(view.data(), job.width, job.height, outWidth, outHeight), outWidth, outHeight), job.packs) }

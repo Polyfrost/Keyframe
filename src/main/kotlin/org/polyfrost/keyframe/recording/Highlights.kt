@@ -58,6 +58,8 @@ internal enum class HighlightKind(val colour: Int, val label: String) {
 	BED(0x55FFFF, "Bed broken"),
 }
 
+private val ALWAYS_MARKED = setOf(HighlightKind.COMBO, HighlightKind.KILL, HighlightKind.FINAL_KILL, HighlightKind.BED)
+
 private const val SMALL_CAPS = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ"
 
 // PvP servers often write their messages in small capitals.
@@ -73,9 +75,10 @@ internal fun isDeathOf(text: String, victim: String): Boolean {
 	return Regex("^$player (?:died|blew up|was (?:slain|killed|blown up)(?: by $player)?)[.!]?$", RegexOption.IGNORE_CASE).matches(text)
 }
 
-internal fun classifyMessage(text: String, name: String): HighlightKind? {
-	val player = Regex("\\b${Regex.escape(name)}\\b", RegexOption.IGNORE_CASE)
-	val killer = Regex("\\bby $player", RegexOption.IGNORE_CASE)
+internal fun classifyMessage(text: String, name: String, ignoreCase: Boolean = false): HighlightKind? {
+	val options = if (ignoreCase) setOf(RegexOption.IGNORE_CASE) else emptySet()
+	val player = Regex("\\b${Regex.escape(name)}\\b", options)
+	val killer = Regex("\\bby $player", options)
 	if (':' in text || player.matchesAt(text, 0) || !killer.containsMatchIn(text)) return null
 	val lower = text.lowercase()
 	return when {
@@ -213,7 +216,7 @@ internal class HighlightDetector(
 
 	fun message(text: String, name: String, now: Int) {
 		val plain = plainLetters(text)
-		val kind = classifyMessage(plain, name)
+		val kind = classifyMessage(plain, name, ignoreCase = plain != text)
 		if (kind != null) {
 			if (kind != HighlightKind.BED) hitPlayers.values.removeIf { it.name.equals(plain.substringBefore(' '), ignoreCase = true) }
 			detected(kind, now)
@@ -251,7 +254,6 @@ internal class HighlightDetector(
 }
 
 internal fun record(kind: HighlightKind, now: Int) {
-	Recorder.writeHighlight(kind.colour, kind.label)
 	val wanted = when (kind) {
 		HighlightKind.COMBO -> KeyframeConfig.clipCombos
 		HighlightKind.CRIT -> KeyframeConfig.clipCrits
@@ -263,6 +265,7 @@ internal fun record(kind: HighlightKind, now: Int) {
 		HighlightKind.BED -> KeyframeConfig.clipBeds
 		HighlightKind.KILL, HighlightKind.FINAL_KILL -> KeyframeConfig.clipKills
 	}
+	if (wanted || kind in ALWAYS_MARKED) Recorder.writeHighlight(kind.colour, kind.label)
 	if (!ShadowReplay.keepsClips || !wanted) return
 	val clip = highlightClip(now, KeyframeConfig.afterHighlight, KeyframeConfig.clipLength)
 	ShadowReplay.offer(kind, Clip(maxOf(clip.start, ShadowReplay.resumedAt), clip.end))

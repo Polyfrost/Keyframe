@@ -382,6 +382,7 @@ class HighlightsTest {
 		assertNull(classifyMessage("Alex was slain by Alex", "Alex"))
 		assertNull(classifyMessage("Steve was slain by Alexander", "Alex"))
 		assertNull(classifyMessage("Steve was slain by Zombie", "Alex"))
+		assertNull(classifyMessage("Steve was killed by magic", "Magic"))
 	}
 
 	@Test

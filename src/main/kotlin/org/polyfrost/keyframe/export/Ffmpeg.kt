@@ -141,16 +141,17 @@ object Ffmpeg {
 		systemFfmpeg?.takeIf { ffmpeg -> HARDWARE.any { succeeds(probeCommand(ffmpeg, it)) } }
 	}
 
-	@Volatile
 	private var fallback: Path? = null
 
 	fun resolve(ffmpegPath: String, installRoot: Path, progress: (Float) -> Unit = {}): Path {
 		if (ffmpegPath.isNotBlank()) return system(ffmpegPath.trim())
-		(systemWithHardware ?: fallback)?.let { return it }
+		systemWithHardware?.let { return it }
 
 		val pin = pinFor(System.getProperty("os.name"), System.getProperty("os.arch"))
 			?: return systemFfmpeg ?: throw IOException("No ffmpeg build is available for this platform. Set ffmpegPath to your own ffmpeg install.")
-		return installOr(systemFfmpeg) { install(pin, installRoot) { download(pin.url, it, progress) } }
+		return synchronized(this) {
+			fallback ?: installOr(systemFfmpeg) { install(pin, installRoot) { download(pin.url, it, progress) } }
+		}
 	}
 
 	internal fun installOr(system: Path?, install: () -> Path): Path = try {

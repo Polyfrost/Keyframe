@@ -12,6 +12,7 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.polyfrost.keyframe.playback.CursorSample;
+import org.polyfrost.keyframe.playback.RecordedKeys;
 import org.polyfrost.keyframe.recording.Recorder;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.spongepowered.asm.mixin.Mixin;
@@ -56,9 +57,9 @@ abstract class Mixin_Gui_Cursor {
 			ScreenReplay.INSTANCE.aim(screen, graphics, cursor);
 			try {
 				//? if >=26.4 {
-				ScreenReplay.INSTANCE.withMouse(graphics, cursor.getMouseX(), cursor.getMouseY(), () -> original.call(screen, graphics));
+				ScreenReplay.INSTANCE.withMouse(graphics, cursor.getMouseX(), cursor.getMouseY(), () -> RecordedKeys.INSTANCE.read(() -> original.call(screen, graphics)));
 				//?} else
-				//original.call(screen, graphics, cursor.getMouseX(), cursor.getMouseY(), delta);
+				//RecordedKeys.INSTANCE.read(() -> original.call(screen, graphics, cursor.getMouseX(), cursor.getMouseY(), delta));
 			} catch (RuntimeException e) {
 				ScreenReplay.INSTANCE.drop(e);
 			}

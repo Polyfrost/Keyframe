@@ -25,6 +25,7 @@ import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.export.PreviewFrame;
 import org.polyfrost.keyframe.export.PreviewTexture;
 import org.polyfrost.keyframe.playback.Puppet;
+import org.polyfrost.keyframe.playback.RecordedKeys;
 import org.polyfrost.keyframe.recording.Recorder;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.polyfrost.keyframe.editor.TitleOverlay;
@@ -164,7 +165,7 @@ abstract class Mixin_GameRenderer_Core {
 		} else {
 			ScreenReplay.aim(screen, cursor);
 			try {
-				original.call(screen, cursor.getMouseX(), cursor.getMouseY(), tickDelta);
+				RecordedKeys.INSTANCE.read(() -> original.call(screen, cursor.getMouseX(), cursor.getMouseY(), tickDelta));
 			} catch (RuntimeException e) {
 				ScreenReplay.INSTANCE.drop(e);
 			}

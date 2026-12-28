@@ -93,6 +93,8 @@ import net.minecraft.client.gui.screens.Screen
 import org.polyfrost.keyframe.compat.ChattingCompat
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.compat.PolyPlusCompat
+import org.polyfrost.keyframe.compat.ShulkerBoxTooltipCompat
+import org.polyfrost.keyframe.compat.heldModifierKeys
 import org.polyfrost.keyframe.compat.profilerChart
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.LevelLoadingScreen
@@ -205,6 +207,7 @@ data class ScreenState(
 	val buttons: List<String> = emptyList(),
 	val sliders: List<Float> = emptyList(),
 	val tradeScroll: Int = 0,
+	val heldKeys: Int = RecordedKeys.UNKNOWN,
 )
 
 internal fun encodeScreenState(state: ScreenState): ByteArray {
@@ -242,6 +245,7 @@ internal fun encodeScreenState(state: ScreenState): ByteArray {
 		writeInt(state.sliders.size)
 		state.sliders.forEach { writeFloat(it) }
 		writeInt(state.tradeScroll)
+		writeInt(state.heldKeys)
 	}
 	return bytes.toByteArray()
 }
@@ -273,6 +277,7 @@ internal fun decodeScreenState(payload: ByteArray): ScreenState? = try {
 			if (available() == 0) emptyList() else readList { readText() },
 			if (available() == 0) emptyList() else readList { readFloat() },
 			if (available() == 0) 0 else readInt(),
+			if (available() == 0) RecordedKeys.UNKNOWN else readInt(),
 		)
 	}
 } catch (_: IOException) {
@@ -426,6 +431,8 @@ abstract class ScreenReplayCore {
 		recordedAt = 0
 		mismatchSince = -1
 		state = null
+		RecordedKeys.held = RecordedKeys.UNKNOWN
+		ShulkerBoxTooltipCompat.refreshKeys()
 		tabList = false
 		showOverlays(ownDebugOverlay, ownHideGui, ownProfilerChart, ownChatPeek)
 		chatScroll = 0
@@ -499,6 +506,8 @@ abstract class ScreenReplayCore {
 		showOverlays(state.debugOverlay, state.hideGui, state.profilerChart, state.chatPeek)
 		chatScroll = state.chatScroll
 		showHudKeys(state.hudsHiddenByKey, state.hudKeys)
+		RecordedKeys.held = state.heldKeys
+		if (state.heldKeys != RecordedKeys.UNKNOWN) RecordedKeys.read(ShulkerBoxTooltipCompat::refreshKeys)
 		val screen = (if (Keyframe.previewing) previewed else Minecraft.getInstance().gui.screen()) ?: return
 		if (screen.width == 0 || screen.javaClass.name != state.screen) return
 		try {
@@ -770,6 +779,7 @@ object ScreenReplay : ScreenReplayCore() {
 				tradeScroll = (screen as? MerchantScreen)?.let(::tradeScroll) ?: 0,
 				selectedList = (screen as? StatsScreen)?.let(::selectedList) ?: -1,
 				mapView = (screen as? AdvancementsScreen)?.let(::mapView).orEmpty(),
+				heldKeys = if (screen == null) 0 else heldModifierKeys(),
 			),
 		)
 	}
@@ -810,9 +820,9 @@ object ScreenReplay : ScreenReplayCore() {
 				}
 				if (cursor != null) aim(screen, graphics, cursor)
 				//? if >=26.4 {
-				withMouse(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1) { screen.extractRenderStateWithTooltipAndSubtitles(graphics) }
+				RecordedKeys.read { withMouse(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1) { screen.extractRenderStateWithTooltipAndSubtitles(graphics) } }
 				//?} else
-				//screen.extractRenderStateWithTooltipAndSubtitles(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())
+				//RecordedKeys.read { screen.extractRenderStateWithTooltipAndSubtitles(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks()) }
 				if (cursor != null) drawCursor(graphics, cursor)
 			} catch (e: RuntimeException) {
 				drop(e)
@@ -1075,6 +1085,7 @@ object ScreenReplay : ScreenReplayCore() {
 				mapView = mapView(screen),
 				buttons = screen?.let { widgets<Button>(it) }.orEmpty().map { it.message },
 				sliders = screen?.let { widgets<OptionSliderWidget>(it) }.orEmpty().map { it.value },
+				heldKeys = if (screen == null) 0 else heldModifierKeys(),
 			),
 		)
 	}
@@ -1133,7 +1144,7 @@ object ScreenReplay : ScreenReplayCore() {
 				BlockEntityRenderDispatcher.INSTANCE.let { if (it.textRenderer == null) it.textRenderer = mc.font }
 				try {
 					pointer?.let { aim(screen, it) }
-					if (!drawDetached(screen, pointer)) screen.render(pointer?.mouseX ?: -1, pointer?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())
+					if (!drawDetached(screen, pointer)) RecordedKeys.read { screen.render(pointer?.mouseX ?: -1, pointer?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks()) }
 				} finally {
 					drawingPreview = null
 					Lighting.turnOff()

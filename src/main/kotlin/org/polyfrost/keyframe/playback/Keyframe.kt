@@ -227,7 +227,11 @@ object Keyframe : KeyframeCore() {
 		scoreboard.playerTeams.toList().forEach(scoreboard::removePlayerTeam)
 		player.activeEffectsMap.clear()
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
-		Minecraft.getInstance().gui.hud.onDisconnected()
+		val hud = Minecraft.getInstance().gui.hud
+		hud.onDisconnected()
+		//? if <1.21.11
+		/*hud.clear()*/
+		hud.overlayMessageTime = 0
 	}
 
 	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
@@ -466,11 +470,6 @@ object Keyframe : KeyframeCore() {
 
 	override fun seedWorld(world: CapturedWorld) = WorldCapture.seed(world as LegacyWorld)
 
-	override fun seeded(world: CapturedWorld) {
-		WorldCapture.applyHud(world as LegacyWorld)
-		restored(world)
-	}
-
 	override fun observeRecorded(payload: ByteArray, id: Int) {
 		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
 		if (mapPlay[id]) WorldCapture.onMap(payload)
@@ -519,6 +518,8 @@ object Keyframe : KeyframeCore() {
 		val gui = Minecraft.getInstance().gui
 		gui.resetPlayerTabOverlay()
 		gui.chat.clearMessages()
+		gui.titleTime = 0
+		gui.overlayMessageCooldown = 0
 	}
 
 	var tickScale = 1f

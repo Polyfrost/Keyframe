@@ -67,6 +67,7 @@ accessible field net/minecraft/client/gui/Hud titleTime I
 accessible field net/minecraft/client/gui/Hud titleFadeInTime I
 accessible field net/minecraft/client/gui/Hud titleStayTime I
 accessible field net/minecraft/client/gui/Hud titleFadeOutTime I
+accessible field net/minecraft/client/gui/Hud overlayMessageTime I
 #?}
 
 #? if >=26.1 && <26.2 {
@@ -186,6 +187,7 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible field net/minecraft/client/gui/Gui title Lnet/minecraft/network/chat/Component;
 #accessible field net/minecraft/client/gui/Gui subtitle Lnet/minecraft/network/chat/Component;
 #accessible field net/minecraft/client/gui/Gui titleStayTime I
+#accessible field net/minecraft/client/gui/Gui overlayMessageTime I
 #?}
 
 #? if >=1.21.1 && <1.21.11 {

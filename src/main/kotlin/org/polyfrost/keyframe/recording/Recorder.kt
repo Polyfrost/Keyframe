@@ -384,8 +384,8 @@ object Recorder {
 	}
 
 	@Synchronized
-	fun requestClip(start: Int, end: Int): Boolean {
-		if (writer == null || end <= start) return false
+	fun requestClip(start: Int, end: Int, from: Path? = file): Boolean {
+		if (writer == null || from != file || end <= start) return false
 		pendingClips = mergeClip(pendingClips, Clip(start, end))
 		writeDueClips()
 		return true

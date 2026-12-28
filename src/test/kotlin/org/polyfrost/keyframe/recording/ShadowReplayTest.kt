@@ -8,6 +8,8 @@ import kotlin.io.path.deleteRecursively
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class ShadowReplayTest {
 	private val dir = createTempDirectory("keyframe-clip-test")
@@ -71,6 +73,21 @@ class ShadowReplayTest {
 			),
 			records,
 		)
+	}
+
+	@Test
+	fun clipsFromAnotherRecordingAreRefused() {
+		val current = dir.resolve("current.pbrm")
+		val fields = listOf("writer", "path").map { Recorder::class.java.getDeclaredField(it).apply { isAccessible = true } }
+		ReplayWriter(current, ReplayHeader(775, "26.3", UUID(1, 2), "Alex", true, "Hypixel")).use { writer ->
+			try {
+				fields.zip(listOf(writer, current)).forEach { (field, value) -> field.set(null, value) }
+				assertFalse(Recorder.requestClip(0, 10, dir.resolve("earlier.pbrm")))
+				assertTrue(Recorder.requestClip(0, 10, current))
+			} finally {
+				fields.forEach { it.set(null, null) }
+			}
+		}
 	}
 
 	@Test

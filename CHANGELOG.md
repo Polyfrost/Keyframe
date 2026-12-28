@@ -17,13 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
 - Recordings no longer save the Simple Voice Chat connection secret.
+- Clip popups like "Save the kill?" now close when the recording ends, so saving one can no longer clip the wrong moment in the next world.
+- Save on an expired clip popup in the notification list now saves the clip instead of doing nothing, or tells you if the recording has ended.
 - Turning the HUD off for an export now also hides OneConfig HUDs.
 - Opening the editor while in a world now leaves the world first.
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
-- Clip popups like "Save the kill?" now close when the recording ends, so saving one can no longer clip the wrong moment in the next world.
-- Expired clip popups no longer stay in the notification list with a Save button that does nothing.
 
 ## [1.0.2] - 2026-12-26
 

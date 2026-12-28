@@ -715,13 +715,13 @@ abstract class KeyframeCore {
 			Minecraft.getInstance().gui.hud.tick(false)
 			Puppet.ageWhileRolling()
 		}
-		while (true) {
-			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return
-			if (record.tick > session.tick) {
-				session.pending = record
-				return
+		val records = tickRecords(session)
+		var stale = records.any { it.type == ReplayFile.WORLD_STATE }
+		for (record in records) {
+			if (stale && record.type == ReplayFile.PLAY_FRAME && packetId(record.payload).let { it >= 0 && chunkPlay[it] }) {
+				stale = false
+				clearJoinState(session)
 			}
-			session.pending = null
 			when (record.type) {
 				ReplayFile.CONFIG_FRAME -> blockedConfig?.let { blocked -> if (!session.rewound) feed(record, null) { blocked[it] } }
 				ReplayFile.PLAY_FRAME -> {
@@ -739,6 +739,25 @@ abstract class KeyframeCore {
 				ReplayFile.WORLD_STATE -> seedState(record)
 			}
 		}
+	}
+
+	private fun tickRecords(session: Session): List<ReplayRecord> {
+		val records = ArrayList<ReplayRecord>()
+		while (true) {
+			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return records
+			if (record.tick > session.tick) {
+				session.pending = record
+				return records
+			}
+			session.pending = null
+			records += record
+		}
+	}
+
+	private fun clearJoinState(session: Session) {
+		val mc = Minecraft.getInstance()
+		clearWorld(mc.level ?: return, mc.player ?: return)
+		session.latest.values.forEach(::feedFrame)
 	}
 
 	private fun seedState(record: ReplayRecord) {

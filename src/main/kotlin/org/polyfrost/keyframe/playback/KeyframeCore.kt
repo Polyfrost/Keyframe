@@ -229,6 +229,8 @@ abstract class KeyframeCore {
 
 	internal abstract fun clearWorld(level: ClientLevel, player: LocalPlayer)
 
+	protected abstract fun clearTitles()
+
 	internal abstract fun scaleTicks(session: Session, rate: Float)
 
 	protected open fun started() {}
@@ -402,6 +404,7 @@ abstract class KeyframeCore {
 		val session = Session(file, reader, channel, connection, clip, export, preview, entries, worlds)
 		session.origin = entryBefore(entries, session.rollTo)
 		this.session = session
+		clearTitles()
 		FreeCamera.reset()
 		export?.let { FreeCamera.load(it.camera, it.cameraEase) }
 		Puppet.begin(sideReader(session))
@@ -758,6 +761,7 @@ abstract class KeyframeCore {
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
 		Minecraft.getInstance().disconnect(EditorScreen(), false)
+		clearTitles()
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection

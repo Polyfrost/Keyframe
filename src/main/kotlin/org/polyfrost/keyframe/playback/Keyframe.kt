@@ -227,8 +227,12 @@ object Keyframe : KeyframeCore() {
 		scoreboard.playerTeams.toList().forEach(scoreboard::removePlayerTeam)
 		player.activeEffectsMap.clear()
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
+		Minecraft.getInstance().gui.hud.onDisconnected()
+		clearTitles()
+	}
+
+	override fun clearTitles() {
 		val hud = Minecraft.getInstance().gui.hud
-		hud.onDisconnected()
 		//? if <1.21.11
 		/*hud.clear()*/
 		hud.overlayMessageTime = 0
@@ -518,6 +522,11 @@ object Keyframe : KeyframeCore() {
 		val gui = Minecraft.getInstance().gui
 		gui.resetPlayerTabOverlay()
 		gui.chat.clearMessages()
+		clearTitles()
+	}
+
+	override fun clearTitles() {
+		val gui = Minecraft.getInstance().gui
 		gui.titleTime = 0
 		gui.overlayMessageCooldown = 0
 	}

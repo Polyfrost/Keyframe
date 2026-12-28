@@ -11,10 +11,14 @@ import com.google.gson.Gson
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
+//? if >=1.21.1
+import net.minecraft.network.chat.Component
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
 //? if <1.21.1 {
-/*import org.polyfrost.keyframe.compat.execute
+/*import org.polyfrost.keyframe.compat.Component
+import org.polyfrost.keyframe.compat.disconnect
+import org.polyfrost.keyframe.compat.execute
 import org.polyfrost.keyframe.compat.isWindowActive
 import org.polyfrost.keyframe.compat.open
 import org.polyfrost.keyframe.compat.tick
@@ -40,6 +44,7 @@ import org.polyfrost.keyframe.playback.Voice
 import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.HighlightKind
 import org.polyfrost.keyframe.recording.Recorder
+import org.polyfrost.keyframe.recording.ServerPacks
 import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
@@ -237,6 +242,7 @@ object Editor {
 
 	fun open() {
 		Recorder.finish()
+		leaveWorld()
 		opened = true
 		load()
 		scanLibrary()
@@ -259,12 +265,21 @@ object Editor {
 		seek(startTime(clips, index))
 	}
 
+	private fun leaveWorld() {
+		val mc = Minecraft.getInstance()
+		if (Keyframe.active || mc.level == null) return
+		mc.connection?.connection?.disconnect(Component.literal("Opened the Keyframe editor"))
+		mc.disconnect(EditorScreen(), false)
+		ServerPacks.clear()
+	}
+
 	fun openElsewhere(open: () -> Unit) {
 		stepAside()
 		open()
 	}
 
 	fun stepAside() {
+		if (!Keyframe.active) ServerPacks.clear()
 		if (!opened || away) return
 		stop()
 		releaseMouse()
@@ -274,7 +289,9 @@ object Editor {
 	fun close() {
 		exportPage = false
 		leave()
-		if (Keyframe.active) Keyframe.stop() else Minecraft.getInstance().gui.setScreen(TitleScreen())
+		if (Keyframe.active) return Keyframe.stop()
+		ServerPacks.clear()
+		Minecraft.getInstance().gui.setScreen(TitleScreen())
 	}
 
 	fun export() {
@@ -289,7 +306,7 @@ object Editor {
 			return
 		}
 		leave()
-		if (Keyframe.active) Keyframe.stop(EditorScreen())
+		if (Keyframe.active) Keyframe.stop(EditorScreen(), keepPacks = true)
 	}
 
 	private fun leave() {
@@ -440,6 +457,7 @@ object Editor {
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
+			if (!Keyframe.active) ServerPacks.clear()
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
 		}
 	}
@@ -523,7 +541,7 @@ object Editor {
 		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
 		pendingFile = file
 		pendingTick = tick
-		if (Keyframe.active) Keyframe.stop(EditorScreen())
+		if (Keyframe.active) Keyframe.stop(EditorScreen(), keepPacks = true)
 	}
 
 	private fun release() {
@@ -531,7 +549,7 @@ object Editor {
 		pendingFile = null
 		previewFile = null
 		play(false)
-		if (Keyframe.active) Keyframe.stop(EditorScreen())
+		if (Keyframe.active) Keyframe.stop(EditorScreen()) else ServerPacks.clear()
 	}
 
 	fun add(info: RecordingInfo) = add(listOf(info))
@@ -928,7 +946,7 @@ object Editor {
 		if (pendingFile == info.path) pendingFile = null
 		if (previewFile == info.path) {
 			previewFile = null
-			if (Keyframe.active) Keyframe.stop(EditorScreen())
+			if (Keyframe.active) Keyframe.stop(EditorScreen(), keepPacks = true)
 		}
 		val keepFile = keepsFile(info)
 		try {

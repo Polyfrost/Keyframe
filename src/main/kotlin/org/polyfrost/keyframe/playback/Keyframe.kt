@@ -93,6 +93,7 @@ object Keyframe : KeyframeCore() {
 	private val BLOCKED_TYPES by lazy {
 		setOf(
 			CommonPacketTypes.CLIENTBOUND_RESOURCE_PACK_PUSH,
+			CommonPacketTypes.CLIENTBOUND_RESOURCE_PACK_POP,
 			CommonPacketTypes.CLIENTBOUND_DISCONNECT,
 			CommonPacketTypes.CLIENTBOUND_TRANSFER,
 			CookiePacketTypes.CLIENTBOUND_COOKIE_REQUEST,
@@ -236,7 +237,6 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
-		Minecraft.getInstance().clearDownloadedResourcePacks()
 		Minecraft.getInstance().gui.hud.chat.clearMessages(true)
 		//? if >=1.21.11
 		Minecraft.getInstance().gui.hud.chat.discardDraft()
@@ -537,7 +537,6 @@ object Keyframe : KeyframeCore() {
 	override fun stopped() {
 		tickScale = 1f
 		ArgentumCompat.forceUnbatchedFont(false)
-		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()
 		Minecraft.getInstance().setCurrentServerEntry(null)
 	}

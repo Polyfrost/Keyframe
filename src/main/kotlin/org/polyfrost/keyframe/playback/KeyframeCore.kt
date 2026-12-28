@@ -259,7 +259,7 @@ abstract class KeyframeCore {
 
 	internal open fun observeRecorded(payload: ByteArray, id: Int) {}
 
-	protected open fun skipsFrame(payload: ByteArray, id: Int) = false
+	internal open fun skipsFrame(payload: ByteArray, id: Int) = false
 
 	internal open val chunkPlay = BitSet()
 
@@ -617,7 +617,7 @@ abstract class KeyframeCore {
 	}
 
 	@JvmOverloads
-	fun stop(next: Screen = TitleScreen()) {
+	fun stop(next: Screen = TitleScreen(), keepPacks: Boolean = false) {
 		val session = session ?: return
 		this.session = null
 		FreeCamera.reset()
@@ -630,7 +630,8 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		Minecraft.getInstance().disconnect(next, false)
+		Minecraft.getInstance().disconnect(next, keepPacks)
+		if (!keepPacks) ServerPacks.clear()
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {
@@ -678,7 +679,7 @@ abstract class KeyframeCore {
 
 		if (session.export != null) {
 			if (!loaded && !inMenu && !session.exporting) return advance(session)
-			if (!holdForExport(session)) return stop(EditorScreen())
+			if (!holdForExport(session)) return stop(EditorScreen(), keepPacks = true)
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
@@ -692,7 +693,7 @@ abstract class KeyframeCore {
 		if (!session.handedOff) {
 			session.handedOff = true
 			val ticks = session.clip.end - session.clip.start
-			Export.start(session.export!!, exportFrames(ticks, session.export.fps, session.export.speed), session.clip.start)
+			Export.start(session.export!!, exportFrames(ticks, session.export.fps, session.export.speed), maxOf(session.clip.start - session.tick, 0))
 		}
 		if (Export.ticking) {
 			session.exporting = true
@@ -757,11 +758,10 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(EditorScreen(), false)
+		Minecraft.getInstance().disconnect(EditorScreen(), true)
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
-		ServerPacks.push()
 	}
 
 	fun onChannelException(cause: Throwable) {

@@ -79,7 +79,7 @@ internal fun classifyMessage(text: String, name: String): HighlightKind? {
 	if (':' in text || player.matchesAt(text, 0) || !killer.containsMatchIn(text)) return null
 	val lower = text.lowercase()
 	return when {
-		"bed" in lower -> HighlightKind.BED
+		Regex("\\bbed\\b") in lower -> HighlightKind.BED
 		"final kill" in lower -> HighlightKind.FINAL_KILL
 		else -> HighlightKind.KILL
 	}
@@ -140,6 +140,12 @@ internal class HighlightDetector(
 		critTick = now
 		critPending = true
 	}
+
+	//? if >1.8.9 {
+	fun damagedByOther(entity: Int) {
+		hitPlayers.remove(entity)
+	}
+	//?}
 
 	// The server sends the crit right after the damage it belongs to, without saying who dealt it.
 	fun crit(entity: Int, now: Int) {
@@ -285,7 +291,7 @@ object Highlights {
 			}
 		}
 		AttackEntityCallback.EVENT.register { player, level, _, entity, _ ->
-			if (level.isClientSide && !Keyframe.active) {
+			if (level.isClientSide && Recorder.writing && !Keyframe.active) {
 				val now = Recorder.currentTick
 				if (entity is Player) {
 					detector.attacked(entity.id, now)
@@ -301,7 +307,7 @@ object Highlights {
 			InteractionResult.PASS
 		}
 		UseBlockCallback.EVENT.register { player, level, hand, hit ->
-			if (level.isClientSide && hand == InteractionHand.MAIN_HAND && !Keyframe.active && detonates(player, level.getBlockState(hit.blockPos))) {
+			if (level.isClientSide && hand == InteractionHand.MAIN_HAND && Recorder.writing && !Keyframe.active && detonates(player, level.getBlockState(hit.blockPos))) {
 				detector.triggered(HighlightKind.ANCHOR, hit.blockPos.asLong(), Recorder.currentTick)
 			}
 			InteractionResult.PASS
@@ -332,7 +338,10 @@ object Highlights {
 		val now = Recorder.currentTick
 		val entity = packet.entityId()
 		val cause = packet.sourceCauseId()
-		if (entity != self && cause >= 0 && cause != self) return
+		if (entity != self && cause >= 0 && cause != self) {
+			if (minecraft.level?.getEntity(cause) is Player) detector.damagedByOther(entity)
+			return
+		}
 		val type = packet.sourceType()
 		val melee = isMelee(cause, packet.sourceDirectId(), self, type.`is`(DamageTypes.GENERIC)) && !type.`is`(DamageTypes.THORNS)
 		detector.damaged(entity, self, now, melee)
@@ -380,7 +389,7 @@ object Highlights {
 
 	@JvmStatic
 	fun onAttack(entity: Entity) {
-		if (entity is Player && !Keyframe.active) detector.attacked(entity.id, Recorder.currentTick)
+		if (entity is Player && Recorder.writing && !Keyframe.active) detector.attacked(entity.id, Recorder.currentTick)
 	}
 
 	@JvmStatic

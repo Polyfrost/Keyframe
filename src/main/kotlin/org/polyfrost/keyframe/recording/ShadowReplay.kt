@@ -217,6 +217,10 @@ object ShadowReplay {
 	}
 
 	internal fun offer(kind: HighlightKind, clip: Clip) {
+		if (KeyframeConfig.autoSaveHighlights) {
+			Recorder.requestClip(clip.start, clip.end)
+			return
+		}
 		val label = kind.label.lowercase()
 		val merged = offer?.let { Clip(minOf(it.clip.start, clip.start), maxOf(it.clip.end, clip.end)) } ?: clip
 		val next = Offer(label, merged)

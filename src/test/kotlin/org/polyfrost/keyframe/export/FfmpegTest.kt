@@ -391,6 +391,7 @@ class FfmpegTest {
 		val withAudio = settings().copy(audio = true).sizedTo(10, 20.0)
 		assertEquals(10_000_000L * 8 * 9 / 10 / 20 - 128_000, withAudio.videoBitrate)
 		assertEquals(100_000L, settings().sizedTo(10, 3600.0).videoBitrate)
+		assertEquals(500_000_000L, settings().sizedTo(1000, 5.0).videoBitrate)
 		assertEquals(0L, settings().sizedTo(0, 20.0).videoBitrate)
 	}
 }

@@ -60,7 +60,8 @@ object EditorExport {
 			base.copy(tracks = clips.flatMap { Editor.info(it)?.tracks.orEmpty() }.distinct()).sizedTo(KeyframeConfig.sizeTarget.megabytes, seconds(clips))
 		}
 		val settings = videoSettings.first()
-		val needed = videos.indices.sumOf { roughExportBytes(videoSettings[it], seconds(videos[it])) }
+		val sizes = videos.indices.map { roughExportBytes(videoSettings[it], seconds(videos[it])) }
+		val needed = (sizes.sum() + sizes.max()) / 2
 		val free = freeBytes(settings.outputDir)
 		if (free < needed) return "Not enough disk space: this export needs about ${needed shr 20} MB and only ${free shr 20} MB is free. Free some up or pick another output folder"
 		val stem = Editor.projectName

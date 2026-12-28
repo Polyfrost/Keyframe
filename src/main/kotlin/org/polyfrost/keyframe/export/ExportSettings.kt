@@ -61,6 +61,7 @@ enum class SizeTarget(val megabytes: Int) {
 
 private const val SIZE_MARGIN = 0.9
 private const val MIN_VIDEO_BITRATE = 100_000L
+private const val MAX_VIDEO_BITRATE = 500_000_000L
 
 private const val ROUGH_BITS_PER_PIXEL = 0.1
 private const val ROUGH_LOSSLESS_BITS_PER_PIXEL = 2.0
@@ -69,7 +70,7 @@ internal fun ExportSettings.sizedTo(megabytes: Int, seconds: Double): ExportSett
 	if (megabytes <= 0 || seconds <= 0) return this
 	val sized = copy(videoBitrate = MIN_VIDEO_BITRATE)
 	val bits = (megabytes * 1_000_000L * 8 * SIZE_MARGIN / seconds).toLong() - sized.audioStreams * sized.audioKbps * 1000L
-	return sized.copy(videoBitrate = maxOf(bits, MIN_VIDEO_BITRATE))
+	return sized.copy(videoBitrate = bits.coerceIn(MIN_VIDEO_BITRATE, MAX_VIDEO_BITRATE))
 }
 
 internal fun roughExportBytes(settings: ExportSettings, seconds: Double): Long {

@@ -78,14 +78,14 @@ class ShadowReplayTest {
 	@Test
 	fun clipsFromAnotherRecordingAreRefused() {
 		val current = dir.resolve("current.pbrm")
-		val fields = listOf("writer", "path").map { Recorder::class.java.getDeclaredField(it).apply { isAccessible = true } }
+		val fields = listOf("writer", "path", "pendingClips").map { Recorder::class.java.getDeclaredField(it).apply { isAccessible = true } }
 		ReplayWriter(current, ReplayHeader(775, "26.3", UUID(1, 2), "Alex", true, "Hypixel")).use { writer ->
 			try {
-				fields.zip(listOf(writer, current)).forEach { (field, value) -> field.set(null, value) }
+				fields.zip(listOf(writer, current, emptyList<Clip>())).forEach { (field, value) -> field.set(null, value) }
 				assertFalse(Recorder.requestClip(0, 10, dir.resolve("earlier.pbrm")))
 				assertTrue(Recorder.requestClip(0, 10, current))
 			} finally {
-				fields.forEach { it.set(null, null) }
+				fields.zip(listOf(null, null, emptyList<Clip>())).forEach { (field, value) -> field.set(null, value) }
 			}
 		}
 	}

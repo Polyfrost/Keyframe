@@ -486,10 +486,12 @@ object Puppet : PuppetCore() {
 		Minecraft.getInstance().level?.entitiesForRendering()?.forEach {
 			if (it is LivingEntity && it.hurtTime > 0) it.hurtTime--
 		}
-		val player = Minecraft.getInstance().player ?: return
-		player.activeEffectsMap.values.forEach { it.tickClient() }
 		//? if >=26.3
-		player.itemActivation().tick()
+		Minecraft.getInstance().player?.itemActivation()?.tick()
+	}
+
+	fun ageEffects() {
+		Minecraft.getInstance().player?.activeEffectsMap?.values?.forEach { it.tickClient() }
 	}
 
 	fun beforeTick(player: LocalPlayer) {
@@ -975,7 +977,10 @@ object Puppet : PuppetCore() {
 			if (it !== mc.player && !it.removed && it.health <= 0f && ++it.deathTime >= 20) it.remove()
 		}
 		mc.level?.unloadEntities()
-		val player = mc.player?.takeIf { it.health > 0f } ?: return
+	}
+
+	fun ageEffects() {
+		val player = Minecraft.getInstance().player?.takeIf { it.health > 0f } ?: return
 		for (effect in player.activeEffects) {
 			if (effect.duration > 0) effect.duration = effect.duration - 1
 		}

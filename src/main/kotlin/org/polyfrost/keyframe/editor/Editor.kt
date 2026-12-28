@@ -257,7 +257,7 @@ object Editor {
 		if (!project.isOnly(recording.fileName.toString())) {
 			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
 			if (!info.playable) return
-			val name = projectNameFor(label(info), info.fileName, projects) { readProject(projectFileOf(it)) }
+			val name = projectNameFor(label(info), info.fileName, projects) { readProject(projectFileOf(it), dropMissing = false) }
 			if (name in projects) {
 				showProject(name, readProject(projectFileOf(name)))
 				savePrefs()
@@ -1055,10 +1055,11 @@ object Editor {
 		emptyList()
 	}
 
-	private fun readProject(file: Path): Project {
+	private fun readProject(file: Path, dropMissing: Boolean = true): Project {
 		if (!file.exists()) return Project()
 		return try {
 			val saved = (GSON.fromJson(Files.readString(file), Project::class.java) ?: return Project()).normalized()
+			if (!dropMissing) return saved
 			val present = saved.clips.filter { readable(Recorder.replayFile(it.file)) }
 			if (present.size < saved.clips.size) Notifications.info("Keyframe", "Some clips were removed because their recordings are gone or from another version")
 			saved.copy(clips = present)

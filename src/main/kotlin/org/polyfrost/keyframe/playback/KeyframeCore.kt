@@ -661,6 +661,8 @@ abstract class KeyframeCore {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
+			ScreenReplay.flush()
 			return
 		}
 

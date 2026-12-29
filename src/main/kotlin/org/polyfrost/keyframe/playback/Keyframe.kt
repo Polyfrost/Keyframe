@@ -237,6 +237,7 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
+		WorldCapture.reset()
 		Minecraft.getInstance().gui.hud.chat.clearMessages(true)
 		//? if >=1.21.11
 		Minecraft.getInstance().gui.hud.chat.discardDraft()
@@ -493,8 +494,7 @@ object Keyframe : KeyframeCore() {
 		val frame = PacketByteBuf(Unpooled.wrappedBuffer(payload))
 		val id = frame.readVarInt()
 		if (skips(id)) return null
-		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
-		if (mapPlay[id]) WorldCapture.onMap(payload)
+		if (previewing) observeRecorded(payload, id)
 		val packet = NetworkProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, id) ?: error("Unknown packet $id")
 		packet.read(frame)
 		return packet
@@ -537,6 +537,7 @@ object Keyframe : KeyframeCore() {
 	override fun stopped() {
 		tickScale = 1f
 		LocalEvents.clearPredictions()
+		WorldCapture.reset()
 		ArgentumCompat.forceUnbatchedFont(false)
 		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()

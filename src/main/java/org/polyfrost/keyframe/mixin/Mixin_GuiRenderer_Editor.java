@@ -14,7 +14,11 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 *///?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.GuiRenderer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LevelTargetBundle;
+import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.resources.Identifier;
 import org.polyfrost.keyframe.export.PreviewTexture;
 import org.polyfrost.lint.annotations.AllowInjector;
 import org.spongepowered.asm.mixin.Final;
@@ -39,6 +43,8 @@ abstract class Mixin_GuiRenderer_Editor {
 
 	@Shadow @Final private List<?> meshesToDraw;
 	*///?}
+
+	@Unique private static final Identifier keyframe$BLUR = Identifier.withDefaultNamespace("blur");
 
 	@Shadow @Final GuiRenderState renderState;
 
@@ -97,7 +103,9 @@ abstract class Mixin_GuiRenderer_Editor {
 	private static void keyframe$blur(RenderTarget target) {
 		GpuTexture depth = target.getDepthTexture();
 		if (depth != null) RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(depth, FARTHEST_DEPTH);
-		Minecraft.getInstance().gameRenderer.processBlurEffect();
+		GameRenderer renderer = Minecraft.getInstance().gameRenderer;
+		PostChain chain = Minecraft.getInstance().getShaderManager().getPostChain(keyframe$BLUR, LevelTargetBundle.MAIN_TARGETS);
+		if (chain != null) chain.process(target, renderer.resourcePool);
 	}
 
 	@Inject(

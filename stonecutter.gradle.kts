@@ -60,7 +60,6 @@ stonecutter parameters {
         string(current.parsed < "1.21.11") {
             replace("extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", "renderWithTooltip(Lnet/minecraft/client/gui/GuiGraphics;IIF)V")
         }
-        // RenderTarget did not move to renderpearl with the rest of its package
         string(true) {
             replace("com.mojang.renderpearl.api.pipeline.RenderTarget", "com.mojang.blaze3d.pipeline.RenderTarget")
             replace("com/mojang/renderpearl/api/pipeline/RenderTarget", "com/mojang/blaze3d/pipeline/RenderTarget")

@@ -115,6 +115,7 @@ object Editor {
 		private set
 	private var previewFile: Path? = null
 	private var scanningPreview = false
+	private var previewScan: RecordingInfo? = null
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
@@ -446,7 +447,8 @@ object Editor {
 	}
 
 	private fun startPreview(file: Path) {
-		val info = replayScan(file) ?: return scanForPreview(file)
+		val info = replayScan(file) ?: previewScan?.takeIf { it.path == file } ?: return scanForPreview(file)
+		previewScan = null
 		pendingFile = null
 		try {
 			// a recording from another version fails to open with a better message
@@ -464,7 +466,11 @@ object Editor {
 		scanningPreview = true
 		val protocol = protocol()
 		thread(name = "Keyframe Preview Scan", isDaemon = true) {
-			scan(file, protocol) { scanningPreview = false }
+			val info = scan(file, protocol)
+			Minecraft.getInstance().execute {
+				scanningPreview = false
+				previewScan = info
+			}
 		}
 	}
 
@@ -985,7 +991,7 @@ object Editor {
 	private fun removeClip(path: Path, clip: Clip) {
 		val file = scans.getValue(path)
 		val span = clip.start..clip.end
-		val upToDate = replayScan(path)?.playable == true
+		val upToDate = replayScan(path) != null
 		copyRecords(path, path, protocol()) {
 			when (it.type) {
 				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
@@ -1157,7 +1163,18 @@ object Editor {
 			}
 			for (path in found) {
 				if (cachedScan(path) != null) continue
-				scan(path, protocol) { library = libraryOf(found) }
+				val stamp = stamp(path)
+				val info = scan(path, protocol)
+				mc.execute {
+					val current = stamp(path).first()
+					// deleting a clip rewrites the file and updates its scan, which this older one must not undo
+					if (stamp.first() == current || stamps[path]?.first() != current) {
+						scans[path] = info
+						stamps[path] = stamp
+						Thumbnails.forget(path)
+					}
+					library = libraryOf(found)
+				}
 			}
 			mc.execute {
 				library = libraryOf(found)
@@ -1166,24 +1183,11 @@ object Editor {
 		}
 	}
 
-	private fun scan(path: Path, protocol: Int, done: () -> Unit) {
-		val stamp = stamp(path)
-		val info = try {
-			scanRecording(path, protocol)
-		} catch (e: Exception) {
-			LOGGER.warn("Could not scan {}", path, e)
-			RecordingInfo(path, emptyList(), 0, 0, FloatArray(0), emptyList(), emptyList(), false)
-		}
-		Minecraft.getInstance().execute {
-			val current = stamp(path).first()
-			// deleting a clip rewrites the file and updates its scan, which this older one must not undo
-			if (stamp.first() == current || stamps[path]?.first() != current) {
-				scans[path] = info
-				stamps[path] = stamp
-				Thumbnails.forget(path)
-			}
-			done()
-		}
+	private fun scan(path: Path, protocol: Int): RecordingInfo = try {
+		scanRecording(path, protocol)
+	} catch (e: Exception) {
+		LOGGER.warn("Could not scan {}", path, e)
+		RecordingInfo(path, emptyList(), 0, 0, FloatArray(0), emptyList(), emptyList(), false)
 	}
 
 	private fun stamp(path: Path) = listOf(path, thumbnailFile(path)).map {
@@ -1197,7 +1201,7 @@ object Editor {
 	private fun cachedScan(path: Path) = scans[path]?.takeIf { stamps[path] == stamp(path) }
 
 	// Previews save thumbnails next to the recording, which does not change how it plays.
-	private fun replayScan(path: Path) = scans[path]?.takeIf { stamps[path]?.first() == stamp(path).first() }
+	internal fun replayScan(path: Path) = scans[path]?.takeIf { it.playable && stamps[path]?.first() == stamp(path).first() }
 
 	private fun libraryOf(found: List<Path>) = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 		.sortedWith(compareBy(nullsLast(reverseOrder())) { it.recordedAt })

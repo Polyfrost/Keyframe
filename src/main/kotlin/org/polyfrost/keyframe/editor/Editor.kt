@@ -257,16 +257,34 @@ object Editor {
 		if (!project.isOnly(recording.fileName.toString())) {
 			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
 			if (!info.playable) return
-			val name = projectNameFor(label(info), info.fileName, projects) { readProject(projectFileOf(it), dropMissing = false) }
-			if (name in projects) {
-				showProject(name, readProject(projectFileOf(name)))
-				savePrefs()
-			} else {
-				showProject(name, Project(timelineClips(info)))
-			}
+			watch(info, emptyList())
 		}
 		selected = 0
 		seek(0)
+	}
+
+	fun open(recording: Path, startTick: Int) {
+		open()
+		val parts = (cachedScan(recording) ?: scanRecording(recording, protocol())).splitClips()
+		val info = parts.find { it.playable && it.startTick == startTick }
+		if (info == null) {
+			Notifications.error("Keyframe", "This clip is gone or can't be played on this version")
+			return
+		}
+		val others = (parts - info).flatMap { it.clips }
+		if (!project.isOnly(info.fileName, others)) watch(info, others)
+		selected = 0
+		seek(0)
+	}
+
+	private fun watch(info: RecordingInfo, others: List<Clip>) {
+		val name = projectNameFor(label(info), info.fileName, projects, { readProject(projectFileOf(it), dropMissing = false) }, others)
+		if (name in projects) {
+			showProject(name, readProject(projectFileOf(name)))
+			savePrefs()
+		} else {
+			showProject(name, Project(timelineClips(info)))
+		}
 	}
 
 	private fun leaveWorld() {
@@ -872,7 +890,9 @@ object Editor {
 
 	fun info(clip: TimelineClip): RecordingInfo? = scans[Recorder.replayFile(clip.file)]
 
-	fun label(info: RecordingInfo): String = names[info.key] ?: names[takeKey(info)] ?: info.label
+	fun label(info: RecordingInfo): String = label(info, names)
+
+	private fun label(info: RecordingInfo, names: Map<String, String>): String = names[info.key] ?: names[takeKey(info)] ?: info.label
 
 	private fun takeKey(info: RecordingInfo) = takeKey(info.fileName, (info.clip ?: info.clips.firstOrNull())?.start)
 
@@ -1108,8 +1128,12 @@ object Editor {
 		project = readProject(projectFile)
 	}
 
-	fun savedName(recording: Path): String? =
-		runCatching { GSON.fromJson(Files.readString(prefsFile), EditorPrefs::class.java)?.names?.get(recording.fileName.toString()) }.getOrNull()
+	fun savedName(recording: Path): String? = savedNames()[recording.fileName.toString()]
+
+	fun savedLabel(info: RecordingInfo): String = label(info, savedNames())
+
+	private fun savedNames(): Map<String, String> =
+		runCatching { GSON.fromJson(Files.readString(prefsFile), EditorPrefs::class.java)?.names }.getOrNull().orEmpty()
 
 	private fun loadPrefs(): String? {
 		if (!prefsFile.exists()) return null

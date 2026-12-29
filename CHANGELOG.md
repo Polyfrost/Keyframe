@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
 - Watching a recording or clip from OneClient now opens it by itself instead of adding it to your current project.
+- OneClient can now list and watch each Shadow Replay clip by itself when several were saved in one session. This needs a OneClient update too.
 
 ## [1.0.2] - 2026-12-26
 

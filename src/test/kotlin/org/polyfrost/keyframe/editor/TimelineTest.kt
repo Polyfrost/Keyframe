@@ -61,6 +61,16 @@ class TimelineTest {
 	}
 
 	@Test
+	fun watchingOneClipNeverReusesAProjectWithItsNeighbours() {
+		val first = TimelineClip("a.clip.pbrm", 100, 400)
+		val second = TimelineClip("a.clip.pbrm", 1400, 2300)
+		val projects = mapOf("Clip" to Project(listOf(first, second)), "Clip 2" to Project(listOf(first.copy(start = 60), first.copy(start = 200))))
+		val pick = { other: TimelineClip -> projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue, listOf(Clip(other.start, other.end))) }
+		assertEquals("Clip 2", pick(second))
+		assertEquals("Clip 3", pick(first))
+	}
+
+	@Test
 	fun croppingKeepsOnlyTheExportRange() {
 		val title = TimelineTitle("t", 90, 130)
 		val project = Project(listOf(a.copy(fadeIn = 5, fadeOut = 5), b.copy(fadeOut = 5)), listOf(title), Clip(80, 120))
@@ -393,12 +403,17 @@ class TimelineTest {
 			it.write(ReplayFile.CLIP, 400, encodeClip(Clip(100, 400)))
 			it.write(ReplayFile.CLIP, 2000, encodeClip(Clip(1400, 2000)))
 			it.write(ReplayFile.CLIP, 2300, encodeClip(Clip(1700, 2300)))
+			it.write(ReplayFile.THUMBNAIL, 2300, byteArrayOf(0, 0, 0, 120, 7))
 		}
 
 		val entries = scanRecording(path, 7).splitClips()
 		assertEquals(listOf(listOf(Clip(100, 400)), listOf(Clip(1400, 2300))), entries.map { it.clips })
 		assertEquals(listOf("Bed broken + final kill + kill ×2, Nov 3, 23:33", "Clip, Nov 3, 23:34"), entries.map { it.label })
 		assertEquals(2, entries.map { it.key }.distinct().size)
+		assertEquals(listOf(100, 1400), entries.map { it.startTick })
+		assertEquals(listOf(300, 900), entries.map { it.length })
+		assertEquals(listOf(120, null), entries.map { it.cover?.tick })
+		assertEquals(listOf(listOf(100 to 400), listOf(1400 to 2300)), entries.map { entry -> timelineClips(entry).map { it.start to it.end } })
 	}
 
 	@Test

@@ -90,19 +90,21 @@ data class TimelineTitle(
 data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList(), val range: Clip? = null) {
 	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() }, range)
 
-	internal fun isOnly(file: String): Boolean = clips.isNotEmpty() && clips.all { it.file == file }
+	/** Whether this holds nothing but [file], and nothing from [others], the clips in that file that aren't wanted. */
+	internal fun isOnly(file: String, others: List<Clip> = emptyList()): Boolean =
+		clips.isNotEmpty() && clips.all { clip -> clip.file == file && others.none { clip.start < it.end && it.start < clip.end } }
 }
 
 internal fun timelineClips(info: RecordingInfo): List<TimelineClip> =
 	info.clips.ifEmpty { listOf(Clip(info.firstTick, info.lastTick)) }.map { TimelineClip(info.fileName, it.start, it.end) }
 
-/** Picks the project to watch [file] in: one in [saved] that holds nothing else, or a name no saved project uses. */
-internal fun projectNameFor(label: String, file: String, saved: List<String>, read: (String) -> Project): String {
+/** Picks the project to watch [file] without its [others] in: one in [saved] that holds nothing else, or a name no saved project uses. */
+internal fun projectNameFor(label: String, file: String, saved: List<String>, read: (String) -> Project, others: List<Clip> = emptyList()): String {
 	val base = label.filterNot { it.isISOControl() }.map { if (it in NAME_UNSAFE) '-' else it }.joinToString("")
 		.take(MAX_PROJECT_NAME).trim().trimEnd('.').ifEmpty { DEFAULT_PROJECT }
 	return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.firstNotNullOf { name ->
 		val taken = saved.find { it.equals(name, ignoreCase = true) } ?: return@firstNotNullOf name
-		taken.takeIf { read(it).isOnly(file) }
+		taken.takeIf { read(it).isOnly(file, others) }
 	}
 }
 

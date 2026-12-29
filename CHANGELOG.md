@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Voice chat is no longer silent for the first two seconds after you seek or open a clip in the replay editor.
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.

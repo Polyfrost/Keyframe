@@ -432,6 +432,7 @@ abstract class KeyframeCore {
 	private fun seek(tick: Int) {
 		val session = session ?: return
 		if (tick <= session.tick) return
+		Voice.seek()
 		session.rollTo = tick
 		session.settle = SETTLE_TICKS
 	}

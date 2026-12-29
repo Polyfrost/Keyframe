@@ -386,6 +386,10 @@ object WorldCapture {
 	}
 
 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)
+		//? if <1.21.11 {
+		/*// the packet shares its heightmaps with the chunk, which can change before the packet is encoded in the background
+		.also { packet -> packet.chunkData.heightmaps.run { for (key in allKeys.toList()) get(key)?.let { put(key, it.copy()) } } }
+		*///?}
 			//?} else {
 			/*frames += spawns.get(entity.id)
 			add(EntityTeleportS2CPacket(entity.id, entity.lastKnownX, entity.lastKnownY, entity.lastKnownZ, angle(entity.yRot), angle(entity.xRot), entity.onGround))

@@ -38,10 +38,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import java.awt.Cursor
 import androidx.compose.ui.unit.sp
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.compat.optionsScreen
@@ -102,14 +105,14 @@ internal fun EditorPages() {
 					Label("Library", Modifier.padding(bottom = PANEL_GAP), size = 15.sp, weight = FontWeight.SemiBold)
 					RecordingList()
 				}
-				if (!exporting) Box(Modifier.width(6.dp).fillMaxHeight().pointerInput(widthLimit) {
+				if (!exporting) Box(Modifier.width(6.dp).fillMaxHeight().pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))).pointerInput(widthLimit) {
 					detectDragGestures { change, drag ->
 						change.consume()
 						libraryWidth = (libraryWidth + (drag.x / density).dp).coerceIn(160.dp, maxOf(160.dp, widthLimit))
 					}
 				})
 				PreviewArea(Modifier.weight(1f).fillMaxHeight())
-				if (!exporting && inspecting) Box(Modifier.width(6.dp).fillMaxHeight().pointerInput(widthLimit) {
+				if (!exporting && inspecting) Box(Modifier.width(6.dp).fillMaxHeight().pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))).pointerInput(widthLimit) {
 					detectDragGestures { change, drag ->
 						change.consume()
 						inspectorWidth = (inspectorWidth - (drag.x / density).dp).coerceIn(160.dp, maxOf(160.dp, widthLimit))
@@ -121,7 +124,7 @@ internal fun EditorPages() {
 					ExportFooter()
 				}
 			}
-			if (!exporting) Box(Modifier.fillMaxWidth().height(6.dp).pointerInput(heightLimit) {
+			if (!exporting) Box(Modifier.fillMaxWidth().height(6.dp).pointerHoverIcon(PointerIcon(Cursor.getPredefinedCursor(Cursor.N_RESIZE_CURSOR))).pointerInput(heightLimit) {
 				detectDragGestures { change, drag ->
 					change.consume()
 					timelineHeight = (timelineHeight - (drag.y / density).dp).coerceIn(100.dp, maxOf(100.dp, heightLimit))

@@ -128,29 +128,35 @@ internal class ExportPreview(private val showFrame: Boolean) : AutoCloseable {
 		val font = lazyFont.value ?: return
 		val cell = font.width / 16
 		val scale = maxOf(1, image.height / 270)
-		val advance = cell * 3 / 4 * scale
 		val lineHeight = (cell + 2) * scale
-		val panelWidth = minOf(image.width, MARGIN * 2 + lines.maxOf { it.length } * advance)
+		val advances = lines.map { line -> line.map { advance(font, cell, it.code) } }
+		val panelWidth = minOf(image.width, MARGIN * 2 + (advances.maxOfOrNull { it.sum() } ?: 0) * scale)
 		val panelHeight = minOf(image.height, MARGIN * 2 + lines.size * lineHeight)
 		image.fillRect(0, image.height - panelHeight, panelWidth, panelHeight, BLACK)
 
 		lines.forEachIndexed { row, line ->
+			var cursor = MARGIN
 			line.forEachIndexed { column, char ->
-				if (char.code < 256) {
-					val glyphX = char.code % 16 * cell
-					val glyphY = char.code / 16 * cell
+				val code = char.code
+				if (code < 256) {
+					val glyphX = code % 16 * cell
+					val glyphY = code / 16 * cell
 					for (y in 0 until cell) for (x in 0 until cell) {
 						if (font.getPixel(glyphX + x, glyphY + y) ushr 24 == 0) continue
 						for (sy in 0 until scale) for (sx in 0 until scale) {
-							val px = MARGIN + column * advance + x * scale + sx
+							val px = cursor + x * scale + sx
 							val py = image.height - 1 - (MARGIN + row * lineHeight + y * scale + sy)
 							if (px in 0 until image.width && py in 0 until image.height) image.setPixelABGR(px, py, WHITE)
 						}
 					}
 				}
+				cursor += advances[row][column] * scale
 			}
 		}
 	}
+
+	private fun advance(font: NativeImage, cell: Int, code: Int): Int =
+		glyphAdvance(cell, code) { x, y -> font.getPixel(code % 16 * cell + x, code / 16 * cell + y) ushr 24 != 0 }
 }
 
 private fun rgbPixel(pixels: ByteArray, width: Int, x: Int, y: Int): Int {
@@ -172,3 +178,13 @@ internal fun nv12Pixel(pixels: ByteArray, width: Int, height: Int, x: Int, glY: 
 }
 
 private fun abgr(r: Int, g: Int, b: Int): Int = BLACK or (b shl 16) or (g shl 8) or r
+
+// Same advance as Minecraft's bitmap font: trimmed glyph width plus one spacing pixel. Space is half a cell.
+internal fun glyphAdvance(cell: Int, code: Int, opaque: (Int, Int) -> Boolean): Int {
+	if (code == ' '.code || code >= 256) return cell / 2
+	for (x in cell - 1 downTo 0) for (y in 0 until cell) if (opaque(x, y)) return x + 2
+	return 1
+}
+
+internal fun lineWidth(cell: Int, line: String, opaque: (Int, Int, Int) -> Boolean): Int =
+	line.sumOf { char -> glyphAdvance(cell, char.code) { x, y -> opaque(char.code, x, y) } }

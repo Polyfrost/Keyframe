@@ -166,10 +166,12 @@ public final class KeyframeApi {
 	/**
 	 * Opens the Keyframe editor on one clip of a recording. Works like {@link #openEditor(Path)}, but leaves out the
 	 * other clips in the file. If the file has no playable clip that starts at {@code startTick}, the editor opens on the
-	 * last project and shows an error. Call on the client thread.
+	 * last project and shows an error. A {@code startTick} of {@code -1} opens the whole file, like
+	 * {@link #openEditor(Path)}. Call on the client thread.
 	 *
 	 * @param recording a {@code .pbrm} file from {@link #recordingsDirectory()} or {@link #clipsDirectory()}
-	 * @param startTick the clip's {@link RecordingSummary#getStartTick()} from {@link #scanClips(Path, int)}
+	 * @param startTick the clip's {@link RecordingSummary#getStartTick()} from {@link #scanClips(Path, int)}, or
+	 *                  {@code -1} for the whole file
 	 * @since 1.0.3
 	 */
 	public static void openEditor(Path recording, int startTick) {
@@ -189,13 +191,14 @@ public final class KeyframeApi {
 	public static RecordingSummary scan(Path recording, int protocolVersion) {
 		RecordingInfo info = RecordingScanKt.scanRecording(recording, protocolVersion);
 		String name = Editor.INSTANCE.savedName(recording);
-		return summarize(info, name != null ? name : RecordingScanKt.recordingLabel(recording));
+		return summarize(info, name != null ? name : RecordingScanKt.recordingLabel(recording), Math.max(info.getLastTick() - info.getFirstTick(), 0));
 	}
 
 	/**
 	 * Reads a recording file and summarizes each clip in it, in the order they were recorded. Keyframe saves every
 	 * Shadow Replay clip from one session into the same file, so a file can hold several. This reads the whole file, so
-	 * call it off the client thread. A file with nothing to split, or one that can't be read, comes back as one summary.
+	 * call it off the client thread. A file with nothing to split, one that can't be read, or the one Keyframe is still
+	 * recording into comes back as one summary, like {@link #scan(Path, int)}. A clip's duration leaves out paused time.
 	 *
 	 * @param recording       a {@code .pbrm} file
 	 * @param protocolVersion the game's network protocol version; recordings made on a different one are not
@@ -205,19 +208,20 @@ public final class KeyframeApi {
 	 * @since 1.0.3
 	 */
 	public static List<RecordingSummary> scanClips(Path recording, int protocolVersion) {
+		if (Recorder.INSTANCE.isWriting(recording)) return List.of(scan(recording, protocolVersion));
 		return RecordingScanKt.scanRecording(recording, protocolVersion).splitClips().stream()
-			.map(info -> summarize(info, Editor.INSTANCE.savedLabel(info)))
+			.map(info -> summarize(info, Editor.INSTANCE.savedLabel(info), info.getLength()))
 			.toList();
 	}
 
-	private static RecordingSummary summarize(RecordingInfo info, String name) {
+	private static RecordingSummary summarize(RecordingInfo info, String name, int durationTicks) {
 		Thumbnail cover = info.getCover();
 		return new RecordingSummary(
 			name,
 			info.getPlayable(),
-			info.getLength(),
+			durationTicks,
 			cover == null ? null : cover.getJpeg(),
-			info.getStartTick()
+			info.getClip() == null ? -1 : info.getStartTick()
 		);
 	}
 }

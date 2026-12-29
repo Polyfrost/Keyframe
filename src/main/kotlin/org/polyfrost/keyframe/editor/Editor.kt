@@ -259,13 +259,14 @@ object Editor {
 		if (!alone) {
 			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
 			if (!info.playable) return
-			watch(info, emptyList())
+			watch(info)
 		}
 		selected = 0
 		seek(0)
 	}
 
 	fun open(recording: Path, startTick: Int) {
+		if (startTick < 0) return open(recording)
 		open()
 		val parts = (cachedScan(recording) ?: scanRecording(recording, protocol())).splitClips()
 		val info = parts.find { it.playable && it.startTick == startTick }
@@ -273,16 +274,17 @@ object Editor {
 			Notifications.error("Keyframe", "This clip is gone or can't be played on this version")
 			return
 		}
+		val within = info.clip?.let { info.clips }
 		val others = (parts - info).flatMap { it.clips }
-		val alone = project.isOnly(info.fileName, others) &&
-			(projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(info.fileName, others))
-		if (!alone) watch(info, others)
+		val alone = project.isOnly(info.fileName, within, others) &&
+			(projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(info.fileName, within, others))
+		if (!alone) watch(info, within, others)
 		selected = 0
 		seek(0)
 	}
 
-	private fun watch(info: RecordingInfo, others: List<Clip>) {
-		val name = projectNameFor(label(info), info.fileName, projects, { readProject(projectFileOf(it), dropMissing = false) }, others)
+	private fun watch(info: RecordingInfo, within: List<Clip>? = null, others: List<Clip> = emptyList()) {
+		val name = projectNameFor(label(info), info.fileName, projects, { readProject(projectFileOf(it), dropMissing = false) }, within, others)
 		if (name in projects) {
 			showProject(name, readProject(projectFileOf(name)))
 			savePrefs()

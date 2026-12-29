@@ -66,10 +66,21 @@ class TimelineTest {
 	fun watchingOneClipNeverReusesAProjectWithItsNeighbours() {
 		val first = TimelineClip("a.clip.pbrm", 100, 400)
 		val second = TimelineClip("a.clip.pbrm", 1400, 2300)
-		val projects = mapOf("Clip" to Project(listOf(first, second)), "Clip 2" to Project(listOf(first.copy(start = 60), first.copy(start = 200))))
-		val pick = { other: TimelineClip -> projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue, listOf(Clip(other.start, other.end))) }
-		assertEquals("Clip 2", pick(second))
-		assertEquals("Clip 3", pick(first))
+		val projects = mapOf(
+			"Clip" to Project(listOf(first, second)),
+			"Clip 2" to Project(listOf(second)),
+			"Clip 3" to Project(listOf(first.copy(end = 1500))),
+			"Clip 4" to Project(listOf(first.copy(end = 900))),
+		)
+		val range = { clip: TimelineClip -> listOf(Clip(clip.start, clip.end)) }
+		val pick = { wanted: TimelineClip, others: List<TimelineClip> ->
+			projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue, range(wanted), others.flatMap(range))
+		}
+		assertEquals("Clip 4", pick(first, listOf(second)))
+		assertEquals("Clip 5", pick(first, listOf(second, TimelineClip(first.file, 600, 800))))
+		assertEquals("Clip 2", pick(second, listOf(first)))
+		assertEquals("Clip 3", pick(first, emptyList()))
+		assertEquals("Clip", projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue))
 	}
 
 	@Test
@@ -386,11 +397,17 @@ class TimelineTest {
 			it.write(ReplayFile.MARKER, 45, byteArrayOf(ReplayFile.MARKER_CANCEL))
 			it.write(ReplayFile.MARKER, 50, byteArrayOf(ReplayFile.MARKER_START))
 			it.write(ReplayFile.MARKER, 60, byteArrayOf(ReplayFile.MARKER_STOP))
+			listOf(12, 13, 17).forEach { tick -> it.write(ReplayFile.THUMBNAIL, tick, byteArrayOf(0, 0, 0, tick.toByte(), 7)) }
 		}
 
-		val takes = scanRecording(path, 7).splitClips()
+		val info = scanRecording(path, 7)
+		val takes = info.splitClips()
 		assertEquals(listOf(listOf(Clip(5, 10), Clip(15, 20)), listOf(Clip(50, 60))), takes.map { it.clips })
 		assertEquals(listOf(Clip(5, 20), Clip(50, 60)), takes.map { it.clip })
+		assertEquals(listOf(17, null), takes.map { it.cover?.tick })
+		assertEquals(listOf(5, 50), takes.map { it.startTick })
+		assertEquals(50, info.withClips(listOf(Clip(50, 60))).splitClips().single().startTick)
+		assertEquals(10, info.withClips(listOf(Clip(50, 60))).splitClips().single().length)
 	}
 
 	@Test
@@ -406,6 +423,7 @@ class TimelineTest {
 			it.write(ReplayFile.CLIP, 2000, encodeClip(Clip(1400, 2000)))
 			it.write(ReplayFile.CLIP, 2300, encodeClip(Clip(1700, 2300)))
 			it.write(ReplayFile.THUMBNAIL, 2300, byteArrayOf(0, 0, 0, 120, 7))
+			it.write(ReplayFile.THUMBNAIL, 2300, byteArrayOf(0, 0, 1, 144.toByte(), 7))
 		}
 
 		val entries = scanRecording(path, 7).splitClips()

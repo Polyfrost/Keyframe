@@ -45,7 +45,7 @@ public final class RecordingSummary {
 	}
 
 	/**
-	 * Returns the recording's length in ticks, from its first tick to its last. For a clip, paused time is left out.
+	 * Returns the recording's length in ticks, from its first tick to its last. From scanClips, paused time is left out.
 	 * There are 20 ticks per second.
 	 *
 	 * @return the length in ticks
@@ -66,9 +66,11 @@ public final class RecordingSummary {
 	}
 
 	/**
-	 * Returns the tick this starts at in its file. It tells the clips of one file apart.
+	 * Returns the tick this starts at in its file. It tells the clips of one file apart. A summary of the whole file, as
+	 * from {@link KeyframeApi#scan(java.nio.file.Path, int)}, returns {@code -1}, and {@code openEditor} opens it whole
+	 * even if the file has since been split into clips.
 	 *
-	 * @return the start tick
+	 * @return the start tick, or {@code -1} for the whole file
 	 * @see KeyframeApi#openEditor(java.nio.file.Path, int)
 	 * @since 1.0.3
 	 */

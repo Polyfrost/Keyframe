@@ -66,6 +66,8 @@ object Recorder {
 
 	private const val CLIP_SUFFIX = ".clip.${ReplayFile.EXTENSION}"
 
+	fun isWriting(file: Path): Boolean = this.file?.let { it.toAbsolutePath().normalize() == file.toAbsolutePath().normalize() } == true
+
 	fun replayFile(name: String): Path =
 		if (name.endsWith(CLIP_SUFFIX)) clipsDirectory.resolve(name) else directory.resolve(name)
 

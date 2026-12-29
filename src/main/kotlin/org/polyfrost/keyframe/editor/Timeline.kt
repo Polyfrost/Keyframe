@@ -91,9 +91,12 @@ data class TimelineTitle(
 data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList(), val range: Clip? = null) {
 	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() }, range)
 
-	/** Whether this holds nothing but [file], and nothing from [others], the clips in that file that aren't wanted. */
-	internal fun isOnly(file: String, others: List<Clip> = emptyList()): Boolean =
-		clips.isNotEmpty() && clips.all { clip -> clip.file == file && others.none { clip.start < it.end && it.start < clip.end } }
+	/** Whether this holds nothing but [file], shows some of [within] if given, and nothing from [others], its other clips. */
+	internal fun isOnly(file: String, within: List<Clip>? = null, others: List<Clip> = emptyList()): Boolean =
+		clips.isNotEmpty() && clips.all { clip ->
+			fun shows(range: Clip) = clip.start < range.end && range.start < clip.end
+			clip.file == file && (within == null || within.any(::shows)) && others.none(::shows)
+		}
 }
 
 internal fun timelineClips(info: RecordingInfo): List<TimelineClip> =
@@ -102,13 +105,13 @@ internal fun timelineClips(info: RecordingInfo): List<TimelineClip> =
 internal fun sameProjectName(a: String, b: String): Boolean =
 	Normalizer.normalize(a, Normalizer.Form.NFC).equals(Normalizer.normalize(b, Normalizer.Form.NFC), ignoreCase = true)
 
-/** Picks the project to watch [file] without its [others] in: one in [saved] that holds nothing else, or a name no saved project uses. */
-internal fun projectNameFor(label: String, file: String, saved: List<String>, read: (String) -> Project, others: List<Clip> = emptyList()): String {
+/** Picks the project to watch [file], or only its [within] ranges, in: one in [saved] that holds nothing else, or a name no saved project uses. */
+internal fun projectNameFor(label: String, file: String, saved: List<String>, read: (String) -> Project, within: List<Clip>? = null, others: List<Clip> = emptyList()): String {
 	val base = label.filterNot { it.isISOControl() }.map { if (it in NAME_UNSAFE) '-' else it }.joinToString("")
 		.take(MAX_PROJECT_NAME).trim().trimEnd('.').ifEmpty { DEFAULT_PROJECT }
 	return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.firstNotNullOf { name ->
 		val taken = saved.find { sameProjectName(it, name) } ?: return@firstNotNullOf name
-		taken.takeIf { read(it).isOnly(file, others) }
+		taken.takeIf { read(it).isOnly(file, within, others) }
 	}
 }
 

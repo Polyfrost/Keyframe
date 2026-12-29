@@ -54,10 +54,10 @@ class RecordingInfo(
 	val fileName: String get() = path.fileName.toString()
 	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
 	val key: String get() = if (clip == null) fileName else "$fileName#${clip.start}-${clip.end}"
-	val startTick: Int get() = clip?.start ?: firstTick
-	val length: Int get() = if (clip == null) maxOf(lastTick - firstTick, 0) else clips.sumOf { it.end - it.start }
+	val startTick: Int get() = clip?.start ?: clips.firstOrNull()?.start ?: firstTick
+	val length: Int get() = if (clips.isEmpty()) maxOf(lastTick - firstTick, 0) else clips.sumOf { it.end - it.start }
 	val cover: Thumbnail?
-		get() = thumbnails.filter { clip == null || it.tick in clip.start..clip.end }.let { it.getOrNull(it.size / 2) }
+		get() = thumbnails.filter { thumbnail -> clip == null || clips.any { thumbnail.tick in it.start..<it.end } }.let { it.getOrNull(it.size / 2) }
 	val recordedAt: LocalDateTime? get() = recordedTime(path, clip)
 	private val clipHighlights: List<Highlight> get() = clip?.let { c -> highlights.filter { it.tick in c.start..c.end } }.orEmpty()
 	internal val clipHighlight: Highlight? get() = clipHighlights.lastOrNull()

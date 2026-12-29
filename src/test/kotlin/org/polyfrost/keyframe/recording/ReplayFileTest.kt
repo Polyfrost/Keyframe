@@ -295,6 +295,19 @@ class ReplayFileTest {
 	}
 
 	@Test
+	fun clipsMovedToTheirOwnFileAreNotListed() {
+		val path = write("clips-moved.pbrm") { writer ->
+			writer.write(ReplayFile.SNAPSHOT, 0, byteArrayOf(1))
+			writer.write(ReplayFile.MARKER, 150, byteArrayOf(ReplayFile.MARKER_START))
+			writer.write(ReplayFile.MARKER, 160, byteArrayOf(ReplayFile.MARKER_STOP))
+			writer.write(ReplayFile.CLIP, 200, encodeClip(Clip(20, 200)))
+			writer.write(ReplayFile.MARKER, 210, byteArrayOf(ReplayFile.MARKER_CLIPS_MOVED))
+		}
+		assertEquals(listOf(Clip(150, 160)), scanRecording(path, header.protocol).clips)
+		assertEquals(Clip(150, 160), ReplayReader(path, header.protocol).use { it.lastClip() })
+	}
+
+	@Test
 	fun sessionBreakRoundTrip() {
 		val path = write("break.pbrm") { it.write(ReplayFile.SESSION_BREAK, 12, ByteArray(0)) }
 		ReplayReader(path, header.protocol).use { reader ->

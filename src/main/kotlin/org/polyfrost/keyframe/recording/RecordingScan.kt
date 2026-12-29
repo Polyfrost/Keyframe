@@ -96,6 +96,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		return RecordingInfo(path, emptyList(), 0, 0, FloatArray(0), emptyList(), emptyList(), false)
 	}
 	val clips = mutableListOf<Clip>()
+	val savedClips = mutableListOf<Clip>()
 	val screens = mutableListOf<Clip>()
 	val highlights = mutableListOf<Highlight>()
 	val thumbnails = mutableListOf<Thumbnail>()
@@ -134,14 +135,16 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 					}
 					ReplayFile.MARKER_CANCEL -> {
 						clips.removeAll { clip -> clip.start >= takeStart }
+						savedClips.removeAll { clip -> clip.start >= takeStart }
 						clipStart = -1
 					}
+					ReplayFile.MARKER_CLIPS_MOVED -> savedClips.clear()
 					else -> if (clipStart >= 0) {
 						clips += Clip(clipStart, record.tick)
 						clipStart = -1
 					}
 				}
-				ReplayFile.CLIP -> clips += decodeClip(record.payload)
+				ReplayFile.CLIP -> savedClips += decodeClip(record.payload)
 				ReplayFile.WORLD -> worlds += record.tick
 				ReplayFile.HIGHLIGHT -> highlights += decodeHighlight(record.tick, record.payload)
 				ReplayFile.THUMBNAIL -> decodeThumbnail(record.payload)?.let { thumbnail -> thumbnails += thumbnail }
@@ -159,7 +162,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val firstTick = maxOf(first, 0)
 	return RecordingInfo(
 		path,
-		clips.map { Clip(maxOf(it.start, firstTick), it.end) }.filter { it.end > it.start }.fold(emptyList(), ::mergeClip).sortedBy { it.start },
+		(clips + savedClips).map { Clip(maxOf(it.start, firstTick), it.end) }.filter { it.end > it.start }.fold(emptyList(), ::mergeClip).sortedBy { it.start },
 		firstTick,
 		last,
 		normalizeActivity(packets),

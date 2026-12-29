@@ -53,6 +53,9 @@ object ReplayFile {
 	const val MARKER_RESUME: Byte = 3
 	const val MARKER_CANCEL: Byte = 4
 
+	/** The [CLIP] records before this one were saved to a file of their own and are not part of this recording. */
+	const val MARKER_CLIPS_MOVED: Byte = 5
+
 	const val EXTENSION = "pbrm"
 }
 
@@ -346,6 +349,7 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 	fun lastClip(): Clip? {
 		var start = -1
 		var clip: Clip? = null
+		var take: Clip? = null
 		var last = 0
 		while (true) {
 			val record = next() ?: break
@@ -355,8 +359,10 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 			when (record.payload[0]) {
 				ReplayFile.MARKER_START, ReplayFile.MARKER_RESUME -> start = record.tick
 				ReplayFile.MARKER_CANCEL -> start = -1
+				ReplayFile.MARKER_CLIPS_MOVED -> clip = take
 				else -> if (start >= 0) {
-					clip = Clip(start, record.tick)
+					take = Clip(start, record.tick)
+					clip = take
 					start = -1
 				}
 			}

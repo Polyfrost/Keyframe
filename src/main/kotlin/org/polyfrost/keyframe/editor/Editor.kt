@@ -970,6 +970,7 @@ object Editor {
 		starred -= info.key
 		if (keepFile) return
 		scans.remove(info.path)
+		stamps.remove(info.path)
 		Thumbnails.forget(info.path)
 		history.forget(info.fileName)
 		if (clipboard?.file == info.fileName) clipboard = null
@@ -981,6 +982,7 @@ object Editor {
 	private fun removeClip(path: Path, clip: Clip) {
 		val file = scans.getValue(path)
 		val span = clip.start..clip.end
+		val upToDate = replayScan(path) != null
 		copyRecords(path, path, protocol()) {
 			when (it.type) {
 				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
@@ -989,7 +991,8 @@ object Editor {
 			}
 		}
 		scans[path] = file.withClips(file.clips.filter { it.start !in span })
-		stamps[path] = stamp(path)
+		// an outdated scan can miss clips, so it has to be replaced by a new one
+		if (upToDate) stamps[path] = stamp(path)
 	}
 
 	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), projectName))

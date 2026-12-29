@@ -114,7 +114,7 @@ object Editor {
 	var away = false
 		private set
 	private var previewFile: Path? = null
-	private var scannedPreview: Path? = null
+	private val previewScans = HashSet<Path>()
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
@@ -458,11 +458,10 @@ object Editor {
 	}
 
 	private fun scanForPreview(file: Path) {
-		if (scannedPreview == file) return
-		scannedPreview = file
+		if (!previewScans.add(file)) return
 		val protocol = protocol()
 		thread(name = "Keyframe Preview Scan", isDaemon = true) {
-			scan(file, protocol) { if (scannedPreview == file) scannedPreview = null }
+			scan(file, protocol) { previewScans.remove(file) }
 		}
 	}
 
@@ -1161,11 +1160,19 @@ object Editor {
 
 	private fun scan(path: Path, protocol: Int, done: () -> Unit) {
 		val stamp = stamp(path)
-		val info = scanRecording(path, protocol)
+		val info = try {
+			scanRecording(path, protocol)
+		} catch (e: Exception) {
+			LOGGER.warn("Could not scan {}", path, e)
+			RecordingInfo(path, emptyList(), 0, 0, FloatArray(0), emptyList(), emptyList(), false)
+		}
 		Minecraft.getInstance().execute {
-			scans[path] = info
-			stamps[path] = stamp
-			Thumbnails.forget(path)
+			// deleting a clip rewrites the file and updates its scan, which this older one must not undo
+			if (stamp.first() == stamp(path).first()) {
+				scans[path] = info
+				stamps[path] = stamp
+				Thumbnails.forget(path)
+			}
 			done()
 		}
 	}

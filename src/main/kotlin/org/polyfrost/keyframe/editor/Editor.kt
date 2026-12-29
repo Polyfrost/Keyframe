@@ -458,9 +458,9 @@ object Editor {
 	}
 
 	private fun startPreview(file: Path) {
-		val info = cachedScan(file) ?: scanRecording(file, protocol())
 		pendingFile = null
 		try {
+			val info = cachedScan(file) ?: scanRecording(file, protocol())
 			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds)
 			previewFile = file
 		} catch (e: Exception) {

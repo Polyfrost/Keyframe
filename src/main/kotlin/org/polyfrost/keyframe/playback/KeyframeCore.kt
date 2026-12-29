@@ -402,15 +402,20 @@ abstract class KeyframeCore {
 		val session = Session(file, reader, channel, connection, clip, export, preview, entries, worlds)
 		session.origin = entryBefore(entries, session.rollTo)
 		this.session = session
-		FreeCamera.reset()
-		export?.let { FreeCamera.load(it.camera, it.cameraEase) }
-		Puppet.begin(sideReader(session))
-		ScreenReplay.begin(sideReader(session))
-		Voice.begin(sideReader(session), export != null)
-		skipToOrigin(session)
-		ServerPacks.replay(file, protocol, clip.start)
-		ConfigReplay.begin(file, protocol)
-		started()
+		try {
+			FreeCamera.reset()
+			export?.let { FreeCamera.load(it.camera, it.cameraEase) }
+			Puppet.begin(sideReader(session))
+			ScreenReplay.begin(sideReader(session))
+			Voice.begin(sideReader(session), export != null)
+			skipToOrigin(session)
+			ServerPacks.replay(file, protocol, clip.start)
+			ConfigReplay.begin(file, protocol)
+			started()
+		} catch (e: Exception) {
+			stop(mc.gui.screen() ?: TitleScreen())
+			throw e
+		}
 	}
 
 	fun moveTo(tick: Int): Boolean {

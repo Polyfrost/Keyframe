@@ -161,7 +161,7 @@ object Keyframe : KeyframeCore() {
 		)
 	}
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(channel, previous as SavedWorld?)
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(channel, previous as SavedWorld?)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = WorldCapture.restore(channel, world as SavedWorld)
 
@@ -449,7 +449,7 @@ object Keyframe : KeyframeCore() {
 	override val positionPlay by lazy { playIds { it is PlayerMoveS2CPacket } }
 	private var keepChunks = false
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)?.invoke()
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }

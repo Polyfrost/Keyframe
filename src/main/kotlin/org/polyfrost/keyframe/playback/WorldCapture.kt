@@ -105,7 +105,7 @@ object WorldCapture {
 
 	fun reset() = spawnData.clear()
 
-	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): SavedWorld? = encoder(channel)?.let { capture(it, previous)?.invoke() }
+	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): (() -> SavedWorld)? = encoder(channel)?.let { capture(it, previous) }
 
 	internal fun captureLive(previous: SavedWorld?): (() -> SavedWorld)? = Recorder.playProtocol?.let { capture(encoder(it), previous) }
 

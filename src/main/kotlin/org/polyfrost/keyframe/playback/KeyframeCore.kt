@@ -56,6 +56,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.BitSet
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.zip.Adler32
 import java.util.zip.CRC32
 import java.util.zip.Deflater
@@ -192,7 +193,7 @@ internal class WorldRecord(val key: String, val latest: Map<Int, ByteArray>, val
 
 internal class Checkpoint(
 	val tick: Int,
-	val world: CapturedWorld,
+	val world: CompletableFuture<CapturedWorld>,
 	val latest: Map<Int, ByteArray>,
 	val carried: Map<String, ReplayRecord>,
 	val slots: Map<Int, ByteArray>,
@@ -244,7 +245,7 @@ abstract class KeyframeCore {
 
 	protected open fun onChatLine(payload: ByteArray) {}
 
-	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = null
+	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = null
 
 	internal open fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = null
 
@@ -465,7 +466,7 @@ abstract class KeyframeCore {
 		val player = mc.player ?: return false
 		if (!session.preview || !loaded) return false
 		val frames = try {
-			restoreWorld(session.channel, checkpoint.world)
+			restoreWorld(session.channel, checkpoint.world.join())
 		} catch (e: Exception) {
 			logger.warn("Could not restore checkpoint at tick {}", checkpoint.tick, e)
 			null
@@ -481,7 +482,7 @@ abstract class KeyframeCore {
 		clearWorld(level, player)
 		session.latest.values.forEach(::feedFrame)
 		frames.forEach(::feedFrame)
-		restored(checkpoint.world)
+		restored(checkpoint.world.join())
 		checkpoint.chat?.let(::onChatHistory)
 		for (key in listOf("transition", "state")) checkpoint.carried[key]?.let { carry(session, it) }
 		checkpoint.carried.filterKeys { it.startsWith("channel:") }.values.forEach { carry(session, it) }
@@ -566,16 +567,19 @@ abstract class KeyframeCore {
 	}
 
 	private fun checkpoint(session: Session) {
-		if (session.captureFailed || !loaded) return
+		// One at a time, as each one holds every loaded chunk uncompressed until it is packed.
+		if (session.captureFailed || !loaded || session.packing?.isDone == false) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
-		val world = try {
-			captureWorld(session.channel, previous?.world)
+		val pack = try {
+			captureWorld(session.channel, previous?.world?.join())
 		} catch (e: Exception) {
 			logger.warn("Could not capture a checkpoint at tick {}, rewinds will replay from the session start", session.tick, e)
 			session.captureFailed = true
 			null
 		} ?: return
+		val world = CompletableFuture.supplyAsync(pack)
+		session.packing = world
 		val checkpoint = Checkpoint(session.tick, world, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
@@ -825,6 +829,7 @@ abstract class KeyframeCore {
 		var worldChanged = false
 		var captureFailed = false
 		val checkpoints = ArrayList<Checkpoint>()
+		var packing: CompletableFuture<CapturedWorld>? = null
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()
 		var carried = LinkedHashMap<String, ReplayRecord>()

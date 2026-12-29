@@ -38,15 +38,9 @@ internal fun decodePacks(payload: ByteArray): List<Pair<UUID, String>> = DataInp
 	List(input.readInt()) { UUID(input.readLong(), input.readLong()) to input.readUTF() }
 }
 
-internal fun packsAt(reader: ReplayReader, tick: Int): List<Pair<UUID, String>> {
-	var chosen: ByteArray? = null
-	while (true) {
-		val record = reader.next { type, _ -> type == ReplayFile.RESOURCE_PACKS } ?: break
-		if (record.type != ReplayFile.RESOURCE_PACKS) continue
-		if (chosen != null && record.tick > tick) break
-		chosen = record.payload
-	}
-	return chosen?.let(::decodePacks).orEmpty()
+internal fun packsAt(setup: List<ReplayRecord>, tick: Int): List<Pair<UUID, String>> {
+	val packs = setup.filter { it.type == ReplayFile.RESOURCE_PACKS }
+	return (packs.lastOrNull { it.tick <= tick } ?: packs.firstOrNull())?.let { decodePacks(it.payload) }.orEmpty()
 }
 
 object ServerPacks {
@@ -85,14 +79,8 @@ object ServerPacks {
 		return sha1
 	}
 
-	fun replay(file: Path, protocol: Int, tick: Int) {
-		val packs = try {
-			ReplayReader(file, protocol).use { packsAt(it, tick) }
-		} catch (e: IOException) {
-			LOGGER.warn("Could not read server resource packs from {}", file, e)
-			emptyList()
-		}
-		replayed = packs.mapNotNull { (id, sha1) ->
+	internal fun replay(setup: List<ReplayRecord>, tick: Int) {
+		replayed = packsAt(setup, tick).mapNotNull { (id, sha1) ->
 			directory.resolve("$sha1.zip").takeIf(Files::exists).also { if (it == null) LOGGER.warn("Server resource pack {} is missing", sha1) }?.let { id to it }
 		}
 		push()

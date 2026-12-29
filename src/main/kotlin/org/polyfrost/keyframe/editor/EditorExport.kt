@@ -79,7 +79,8 @@ object EditorExport {
 		val file = Recorder.replayFile(clip.file)
 		try {
 			if (job.clips.size > 1) Notifications.info("Keyframe", "Rendering part ${index + 1} of ${job.clips.size}")
-			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty())
+			val info = Editor.info(clip)
+			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = info?.entries.orEmpty(), setup = info?.setup)
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
 			Notifications.error("Keyframe", hideHome("Could not render part ${index + 1}: ${e.message}"))

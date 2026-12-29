@@ -114,6 +114,7 @@ object Editor {
 	var away = false
 		private set
 	private var previewFile: Path? = null
+	private var scannedPreview: Path? = null
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
@@ -445,14 +446,23 @@ object Editor {
 	}
 
 	private fun startPreview(file: Path) {
-		val info = cachedScan(file) ?: scanRecording(file, protocol())
+		val info = replayScan(file) ?: return scanForPreview(file)
 		pendingFile = null
 		try {
-			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds)
+			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds, setup = info.setup)
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
+		}
+	}
+
+	private fun scanForPreview(file: Path) {
+		if (scannedPreview == file) return
+		scannedPreview = file
+		val protocol = protocol()
+		thread(name = "Keyframe Preview Scan", isDaemon = true) {
+			scan(file, protocol) { if (scannedPreview == file) scannedPreview = null }
 		}
 	}
 
@@ -978,6 +988,7 @@ object Editor {
 			}
 		}
 		scans[path] = file.withClips(file.clips.filter { it.start !in span })
+		stamps[path] = stamp(path)
 	}
 
 	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), projectName))
@@ -1139,19 +1150,23 @@ object Editor {
 			}
 			for (path in found) {
 				if (cachedScan(path) != null) continue
-				val stamp = stamp(path)
-				val info = scanRecording(path, protocol)
-				mc.execute {
-					scans[path] = info
-					stamps[path] = stamp
-					Thumbnails.forget(path)
-					library = libraryOf(found)
-				}
+				scan(path, protocol) { library = libraryOf(found) }
 			}
 			mc.execute {
 				library = libraryOf(found)
 				scanning = false
 			}
+		}
+	}
+
+	private fun scan(path: Path, protocol: Int, done: () -> Unit) {
+		val stamp = stamp(path)
+		val info = scanRecording(path, protocol)
+		Minecraft.getInstance().execute {
+			scans[path] = info
+			stamps[path] = stamp
+			Thumbnails.forget(path)
+			done()
 		}
 	}
 
@@ -1164,6 +1179,9 @@ object Editor {
 	}
 
 	private fun cachedScan(path: Path) = scans[path]?.takeIf { stamps[path] == stamp(path) }
+
+	// Previews save thumbnails next to the recording, which does not change how it plays.
+	private fun replayScan(path: Path) = scans[path]?.takeIf { stamps[path]?.first() == stamp(path).first() }
 
 	private fun libraryOf(found: List<Path>) = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 		.sortedWith(compareBy(nullsLast(reverseOrder())) { it.recordedAt })

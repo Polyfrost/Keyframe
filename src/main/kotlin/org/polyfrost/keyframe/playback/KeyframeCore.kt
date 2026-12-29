@@ -46,6 +46,7 @@ import org.polyfrost.keyframe.recording.ReplayHeader
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
 import org.polyfrost.keyframe.recording.ServerPacks
+import org.polyfrost.keyframe.recording.readSetup
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Path
@@ -390,6 +391,7 @@ abstract class KeyframeCore {
 		preview: Boolean = false,
 		entries: List<Int> = emptyList(),
 		worlds: List<Int> = emptyList(),
+		setup: List<ReplayRecord>? = null,
 	) {
 		val mc = Minecraft.getInstance()
 		check(session == null && mc.level == null) { "Keyframe starts only from outside a world" }
@@ -408,8 +410,9 @@ abstract class KeyframeCore {
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
 		skipToOrigin(session)
-		ServerPacks.replay(file, protocol, clip.start)
-		ConfigReplay.begin(file, protocol)
+		val setupRecords = setup ?: readSetup(file, protocol)
+		ServerPacks.replay(setupRecords, clip.start)
+		ConfigReplay.begin(setupRecords)
 		started()
 	}
 

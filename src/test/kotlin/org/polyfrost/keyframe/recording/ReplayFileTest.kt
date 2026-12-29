@@ -245,10 +245,12 @@ class ReplayFileTest {
 			writer.write(ReplayFile.PLAY_FRAME, 15, byteArrayOf(0))
 			writer.write(ReplayFile.RESOURCE_PACKS, 20, encodePacks(second))
 		}
-		assertEquals(first, ReplayReader(path, header.protocol).use { packsAt(it, 0) })
-		assertEquals(first, ReplayReader(path, header.protocol).use { packsAt(it, 19) })
-		assertEquals(second, ReplayReader(path, header.protocol).use { packsAt(it, 20) })
-		assertEquals(emptyList(), ReplayReader(write("none.pbrm") {}, header.protocol).use { packsAt(it, 5) })
+		val setup = scanRecording(path, header.protocol).setup
+		assertEquals(readSetup(path, header.protocol).map { it.tick }, setup.map { it.tick })
+		assertEquals(first, packsAt(setup, 0))
+		assertEquals(first, packsAt(setup, 19))
+		assertEquals(second, packsAt(setup, 20))
+		assertEquals(emptyList(), packsAt(emptyList(), 5))
 	}
 
 	@Test

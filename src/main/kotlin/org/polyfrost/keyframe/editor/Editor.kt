@@ -1123,7 +1123,11 @@ object Editor {
 		}
 	}
 
+	private var libraryScanGeneration = 0
+
 	private fun scanLibrary() {
+		val generation = ++libraryScanGeneration
+		val knownStamps = stamps.toMap()
 		scanning = true
 		val mc = Minecraft.getInstance()
 		val protocol = protocol()
@@ -1132,23 +1136,35 @@ object Editor {
 				listOf(recordings, Recorder.clipsDirectory).flatMap { dir ->
 					Files.createDirectories(dir)
 					dir.listDirectoryEntries().filter { it.extension == ReplayFile.EXTENSION }
-				}.sortedWith(compareBy(nullsLast(reverseOrder())) { recordedTime(it) })
+				}.map { it to recordedTime(it) }
+					.sortedWith(compareBy(nullsLast(reverseOrder())) { it.second })
+					.map { it.first }
 			} catch (e: IOException) {
 				LOGGER.warn("Could not list recordings", e)
 				emptyList()
 			}
-			for (path in found) {
-				if (cachedScan(path) != null) continue
-				val stamp = stamp(path)
-				val info = scanRecording(path, protocol)
+			val pending = found.asSequence().map { it to stamp(it) }
+				.filter { (path, stamp) -> knownStamps[path] != stamp }.iterator()
+			while (pending.hasNext()) {
+				val batch = buildList {
+					repeat(8) {
+						if (!pending.hasNext()) return@repeat
+						val (path, stamp) = pending.next()
+						add(Triple(path, stamp, scanRecording(path, protocol)))
+					}
+				}
 				mc.execute {
-					scans[path] = info
-					stamps[path] = stamp
-					Thumbnails.forget(path)
-					library = libraryOf(found)
+					if (generation != libraryScanGeneration) return@execute
+					for ((path, stamp, info) in batch) {
+						scans[path] = info
+						stamps[path] = stamp
+						Thumbnails.forget(path)
+					}
+					if (batch.size == 8) library = libraryOf(found)
 				}
 			}
 			mc.execute {
+				if (generation != libraryScanGeneration) return@execute
 				library = libraryOf(found)
 				scanning = false
 			}

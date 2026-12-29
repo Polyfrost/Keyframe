@@ -435,7 +435,7 @@ object Editor {
 		scrubStepAge = 0
 		scrubShown = next
 		playingIndex = index
-		Keyframe.moveTo(tick)
+		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
 	private fun follow() {

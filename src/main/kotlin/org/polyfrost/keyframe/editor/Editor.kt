@@ -94,13 +94,19 @@ enum class LibraryTab(val title: String) {
 	STARRED("Favorites"),
 }
 
-internal enum class ClipFilter(val title: String, val matches: (HighlightKind?) -> Boolean) {
+internal enum class ClipFilter(val title: String, val matches: (Set<HighlightKind>) -> Boolean) {
 	ALL("All", { true }),
-	MANUAL("Manual", { it == null }),
-	AUTO("Auto", { it != null }),
-	COMBO("Combos", { it == HighlightKind.COMBO }),
-	KILL("Kills", { it == HighlightKind.KILL || it == HighlightKind.FINAL_KILL }),
-	BED("Beds", { it == HighlightKind.BED }),
+	MANUAL("Manual", { it.isEmpty() }),
+	AUTO("Auto", { it.isNotEmpty() }),
+	COMBO("Combos", { HighlightKind.COMBO in it }),
+	CRIT("Crits", { HighlightKind.CRIT in it }),
+	//? if >1.8.9 {
+	CRYSTAL("Crystals", { HighlightKind.CRYSTAL in it }),
+	ANCHOR("Anchors", { HighlightKind.ANCHOR in it }),
+	MACE("Maces", { HighlightKind.MACE in it }),
+	//?}
+	KILL("Kills", { HighlightKind.KILL in it || HighlightKind.FINAL_KILL in it }),
+	BED("Beds", { HighlightKind.BED in it }),
 }
 
 object Editor {
@@ -566,7 +572,7 @@ object Editor {
 		return when (tab) {
 			LibraryTab.ALL -> inWorld
 			LibraryTab.RECORDINGS -> inWorld.filter { !it.isClipFile }
-			LibraryTab.CLIPS -> inWorld.filter { it.isClipFile && clipFilter.matches(it.highlightKind) }
+			LibraryTab.CLIPS -> inWorld.filter { it.isClipFile && clipFilter.matches(it.highlightKinds) }
 			LibraryTab.STARRED -> inWorld.filter { it.key in starred }
 		}
 	}

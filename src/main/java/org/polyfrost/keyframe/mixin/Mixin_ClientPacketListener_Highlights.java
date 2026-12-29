@@ -2,6 +2,7 @@ package org.polyfrost.keyframe.mixin;
 
 //? if >1.8.9 {
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.game.ClientboundAnimatePacket;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import org.polyfrost.keyframe.recording.Highlights;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +17,15 @@ abstract class Mixin_ClientPacketListener_Highlights {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER)
 	)
 	private void keyframe$onDamage(ClientboundDamageEventPacket packet, CallbackInfo ci) {
-		Highlights.INSTANCE.onDamage(packet.entityId());
+		Highlights.INSTANCE.onDamage(packet);
+	}
+
+	@Inject(
+		method = "handleAnimate",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER)
+	)
+	private void keyframe$onCrit(ClientboundAnimatePacket packet, CallbackInfo ci) {
+		if (packet.getAction() == ClientboundAnimatePacket.CRITICAL_HIT) Highlights.INSTANCE.onCrit(packet.getId());
 	}
 
 	@Inject(method = "close", at = @At("HEAD"))

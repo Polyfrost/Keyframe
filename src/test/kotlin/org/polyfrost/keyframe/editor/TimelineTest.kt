@@ -3,6 +3,9 @@ package org.polyfrost.keyframe.editor
 import androidx.compose.ui.geometry.Offset
 import org.polyfrost.keyframe.export.Ffmpeg
 import org.polyfrost.keyframe.recording.Clip
+import org.polyfrost.keyframe.recording.Highlight
+import org.polyfrost.keyframe.recording.HighlightKind
+import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayHeader
 import org.polyfrost.keyframe.recording.ReplayWriter
@@ -408,5 +411,15 @@ class TimelineTest {
 		assertEquals(1.0, (cameraPose(keys, CameraEase.MOMENTUM, 100.001)!!.x - 500.0) / 0.001, 1e-2)
 		assertNull(linkedCamera(listOf(left, right.copy(cameraEase = CameraEase.SMOOTH)), 1).first().velocity)
 		assertNull(linkedCamera(listOf(left.copy(cameraEase = CameraEase.LINEAR), right), 1).first().velocity)
+	}
+
+	@Test
+	fun clipFilterMatchesEveryHighlightInTheClip() {
+		val highlights = listOf(HighlightKind.BED to 50, HighlightKind.KILL to 150, HighlightKind.CRIT to 180)
+			.map { (kind, tick) -> Highlight(tick, kind.colour, kind.label) }
+		fun filters(clip: Clip) = RecordingInfo(Path.of("a.clip.pbrm"), listOf(clip), 0, 400, FloatArray(0), emptyList(), highlights, true, clip = clip)
+			.let { info -> ClipFilter.entries.filter { it.matches(info.highlightKinds) } }
+		assertEquals(listOf(ClipFilter.ALL, ClipFilter.AUTO, ClipFilter.CRIT, ClipFilter.KILL), filters(Clip(100, 200)))
+		assertEquals(listOf(ClipFilter.ALL, ClipFilter.MANUAL), filters(Clip(300, 400)))
 	}
 }

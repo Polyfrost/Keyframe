@@ -21,11 +21,11 @@ Keyframe keeps the last few seconds in the background even when you aren't recor
 - Pause it when you don't need it
 - Drop a marker to find a moment later
 
-It also spots combos and kills by itself and offers you the clip. Press Y to keep it or N to skip it. Bed breaks can be added to that list.
+It also spots combos, crit chains, crystal and anchor chains, big mace hits and kills by itself and offers you the clip. Press Y to keep it or N to skip it. Bed breaks can be added to that list.
 
 ### Editor
 
-Click "Edit" on the title screen to open your recordings and clips. Clips can be filtered by combos, kills or beds, and anything you like goes in Favorites.
+Click "Edit" on the title screen to open your recordings and clips. Clips can be filtered by kind, like combos, kills or beds, and anything you like goes in Favorites.
 
 - Split clips, or cut out every moment a menu was open
 - Fly around the replay with the free camera (F), with block collision if you want it

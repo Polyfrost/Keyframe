@@ -80,7 +80,7 @@ object EditorExport {
 		try {
 			if (job.clips.size > 1) Notifications.info("Keyframe", "Rendering part ${index + 1} of ${job.clips.size}")
 			val info = Editor.info(clip)
-			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = info?.entries.orEmpty(), setup = info?.setup)
+			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = info?.entries.orEmpty(), setup = info?.takeIf { it.playable }?.setup)
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
 			Notifications.error("Keyframe", hideHome("Could not render part ${index + 1}: ${e.message}"))

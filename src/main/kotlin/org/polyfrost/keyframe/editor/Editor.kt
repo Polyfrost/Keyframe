@@ -985,7 +985,7 @@ object Editor {
 	private fun removeClip(path: Path, clip: Clip) {
 		val file = scans.getValue(path)
 		val span = clip.start..clip.end
-		val upToDate = replayScan(path) != null
+		val upToDate = replayScan(path)?.playable == true
 		copyRecords(path, path, protocol()) {
 			when (it.type) {
 				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
@@ -994,7 +994,7 @@ object Editor {
 			}
 		}
 		scans[path] = file.withClips(file.clips.filter { it.start !in span })
-		// an outdated scan can miss clips, so it has to be replaced by a new one
+		// an outdated or failed scan can miss clips, so it has to be replaced by a new one
 		if (upToDate) stamps[path] = stamp(path)
 	}
 

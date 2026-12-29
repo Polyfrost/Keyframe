@@ -8,6 +8,7 @@ import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.channels.Channels
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -283,7 +284,9 @@ internal class EntryTracker {
 private class ChunkHeader(val compressedLen: Int, val crc: Int, val tick: Int, val rawLen: Int)
 
 class ReplayReader(path: Path, protocol: Int) : Closeable {
-	private val input = DataInputStream(Files.newInputStream(path).buffered())
+	private val file = Files.newByteChannel(path)
+	// not buffered, so that the channel's position is where the next read starts
+	private val input = DataInputStream(Channels.newInputStream(file))
 	private var chunk: ByteBuffer = ByteBuffer.allocate(0)
 	private var peeked: ChunkHeader? = null
 	private var atEnd = false
@@ -335,18 +338,22 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 		if (ended || chunk.hasRemaining() || peeked != null || atEnd) return
 		try {
 			var current = readHeader() ?: return run { atEnd = true }
-			var data = readCompressed(current)
+			var data = file.position()
 			while (true) {
+				file.position(data + current.compressedLen)
 				val next = readHeader()
+				val nextData = file.position()
 				if (next == null || next.tick >= target) {
 					peeked = next
 					atEnd = next == null
-					chunk = inflate(current, data)
+					file.position(data)
+					chunk = inflate(current, readCompressed(current))
+					file.position(nextData)
 					tick = current.tick
 					return
 				}
 				current = next
-				data = readCompressed(next)
+				data = nextData
 			}
 		} catch (_: IOException) {
 			ended = true

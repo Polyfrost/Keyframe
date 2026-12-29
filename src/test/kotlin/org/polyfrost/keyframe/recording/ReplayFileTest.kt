@@ -435,6 +435,22 @@ class ReplayFileTest {
 	}
 
 	@Test
+	fun skipBeforeStopsAtATornChunk() {
+		val path = write("torn-skip.pbrm") { writer ->
+			for (tick in 0 until 1000) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(tick.toByte()))
+		}
+		Files.write(path, Files.readAllBytes(path).dropLast(3).toByteArray())
+		ReplayReader(path, header.protocol).use { reader ->
+			reader.skipBefore(5000)
+			assertNull(reader.next())
+		}
+		ReplayReader(path, header.protocol).use { reader ->
+			reader.skipBefore(650)
+			assert(reader.next()!!.tick in 500..650)
+		}
+	}
+
+	@Test
 	fun droppedPayloadsKeepTheirTicks() {
 		val path = write("payloads.pbrm") { writer ->
 			writer.write(ReplayFile.PLAY_FRAME, 3, byteArrayOf(1, 2, 3))

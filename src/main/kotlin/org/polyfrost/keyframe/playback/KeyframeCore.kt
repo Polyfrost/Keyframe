@@ -568,7 +568,7 @@ abstract class KeyframeCore {
 
 	private fun checkpoint(session: Session) {
 		// One at a time, as each one holds every loaded chunk uncompressed until it is packed.
-		if (session.captureFailed || !loaded || session.packing?.isDone == false) return
+		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
 		val pack = try {
@@ -578,9 +578,7 @@ abstract class KeyframeCore {
 			session.captureFailed = true
 			null
 		} ?: return
-		val world = CompletableFuture.supplyAsync(pack)
-		session.packing = world
-		val checkpoint = Checkpoint(session.tick, world, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
+		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync(pack), LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
 		if (session.checkpoints.size > MAX_CHECKPOINTS) session.checkpoints.removeAll(session.checkpoints.filterIndexed { i, _ -> i % 2 == 1 }.toSet())
@@ -829,7 +827,6 @@ abstract class KeyframeCore {
 		var worldChanged = false
 		var captureFailed = false
 		val checkpoints = ArrayList<Checkpoint>()
-		var packing: CompletableFuture<CapturedWorld>? = null
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()
 		var carried = LinkedHashMap<String, ReplayRecord>()

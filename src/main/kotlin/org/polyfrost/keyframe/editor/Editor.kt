@@ -114,7 +114,7 @@ object Editor {
 	var away = false
 		private set
 	private var previewFile: Path? = null
-	private val previewScans = HashSet<Path>()
+	private var scanningPreview = false
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
@@ -460,10 +460,11 @@ object Editor {
 	}
 
 	private fun scanForPreview(file: Path) {
-		if (!previewScans.add(file)) return
+		if (scanningPreview) return
+		scanningPreview = true
 		val protocol = protocol()
 		thread(name = "Keyframe Preview Scan", isDaemon = true) {
-			scan(file, protocol) { previewScans.remove(file) }
+			scan(file, protocol) { scanningPreview = false }
 		}
 	}
 
@@ -930,7 +931,9 @@ object Editor {
 
 	private fun keepsFile(info: RecordingInfo): Boolean {
 		val clip = info.clip ?: return false
-		return scans[info.path]?.clips.orEmpty().any { it.start !in clip.start..clip.end }
+		val file = scans[info.path] ?: return false
+		// a failed scan says nothing about the other clips in the file
+		return !file.playable || file.clips.any { it.start !in clip.start..clip.end }
 	}
 
 	fun clipsUsing(infos: List<RecordingInfo>): Int {

@@ -28,6 +28,11 @@ import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.OptionWidgets
 import org.polyfrost.oneconfig.api.ui.v1.keybind.KeybindHelper
 import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
+import org.polyfrost.oneconfig.internal.ui.sound.UiSoundEvent
+import org.polyfrost.oneconfig.internal.ui.sound.UiSounds
+import net.minecraft.client.Minecraft
+import net.minecraft.client.resources.sounds.SimpleSoundInstance
+import net.minecraft.sounds.SoundEvents
 
 object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon.svg", "Keyframe", Category.UTILITY) {
 	@MasterToggle
@@ -125,7 +130,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 
 	@Keybind(title = "Toggle recording", description = "Starts or stops recording. Works on the title screen, where it finishes the recording", category = "Recording")
 	var recordKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F9).name("Toggle recording").category("Keyframe").inScreens()
-		.action(unlessTyping(Recorder::toggle)).register()
+		.action(unlessTyping(::toggleRecordingWithSound)).register()
 
 	@Switch(title = "Shadow Replay", description = "Lets you save the last few seconds at any time, even when you are not recording", category = "Shadow Replay")
 	var shadowReplay = true
@@ -260,3 +265,15 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 }
 
 private fun unlessTyping(action: () -> Unit) = Runnable { if (!ScreenReplay.typing) action() }
+
+private fun toggleRecordingWithSound() {
+	val wasRecording = Recorder.recording
+	Recorder.toggle()
+	if (wasRecording != Recorder.recording && !playUiClick()) {
+		val pitch = if (Recorder.recording) 1.2f else 0.8f
+		Minecraft.getInstance().soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, pitch))
+	}
+}
+
+// OneConfig plays the click sound that matches its sound theme and volume. Older OneConfig builds fall back to vanilla.
+private fun playUiClick(): Boolean = runCatching { UiSounds.play(UiSoundEvent.CLICK) }.isSuccess

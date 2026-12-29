@@ -40,6 +40,7 @@ import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.playback.LocalEvents
 import org.polyfrost.keyframe.playback.Puppet
 import org.polyfrost.keyframe.playback.ScreenReplay
+import org.polyfrost.keyframe.playback.WorldCapture
 import org.polyfrost.keyframe.playback.WorldRecord
 import org.polyfrost.keyframe.playback.encodeTransition
 import org.polyfrost.keyframe.playback.packetId
@@ -256,7 +257,7 @@ object Recorder {
 	private fun captureWorld(latest: Map<Int, ByteArray>, tick: Int): (() -> ReplayRecord?)? {
 		// The game drops queued packets once the connection closes, so the world may lack some that are already written.
 		val writer = writer ?: return null
-		if (connection?.isConnected != true) return null
+		val connection = connection?.takeIf { it.isConnected } ?: return null
 		val key = Keyframe.worldKey() ?: return null
 		val pack = Keyframe.captureLive(lastWorld) ?: return null
 		val transition = lastTransition
@@ -268,8 +269,8 @@ object Recorder {
 		return {
 			val world = pack()
 			lastWorld = world
-			// finish() may have dropped the last world while this one was packed
-			if (this.writer !== writer) lastWorld = null
+			// the player may have left this world while it was packed
+			if (this.writer !== writer || this.connection !== connection) lastWorld = null
 			Keyframe.encodeWorld(world)?.let { ReplayRecord(ReplayFile.WORLD, tick, WorldRecord(key, latest, transition, chat, it).encode()) }
 		}
 	}
@@ -439,8 +440,12 @@ object Recorder {
 	private fun forgetWorld() {
 		worldDue = false
 		lastWorld = null
-		//? if >=1.21.1
+		//? if >=1.21.1 {
 		playProtocol = null
+		// the client thread owns this data, but a connection can also close on another thread
+		Minecraft.getInstance().execute(WorldCapture::reset)
+		//?} else
+		//WorldCapture.reset()
 	}
 
 	private fun detach() {

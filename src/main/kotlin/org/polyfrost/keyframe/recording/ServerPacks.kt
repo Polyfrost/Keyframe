@@ -80,7 +80,13 @@ object ServerPacks {
 	}
 
 	internal fun replay(setup: List<ReplayRecord>, tick: Int) {
-		replayed = packsAt(setup, tick).mapNotNull { (id, sha1) ->
+		val packs = try {
+			packsAt(setup, tick)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not read the recorded server resource packs", e)
+			emptyList()
+		}
+		replayed = packs.mapNotNull { (id, sha1) ->
 			directory.resolve("$sha1.zip").takeIf(Files::exists).also { if (it == null) LOGGER.warn("Server resource pack {} is missing", sha1) }?.let { id to it }
 		}
 		push()

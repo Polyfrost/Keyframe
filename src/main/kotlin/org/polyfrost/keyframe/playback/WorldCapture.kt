@@ -344,10 +344,9 @@ object WorldCapture {
 		val mc = Minecraft.getInstance()
 		if (world.titleTime > 0) (mc.gui.hud).titleTime = world.titleTime
 		val connection = mc.connection ?: return
-		val npcs = mc.level?.players()?.filter { it.uuid !in world.players }.orEmpty()
-		if (npcs.isEmpty()) return
-		npcs.forEach { it.skin }
-		connection.handlePlayerInfoRemove(ClientboundPlayerInfoRemovePacket(npcs.map { it.uuid }))
+		mc.level?.players()?.filter { it.uuid !in world.players }?.forEach { it.skin }
+		val gone = connection.onlinePlayerIds.filter { it !in world.players }
+		if (gone.isNotEmpty()) connection.handlePlayerInfoRemove(ClientboundPlayerInfoRemovePacket(gone))
 	}
 
 	//? if <1.21.11 {
@@ -483,11 +482,8 @@ object WorldCapture {
 	internal fun restored(legacy: LegacyWorld) {
 		val mc = Minecraft.getInstance()
 		val handler = mc.connection ?: return
-		val npcs = mc.level?.players?.filterIsInstance<AbstractClientPlayer>()?.filter { it.gameProfile.id !in legacy.world.players }.orEmpty()
-		if (npcs.isEmpty()) return
-		npcs.forEach { it.hasInfo() }
-		val ids = npcs.map { it.gameProfile.id }.toSet()
-		handler.onlinePlayers.removeIf { it.profile.id in ids }
+		mc.level?.players?.filterIsInstance<AbstractClientPlayer>()?.filter { it.gameProfile.id !in legacy.world.players }?.forEach { it.hasInfo() }
+		handler.onlinePlayers.removeIf { it.profile.id !in legacy.world.players }
 	}
 
 	private fun loadable(bytes: ByteArray): ByteArray {

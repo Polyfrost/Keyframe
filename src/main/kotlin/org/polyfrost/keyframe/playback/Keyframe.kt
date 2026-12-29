@@ -53,6 +53,7 @@ import net.minecraft.network.protocol.game.GamePacketTypes
 import net.minecraft.network.protocol.game.GameProtocols
 import net.minecraft.server.ServerLinks
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.flag.FeatureFlags
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
@@ -226,6 +227,7 @@ object Keyframe : KeyframeCore() {
 		scoreboard.objectives.toList().forEach(scoreboard::removeObjective)
 		scoreboard.playerTeams.toList().forEach(scoreboard::removePlayerTeam)
 		player.activeEffectsMap.clear()
+		player.entityData.set(LivingEntity.DATA_EFFECT_PARTICLES, emptyList())
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
 		Minecraft.getInstance().gui.hud.onDisconnected()
 	}
@@ -514,7 +516,7 @@ object Keyframe : KeyframeCore() {
 		val scoreboard = level.scoreboard
 		scoreboard.objectives.toList().forEach(scoreboard::removeObjective)
 		scoreboard.teams.toList().forEach(scoreboard::removePlayerTeam)
-		player.clearStatusEffects()
+		player.activeEffects.map { it.id }.forEach(player::removeStatusEffect)
 		LocalEvents.clearPredictions()
 		val gui = Minecraft.getInstance().gui
 		gui.resetPlayerTabOverlay()

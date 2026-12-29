@@ -32,6 +32,7 @@ accessible field net/minecraft/client/gui/screens/inventory/CreativeModeInventor
 accessible method net/minecraft/client/gui/screens/inventory/CreativeModeInventoryScreen refreshSearchResults ()V
 accessible field net/minecraft/client/gui/components/EditBox responder Ljava/util/function/Consumer;
 accessible field net/minecraft/world/entity/LivingEntity useItemRemaining I
+accessible field net/minecraft/world/entity/LivingEntity DATA_EFFECT_PARTICLES Lnet/minecraft/network/syncher/EntityDataAccessor;
 accessible field net/minecraft/network/PacketDecoder protocolInfo Lnet/minecraft/network/ProtocolInfo;
 accessible field com/mojang/blaze3d/platform/Window guiScaledWidth I
 accessible field com/mojang/blaze3d/platform/Window guiScaledHeight I

@@ -1,5 +1,7 @@
 package org.polyfrost.keyframe.mixin;
 
+//? if >1.8.9
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import net.minecraft.client.Minecraft;
 //? if <26.2
 //import net.minecraft.client.gui.screens.Screen;
@@ -69,6 +71,20 @@ abstract class Mixin_Minecraft_Core {
 	private void keyframe$gatePause(CallbackInfo ci) {
 		if (Keyframe.INSTANCE.getActive()) ci.cancel();
 	}
+
+	//? if >1.8.9 {
+	// The queue also holds the tasks of a running resource reload, which never finishes without them
+	@WrapWithCondition(
+		//? if >=1.21.11 {
+		method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V",
+		//?} else
+		/*method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;Z)V",*/
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;dropAllTasks()V")
+	)
+	private boolean keyframe$keepReloadTasks(Minecraft minecraft) {
+		return !Keyframe.INSTANCE.getLeavingReplay();
+	}
+	//?}
 
 	//? if <26.2 {
 	/*@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, order = 900)

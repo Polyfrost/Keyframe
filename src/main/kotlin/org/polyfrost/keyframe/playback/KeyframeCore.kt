@@ -295,6 +295,9 @@ abstract class KeyframeCore {
 	val active: Boolean
 		get() = session != null
 
+	var leavingReplay = false
+		private set
+
 	private var optionsSaveDeferred = false
 
 	fun deferOptionsSave(): Boolean {
@@ -630,12 +633,21 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		Minecraft.getInstance().disconnect(next, false)
+		leaveReplay(next)
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {
 			optionsSaveDeferred = false
 			Minecraft.getInstance().options.save()
+		}
+	}
+
+	private fun leaveReplay(next: Screen) {
+		leavingReplay = true
+		try {
+			Minecraft.getInstance().disconnect(next, false)
+		} finally {
+			leavingReplay = false
 		}
 	}
 
@@ -757,7 +769,7 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(EditorScreen(), false)
+		leaveReplay(EditorScreen())
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection

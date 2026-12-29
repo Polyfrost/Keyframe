@@ -449,6 +449,8 @@ object Editor {
 		val info = replayScan(file) ?: return scanForPreview(file)
 		pendingFile = null
 		try {
+			// a recording from another version fails to open with a better message
+			if (!info.playable) ReplayReader(file, protocol()).use { throw IOException("The file is damaged") }
 			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds, setup = info.setup)
 			previewFile = file
 		} catch (e: Exception) {
@@ -1167,8 +1169,9 @@ object Editor {
 			RecordingInfo(path, emptyList(), 0, 0, FloatArray(0), emptyList(), emptyList(), false)
 		}
 		Minecraft.getInstance().execute {
+			val current = stamp(path).first()
 			// deleting a clip rewrites the file and updates its scan, which this older one must not undo
-			if (stamp.first() == stamp(path).first()) {
+			if (stamp.first() == current || stamps[path]?.first() != current) {
 				scans[path] = info
 				stamps[path] = stamp
 				Thumbnails.forget(path)

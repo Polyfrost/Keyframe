@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,6 +37,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,35 +67,67 @@ private val TAB_LINE = 2.dp
 private const val WIDE_ASPECT = 16f / 9f
 private val PROJECT_WIDTH = 180.dp
 private const val MAX_PROJECT_NAME = 64
+internal var fullscreenPreview by mutableStateOf(false)
 
 @Composable
 internal fun EditorPages() {
 	val exporting = Editor.exportPage && Editor.clips.isNotEmpty()
 	BoxWithConstraints(Modifier.fillMaxSize()) {
+		val density = LocalDensity.current.density
+		val widthLimit = maxWidth * 0.4f
+		val heightLimit = maxHeight * 0.6f
+		var libraryWidth by remember { mutableStateOf(MIN_RECORDINGS_WIDTH) }
+		var inspectorWidth by remember { mutableStateOf(INSPECTOR_WIDTH) }
+		var timelineHeight by remember { mutableStateOf(TIMELINE_HEIGHT) }
 		val paneWidth = { bottom: Dp, min: Dp ->
 			val stageHeight = maxHeight - BAR_HEIGHT - bottom - 2.dp
 			val frameWidth = stageHeight * WIDE_ASPECT
 			maxOf(min, maxWidth - frameWidth - 1.dp)
 		}
-		val recordingsWidth = paneWidth(TIMELINE_HEIGHT, MIN_RECORDINGS_WIDTH)
 		val videoWidth = paneWidth(BAR_HEIGHT, MIN_VIDEO_WIDTH)
+		if (fullscreenPreview) {
+			Box(Modifier.fillMaxSize()) {
+				PreviewArea(Modifier.fillMaxSize())
+				Box(Modifier.align(Alignment.TopEnd).padding(PANEL_PADDING)) {
+					PanelIcon("close", "Exit fullscreen preview") { fullscreenPreview = false }
+				}
+			}
+			return@BoxWithConstraints
+		}
 		Column(Modifier.fillMaxSize().releasesFocus()) {
 			TopBar(exporting)
 			HorizontalLine()
 			Row(Modifier.fillMaxWidth().weight(1f)) {
-				SlidePane(!exporting, recordingsWidth, Alignment.End) {
+				SlidePane(!exporting, libraryWidth.coerceAtMost(widthLimit), Alignment.End) {
 					Label("Library", Modifier.padding(bottom = PANEL_GAP), size = 15.sp, weight = FontWeight.SemiBold)
 					RecordingList()
 				}
+				if (!exporting) Box(Modifier.width(6.dp).fillMaxHeight().pointerInput(widthLimit) {
+					detectDragGestures { change, drag ->
+						change.consume()
+						libraryWidth = (libraryWidth + (drag.x / density).dp).coerceIn(160.dp, maxOf(160.dp, widthLimit))
+					}
+				})
 				PreviewArea(Modifier.weight(1f).fillMaxHeight())
-				SlidePane(!exporting && inspecting, INSPECTOR_WIDTH, Alignment.Start) { Inspector() }
+				if (!exporting && inspecting) Box(Modifier.width(6.dp).fillMaxHeight().pointerInput(widthLimit) {
+					detectDragGestures { change, drag ->
+						change.consume()
+						inspectorWidth = (inspectorWidth - (drag.x / density).dp).coerceIn(160.dp, maxOf(160.dp, widthLimit))
+					}
+				})
+				SlidePane(!exporting && inspecting, inspectorWidth.coerceAtMost(widthLimit), Alignment.Start) { Inspector() }
 				SlidePane(exporting, videoWidth, Alignment.Start) {
 					VideoSettings(OneConfigTheme.current.sidebarBackground)
 					ExportFooter()
 				}
 			}
-			HorizontalLine()
-			TimelinePane(exporting)
+			if (!exporting) Box(Modifier.fillMaxWidth().height(6.dp).pointerInput(heightLimit) {
+				detectDragGestures { change, drag ->
+					change.consume()
+					timelineHeight = (timelineHeight - (drag.y / density).dp).coerceIn(100.dp, maxOf(100.dp, heightLimit))
+				}
+			}) else HorizontalLine()
+			TimelinePane(exporting, timelineHeight.coerceAtMost(heightLimit))
 		}
 	}
 }
@@ -113,6 +148,7 @@ private fun TopBar(exporting: Boolean) {
 		Spacer(Modifier.width(16.dp))
 		ProjectPicker()
 		Spacer(Modifier.weight(1f))
+		PanelIcon("eye", "Play fullscreen preview", hasClips) { fullscreenPreview = true; if (!Editor.playing) Editor.togglePlaying() }
 		PanelIcon("folder", "Open the Keyframe folder") { Editor.openFolder() }
 		PanelIcon("keyboard", "Keyboard shortcuts (?)") { Editor.shortcuts = true }
 		PanelIcon("settings", "Mods") { Editor.openElsewhere { OneConfigUI.open("oneconfig:mods") } }
@@ -180,8 +216,8 @@ private fun SlidePane(open: Boolean, width: Dp, edge: Alignment.Horizontal, cont
 }
 
 @Composable
-private fun TimelinePane(exporting: Boolean) {
-	val height by animateDpAsState(if (exporting) BAR_HEIGHT else TIMELINE_HEIGHT, panelMotion(Dp.VisibilityThreshold))
+private fun TimelinePane(exporting: Boolean, timelineHeight: Dp) {
+	val height by animateDpAsState(if (exporting) BAR_HEIGHT else timelineHeight, panelMotion(Dp.VisibilityThreshold))
 	val tools by animateFloatAsState(if (exporting) 0f else 1f, tween(FADE_MILLIS))
 	Column(
 		Modifier.fillMaxWidth()
@@ -212,7 +248,7 @@ private fun TimelinePane(exporting: Boolean) {
 			TimelineTrack(
 				Modifier.fillMaxWidth()
 					.wrapContentHeight(Alignment.Top, unbounded = true)
-					.height(TRACK_HEIGHT),
+					.height(maxOf(TRACK_HEIGHT, height - BAR_HEIGHT)),
 			)
 		}
 	}

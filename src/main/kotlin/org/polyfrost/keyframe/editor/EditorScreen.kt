@@ -290,6 +290,10 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 	*///?}
 
 	override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
+		if (fullscreenPreview && key == InputConstants.KEY_ESCAPE) {
+			fullscreenPreview = false
+			return true
+		}
 		//? if <1.21.1
 		/*if (typed(Keyboard.getEventCharacter().code)) return true*/
 		//? if >=26.3

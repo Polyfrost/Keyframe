@@ -583,7 +583,10 @@ object LocalEvents {
 		Minecraft.getInstance().level?.setBlockStateFromPacket(BlockPos.fromLong(pos), state)
 	}
 
-	fun clearPredictions() = pending.clear()
+	fun clearPredictions() {
+		pending.clear()
+		pendingWorld = null
+	}
 
 	private fun write(event: LocalEvent) = Recorder.writeEvent(encodeEvent(event))
 

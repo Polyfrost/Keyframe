@@ -255,7 +255,8 @@ object Recorder {
 
 	private fun captureWorld(latest: Map<Int, ByteArray>, tick: Int): (() -> ReplayRecord?)? {
 		// The game drops queued packets once the connection closes, so the world may lack some that are already written.
-		if (writer == null || connection?.isConnected != true) return null
+		val writer = writer ?: return null
+		if (connection?.isConnected != true) return null
 		val key = Keyframe.worldKey() ?: return null
 		val pack = Keyframe.captureLive(lastWorld) ?: return null
 		val transition = lastTransition
@@ -267,6 +268,8 @@ object Recorder {
 		return {
 			val world = pack()
 			lastWorld = world
+			// finish() may have dropped the last world while this one was packed
+			if (this.writer !== writer) lastWorld = null
 			Keyframe.encodeWorld(world)?.let { ReplayRecord(ReplayFile.WORLD, tick, WorldRecord(key, latest, transition, chat, it).encode()) }
 		}
 	}
@@ -433,10 +436,17 @@ object Recorder {
 		if (recording && KeyframeConfig.recordMainMenu) detach() else finish(wait = false)
 	}
 
+	private fun forgetWorld() {
+		worldDue = false
+		lastWorld = null
+		//? if >=1.21.1
+		playProtocol = null
+	}
+
 	private fun detach() {
 		writeHeldClips()
 		connection = null
-		worldDue = false
+		forgetWorld()
 		lastWorldTick = currentTick
 		Puppet.resetSampling()
 		screenStates.reset()
@@ -461,7 +471,7 @@ object Recorder {
 		screenStates.reset()
 		Channels.resetWritten()
 		LocalEvents.forgetLoops()
-		worldDue = false
+		forgetWorld()
 		pendingWorld?.complete(null)
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }

@@ -95,6 +95,7 @@ import net.minecraft.world.scores.DisplaySlot
 import org.polyfrost.keyframe.recording.Recorder
 import java.util.EnumSet
 import java.util.Optional
+import java.util.function.IntPredicate
 
 object WorldCapture {
 	private val spawnData = Int2IntOpenHashMap()
@@ -152,6 +153,7 @@ object WorldCapture {
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.UUID
+import java.util.function.IntPredicate
 
 private const val PLAYER_INFO_ADD = 0
 private const val PLAYER_INFO_REMOVE = 4
@@ -172,6 +174,7 @@ internal class LegacyWorld(
 
 object WorldCapture {
 	private val spawns = Int2ObjectOpenHashMap<ByteArray>()
+	private val recentSpawns = IntOpenHashSet()
 	private val playerInfoId by lazy { NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, PlayerInfoS2CPacket()) }
 	private val chunkId by lazy { NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, WorldChunkS2CPacket()) }
 	private val chunksId by lazy { NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, WorldChunksS2CPacket()) }
@@ -180,7 +183,10 @@ object WorldCapture {
 		val buffer = PacketByteBuf(Unpooled.wrappedBuffer(payload))
 		buffer.readVarInt()
 		val id = buffer.readVarInt()
-		synchronized(this) { spawns.put(id, payload) }
+		synchronized(this) {
+			spawns.put(id, payload)
+			recentSpawns.add(id)
+		}
 	}
 
 	private val maps = IntOpenHashSet()
@@ -195,6 +201,7 @@ object WorldCapture {
 	@Synchronized
 	fun reset() {
 		spawns.clear()
+		recentSpawns.clear()
 		maps.clear()
 	}
 
@@ -312,6 +319,8 @@ object WorldCapture {
 			hud.subtitle?.let { add(ClientboundSetSubtitleTextPacket(it)) }
 			hud.title?.let { add(ClientboundSetTitleTextPacket(it)) }
 		}
+		// entities that left would otherwise pile up for as long as the game records
+		spawnData.keys.removeIf(IntPredicate { level.getEntity(it) == null })
 		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime) }
 	}
 
@@ -427,6 +436,9 @@ object WorldCapture {
 		val bossTimer = BossBar.timer
 		val bossName = BossBar.name
 		val bossSky = BossBar.modifiesSkyColor
+		// entities that left would otherwise pile up for as long as the game records, but recent ones may still wait to be added
+		spawns.keys.removeIf(IntPredicate { it !in recentSpawns && level.getEntity(it) == null })
+		recentSpawns.clear()
 		return { LegacyWorld(SavedWorld(ids, packChunks(chunks, previous) { encode(it) }, frames), bossHealth, bossTimer, bossName, bossSky, titles) }
 	}
 

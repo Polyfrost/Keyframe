@@ -111,7 +111,7 @@ object EditorExport {
 	private fun abort(job: Job) {
 		this.job = null
 		if (!failedWithLog(job)) clean(job)
-		Editor.open()
+		Editor.reopen()
 	}
 
 	private fun finish(job: Job) {
@@ -134,7 +134,7 @@ object EditorExport {
 				} else {
 					Notifications.error("Keyframe", hideHome("Could not join the parts: ${failure.lines().last().take(200)}. They are in ${job.parts}"))
 				}
-				Editor.open()
+				Editor.reopen()
 			}
 		}
 	}

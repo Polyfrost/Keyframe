@@ -125,6 +125,7 @@ object Editor {
 	private var quietTicks = 0
 	private val unreachable = HashSet<Pair<Path, Int>>()
 	private var projectLoaded = false
+	private var persisted = false
 
 	var frozen = false
 		private set
@@ -239,16 +240,30 @@ object Editor {
 	private val prefsFile: Path
 		get() = Minecraft.getInstance().gameDirectory.toPath().resolve("keyframe/editor.json")
 
-	fun open() {
+	fun open() = open(fresh = true)
+
+	// Returning from an export keeps the project that was just exported.
+	fun reopen() = open(fresh = false)
+
+	private fun open(fresh: Boolean) {
 		Recorder.finish()
 		leaveWorld()
 		opened = true
 		load()
-		scanLibrary()
+		if (fresh) newCleanProject()
+		if (fresh) scanLibrary()
 		probeEncoders()
 		Minecraft.getInstance().gui.setScreen(EditorScreen())
 		seek(playhead)
 	}
+
+	private fun newCleanProject() {
+		projects = listProjects()
+		resetProject(freshProjectName(), Project(), false)
+	}
+
+	private fun freshProjectName() =
+		generateSequence(1) { it + 1 }.map { if (it == 1) DEFAULT_PROJECT else "$DEFAULT_PROJECT $it" }.first { n -> projects.none { it.equals(n, ignoreCase = true) } }
 
 	fun open(recording: Path) {
 		open()
@@ -300,6 +315,7 @@ object Editor {
 			Notifications.error("Keyframe", hideHome(problem))
 			return
 		}
+		persist()
 		leave()
 		if (Keyframe.active) Keyframe.stop(EditorScreen())
 	}
@@ -852,7 +868,14 @@ object Editor {
 	private fun afterEdit() {
 		canUndo = history.canUndo
 		canRedo = history.canRedo
+		if (persisted) save(projectFile, project)
+	}
+
+	private fun persist() {
+		persisted = true
 		save(projectFile, project)
+		projects = listProjects()
+		savePrefs()
 	}
 
 	private fun save(file: Path, value: Any) {
@@ -988,36 +1011,38 @@ object Editor {
 
 	fun openProject(name: String) {
 		if (name == projectName) return
-		switchProject(name, readProject(projectFileOf(name)))
+		resetProject(name, readProject(projectFileOf(name)), true)
 	}
 
 	fun newProject() {
-		val name = generateSequence(1) { it + 1 }.map { if (it == 1) DEFAULT_PROJECT else "$DEFAULT_PROJECT $it" }.first { n -> projects.none { it.equals(n, ignoreCase = true) } }
-		switchProject(name, Project())
+		projects = listProjects()
+		resetProject(freshProjectName(), Project(), false)
 	}
 
 	fun renameProject(name: String) {
 		val clean = name.filterNot { it in NAME_UNSAFE || it.isISOControl() }.trim().trimEnd('.')
-		if (clean.isEmpty() || clean == projectName) return
+		if (clean.isEmpty()) return
+		if (clean == projectName) {
+			if (!persisted) persist()
+			return
+		}
 		if (nameTaken(clean)) {
 			Notifications.info("Keyframe", "There's already a project called $clean")
 			return
 		}
 		try {
 			Files.createDirectories(projectsDir)
-			if (projectFile.exists()) Files.move(projectFile, projectFileOf(clean))
+			if (persisted && projectFile.exists()) Files.move(projectFile, projectFileOf(clean))
 		} catch (e: IOException) {
 			LOGGER.warn("Could not rename {}", projectFile, e)
 			Notifications.error("Keyframe", hideHome("Could not rename the project: ${e.message}"))
 			return
 		}
 		projectName = clean
-		afterEdit()
-		projects = listProjects()
-		savePrefs()
+		persist()
 	}
 
-	private fun switchProject(name: String, next: Project) {
+	private fun resetProject(name: String, next: Project, saved: Boolean) {
 		stop()
 		menu = null
 		selected = null
@@ -1026,7 +1051,10 @@ object Editor {
 		history.clear()
 		projectName = name
 		project = next
-		afterEdit()
+		persisted = saved
+		canUndo = false
+		canRedo = false
+		marked = emptySet()
 		projects = listProjects()
 		savePrefs()
 		seek(0)
@@ -1081,13 +1109,14 @@ object Editor {
 		exportWidth = KeyframeConfig.width
 		exportHeight = KeyframeConfig.height
 		exportFps = KeyframeConfig.frameRate
-		val last = loadPrefs()
+		loadPrefs()
 		if (projectLoaded) return
 		projectLoaded = true
 		migrateOldEdit()
 		projects = listProjects()
-		projectName = last?.takeIf { it in projects } ?: projects.firstOrNull() ?: DEFAULT_PROJECT
-		project = readProject(projectFile)
+		projectName = freshProjectName()
+		project = Project()
+		persisted = false
 	}
 
 	fun savedName(recording: Path): String? =
@@ -1164,6 +1193,8 @@ object Editor {
 	}
 
 	private fun cachedScan(path: Path) = scans[path]?.takeIf { stamps[path] == stamp(path) }
+
+
 
 	private fun libraryOf(found: List<Path>) = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 		.sortedWith(compareBy(nullsLast(reverseOrder())) { it.recordedAt })

@@ -136,7 +136,7 @@ private fun ProjectPicker() {
 			}
 		}
 		PanelIcon("text-input", "Rename this project") { renaming = true }
-		PanelIcon("plus", "New project. Your current one stays saved") { Editor.newProject() }
+		PanelIcon("plus", "New project. Name it or export it to keep it") { Editor.newProject() }
 	}
 }
 

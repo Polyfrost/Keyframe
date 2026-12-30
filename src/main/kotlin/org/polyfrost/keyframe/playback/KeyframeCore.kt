@@ -658,7 +658,6 @@ abstract class KeyframeCore {
 		ScreenReplay.flush()
 
 		if (session.tick < session.rollTo) {
-			if (session.scrubbing) scaleTicks(session, session.clipSpeed)
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)

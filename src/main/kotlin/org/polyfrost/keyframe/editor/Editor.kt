@@ -75,7 +75,6 @@ internal const val MAX_ZOOM = 64f
 private const val TITLE_TICKS = 3 * TICKS_PER_SECOND
 private const val SWEEP_DELAY_TICKS = 2 * TICKS_PER_SECOND
 private const val STUCK_TICKS = 10 * TICKS_PER_SECOND
-private const val SLOW_SCRUB_TICKS = 5
 
 private const val MENU_SOUND_TICKS = 3
 
@@ -119,9 +118,6 @@ object Editor {
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
 	private var scrubbing = false
-	private var scrubReleased = false
-	private var scrubShown = 0
-	private var scrubStepAge = 0
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
 	private var detour: Pair<Path, Int>? = null
@@ -367,7 +363,7 @@ object Editor {
 		}
 		Keyframe.playing = playing && !scrubbing
 		Keyframe.speed = speed
-		Keyframe.clipSpeed = clips.getOrNull(playingIndex)?.speed?.let { if (scrubbing) maxOf(it, 1f) else it } ?: 1f
+		Keyframe.clipSpeed = clips.getOrNull(playingIndex)?.speed ?: 1f
 		Voice.volumes = clips.getOrNull(playingIndex)?.volumes.orEmpty()
 		val cameraClip = clips.getOrNull(playingIndex)?.takeIf { detour == null }
 		FreeCamera.load(if (cameraClip == null) emptyList() else linkedCamera(clips, playingIndex), cameraClip?.cameraEase ?: CameraEase.SMOOTH)
@@ -412,7 +408,6 @@ object Editor {
 	private fun leaveDetour() {
 		detour = null
 		val (index, file, tick) = target() ?: return release()
-		scrubShown = playhead
 		playingIndex = index
 		show(file, tick)
 	}
@@ -423,18 +418,11 @@ object Editor {
 	}
 
 	fun followScrub() {
-		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing) return
-		scrubStepAge++
-		if (!Keyframe.settled) return
-		val goal = target()
-		if (scrubReleased && (scrubShown == playhead || goal?.second != previewFile)) return seek(playhead)
-		if (goal == null || goal.second != previewFile) return
-		var next = if (scrubStepAge > SLOW_SCRUB_TICKS) playhead else scrubStep(scrubShown, playhead)
-		val (index, _, tick) = target(next)?.takeIf { it.second == previewFile && it.third >= Keyframe.tick } ?: goal.also { next = playhead }
-		if (tick < Keyframe.tick && !Keyframe.held) return
-		scrubStepAge = 0
-		scrubShown = next
+		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing || !Keyframe.settled) return
+		val (index, file, tick) = target() ?: return
+		if (file != previewFile) return
 		playingIndex = index
+		if (tick < Keyframe.tick && !Keyframe.held) return
 		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
@@ -518,29 +506,17 @@ object Editor {
 		zoom = Math.clamp(zoom * factor, 1f, MAX_ZOOM)
 	}
 
-	fun startScrub(time: Int) {
+	fun scrub(time: Int) {
 		scrubbing = true
-		scrubReleased = false
 		movePlayhead(time)
-		scrubShown = playhead
-		scrubStepAge = 0
-	}
-
-	fun scrub(time: Int) = if (scrubbing) movePlayhead(time) else startScrub(time)
-
-	fun endScrub(time: Int) {
-		movePlayhead(time)
-		scrubReleased = true
-		val goal = target()
-		if (!scrubbing || scrubShown >= playhead || pendingFile != null || goal == null || goal.second != previewFile || goal.third < Keyframe.tick) seek(playhead)
 	}
 
 	private fun movePlayhead(time: Int) {
 		playhead = Math.clamp(time.toLong(), 0, total)
 	}
 
-	private fun target(time: Int = playhead): Triple<Int, Path, Int>? {
-		val (index, offset) = locate(clips, time) ?: return null
+	private fun target(): Triple<Int, Path, Int>? {
+		val (index, offset) = locate(clips, playhead) ?: return null
 		val clip = clips[index]
 		return Triple(index, Recorder.replayFile(clip.file), clip.sourceTick(offset).coerceAtMost(clip.lastPlayable))
 	}

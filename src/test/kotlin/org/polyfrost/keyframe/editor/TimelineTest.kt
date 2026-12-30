@@ -209,21 +209,6 @@ class TimelineTest {
 	}
 
 	@Test
-	fun scrubbingShowsFramesOnTheWayToTheCursor() {
-		fun path(from: Int, to: Int) = generateSequence(from) { if (it == to) null else scrubStep(it, to) }.toList()
-		assertEquals(listOf(7), path(7, 7))
-		assertEquals((0..5).toList(), path(0, 5))
-		for (gap in listOf(1, 40, 600, 12000)) {
-			val forward = path(0, gap)
-			assertTrue(forward.zipWithNext().all { (x, y) -> y in (x + 1)..gap }, "$gap")
-			assertTrue(forward.size <= 30, "$gap takes ${forward.size} steps")
-			assertEquals(listOf(gap, 0), path(gap, 0))
-		}
-		assertTrue(path(0, 100).size > 10)
-		assertTrue(12000 - scrubStep(0, 12000) <= 600)
-	}
-
-	@Test
 	fun forgettingARecordingClearsItFromUndoAndRedo() {
 		val history = History()
 		history.push(Project(listOf(a, b)))

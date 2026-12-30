@@ -720,6 +720,7 @@ abstract class KeyframeCore {
 
 		if (session.tick < session.rollTo) {
 			session.expectWorld()
+			freeze(session, false)
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)

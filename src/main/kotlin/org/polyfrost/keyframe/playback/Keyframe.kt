@@ -18,7 +18,8 @@ import io.netty.handler.flow.FlowControlHandler
 import io.netty.util.ReferenceCountUtil
 import net.minecraft.client.Minecraft
 //? if 1.8.9 {
-/*import net.minecraft.client.world.chunk.ClientChunkCache
+/*import net.minecraft.client.gui.BossBar
+import net.minecraft.client.world.chunk.ClientChunkCache
 import net.minecraft.client.player.LocalPlayer
 *///?}
 import net.minecraft.client.multiplayer.ClientLevel
@@ -181,7 +182,10 @@ object Keyframe : KeyframeCore() {
 		saved.chunks.values.map(SavedChunk::inflate) + saved.frames to SavedWorld(saved.players, emptyMap(), emptyList(), saved.titleTime)
 	}
 
-	override fun started() = WorldCapture.reset()
+	override fun started() {
+		WorldCapture.reset()
+		clearHud()
+	}
 
 	//? if >=1.21.11 {
 	override val hidesLoadingScreen = true
@@ -229,7 +233,19 @@ object Keyframe : KeyframeCore() {
 		player.activeEffectsMap.clear()
 		resetSyncedData(player)
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
-		Minecraft.getInstance().gui.hud.onDisconnected()
+		//? if >=1.21.11
+		Minecraft.getInstance().connection?.waypointManager?.let { waypoints -> waypoints.forEachWaypoint(player, waypoints::untrackWaypoint) }
+		clearHud()
+	}
+
+	private fun clearHud() {
+		val hud = Minecraft.getInstance().gui.hud
+		hud.onDisconnected()
+		//? if <1.21.11 {
+		/*hud.clear()
+		hud.resetTitleTimes()
+		*///?}
+		hud.overlayMessageTime = 0
 	}
 
 	private fun resetSyncedData(player: LocalPlayer) {
@@ -478,11 +494,6 @@ object Keyframe : KeyframeCore() {
 
 	override fun seedWorld(world: CapturedWorld) = WorldCapture.seed(world as LegacyWorld)
 
-	override fun seeded(world: CapturedWorld) {
-		WorldCapture.applyHud(world as LegacyWorld)
-		restored(world)
-	}
-
 	override fun observeRecorded(payload: ByteArray, id: Int) {
 		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
 		if (mapPlay[id]) WorldCapture.onMap(payload)
@@ -527,10 +538,24 @@ object Keyframe : KeyframeCore() {
 		scoreboard.objectives.toList().forEach(scoreboard::removeObjective)
 		scoreboard.teams.toList().forEach(scoreboard::removePlayerTeam)
 		player.activeEffects.map { it.id }.forEach(player::removeStatusEffect)
+		resetSyncedData(player)
 		LocalEvents.clearPredictions()
 		val gui = Minecraft.getInstance().gui
 		gui.resetPlayerTabOverlay()
 		gui.chat.clearMessages()
+		clearHud()
+	}
+
+	// flags, air, potion particles, arrows, absorption and score
+	private fun resetSyncedData(player: LocalPlayer) {
+		val data = player.syncedData
+		data.update(0, 0.toByte())
+		data.update(1, 300.toShort())
+		data.update(7, 0)
+		data.update(8, 0.toByte())
+		data.update(9, 0.toByte())
+		data.update(17, 0f)
+		data.update(18, 0)
 	}
 
 	var tickScale = 1f
@@ -544,6 +569,15 @@ object Keyframe : KeyframeCore() {
 		WorldCapture.reset()
 		ArgentumCompat.forceUnbatchedFont(true)
 		Minecraft.getInstance().gui.chat.clearMessages()
+		clearHud()
+	}
+
+	private fun clearHud() {
+		BossBar.name = null
+		BossBar.timer = 0
+		val gui = Minecraft.getInstance().gui
+		gui.setTitles(null, null, -1, -1, -1)
+		gui.overlayMessageCooldown = 0
 	}
 
 	override fun stopped() {

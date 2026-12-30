@@ -53,6 +53,8 @@ import net.minecraft.network.protocol.game.ClientboundSetScorePacket
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket
+//? if >=1.21.11
+import net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket
 import net.minecraft.world.entity.EquipmentSlot
@@ -305,6 +307,8 @@ object WorldCapture {
 		for (event in (mc.gui.hud.bossOverlay).events.values) {
 			add(ClientboundBossEventPacket.createAddPacket(event))
 		}
+		//? if >=1.21.11
+		connection.waypointManager.forEachWaypoint(player) { add(ClientboundTrackedWaypointPacket(ClientboundTrackedWaypointPacket.Operation.TRACK, it)) }
 		val hud = mc.gui.hud
 		val titleTime = hud.titleTime
 		if (titleTime > 0) {
@@ -454,7 +458,6 @@ object WorldCapture {
 		}
 		for ((pos, saved) in world.chunks) if (pos !in loaded) frames += loadable(saved.inflate())
 		frames += world.frames
-		applyHud(legacy)
 		return frames
 	}
 
@@ -463,7 +466,7 @@ object WorldCapture {
 			LegacyWorld(SavedWorld(world.players, emptyMap(), emptyList()), bossHealth, bossTimer, bossName, bossSky, titles)
 	}
 
-	internal fun applyHud(legacy: LegacyWorld) {
+	private fun applyHud(legacy: LegacyWorld) {
 		BossBar.health = legacy.bossHealth
 		BossBar.timer = legacy.bossTimer
 		BossBar.name = legacy.bossName
@@ -480,6 +483,7 @@ object WorldCapture {
 	}
 
 	internal fun restored(legacy: LegacyWorld) {
+		applyHud(legacy)
 		val mc = Minecraft.getInstance()
 		val handler = mc.connection ?: return
 		mc.level?.players?.filterIsInstance<AbstractClientPlayer>()?.filter { it.gameProfile.id !in legacy.world.players }?.forEach { it.hasInfo() }

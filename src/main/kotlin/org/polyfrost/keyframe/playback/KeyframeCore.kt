@@ -407,10 +407,10 @@ abstract class KeyframeCore {
 		Puppet.begin(sideReader(session))
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
+		started()
 		skipToOrigin(session)
 		ServerPacks.replay(file, protocol, clip.start)
 		ConfigReplay.begin(file, protocol)
-		started()
 	}
 
 	fun moveTo(tick: Int): Boolean {

@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The editor's "Video settings" button is now an "Options" button.
+- Recording costs a little less on every frame.
+- Opening, exporting and skipping around long recordings in the editor is much faster.
+- Playing back a recording in the editor stutters less every 10 seconds.
 - Dragging forward along the editor timeline now shows the footage under the cursor as you drag, instead of freezing until you slow down.
 
 ### Fixed
@@ -33,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
+- Memory use no longer keeps growing the longer you play with Keyframe on.
+- Leaving a world or closing the editor now frees the memory Keyframe used for it.
 - Closing a replay while resource packs are loading no longer leaves the loading screen stuck.
 - BetterF3 now shows in the editor preview when it was open in the recording. On 1.21.1 and 1.8.9, so does the normal F3 screen.
 - When a replay fails, the editor stays open and tells you, instead of showing a disconnect screen and opening again when you join a server.

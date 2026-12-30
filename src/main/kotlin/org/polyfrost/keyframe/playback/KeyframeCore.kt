@@ -46,6 +46,7 @@ import org.polyfrost.keyframe.recording.ReplayHeader
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
 import org.polyfrost.keyframe.recording.ServerPacks
+import org.polyfrost.keyframe.recording.readSetup
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Path
@@ -55,6 +56,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.BitSet
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.zip.Adler32
 import java.util.zip.CRC32
 import java.util.zip.Deflater
@@ -192,7 +194,7 @@ internal class WorldRecord(val key: String, val latest: Map<Int, ByteArray>, val
 
 internal class Checkpoint(
 	val tick: Int,
-	val world: CapturedWorld,
+	val world: CompletableFuture<CapturedWorld>,
 	val latest: Map<Int, ByteArray>,
 	val carried: Map<String, ReplayRecord>,
 	val slots: Map<Int, ByteArray>,
@@ -247,7 +249,7 @@ abstract class KeyframeCore {
 
 	protected open fun onChatLine(payload: ByteArray) {}
 
-	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = null
+	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = null
 
 	internal open fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = null
 
@@ -402,12 +404,14 @@ abstract class KeyframeCore {
 		preview: Boolean = false,
 		entries: List<Int> = emptyList(),
 		worlds: List<Int> = emptyList(),
+		setup: List<ReplayRecord>? = null,
 	) {
 		val mc = Minecraft.getInstance()
 		check(session == null && mc.level == null) { "Keyframe starts only from outside a world" }
 		Recorder.finish()
 		val protocol = SharedConstants.getCurrentVersion().protocolVersion()
 		val clip = range ?: ReplayReader(file, protocol).use { it.lastClip() } ?: error("$file has no recorded clip")
+		val setupRecords = setup ?: readSetup(file, protocol)
 		if (export?.audio == true) AudioCapture.arm()
 		val reader = ReplayReader(file, protocol)
 		val (channel, connection) = openChannel(reader.header)
@@ -420,8 +424,8 @@ abstract class KeyframeCore {
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
 		skipToOrigin(session)
-		ServerPacks.replay(file, protocol, clip.start)
-		ConfigReplay.begin(file, protocol)
+		ServerPacks.replay(setupRecords, clip.start)
+		ConfigReplay.begin(setupRecords)
 		started()
 	}
 
@@ -475,7 +479,7 @@ abstract class KeyframeCore {
 		val player = mc.player ?: return false
 		if (!session.preview || !loaded) return false
 		val frames = try {
-			restoreWorld(session.channel, checkpoint.world)
+			restoreWorld(session.channel, checkpoint.world.join())
 		} catch (e: Exception) {
 			logger.warn("Could not restore checkpoint at tick {}", checkpoint.tick, e)
 			null
@@ -491,7 +495,7 @@ abstract class KeyframeCore {
 		clearWorld(level, player)
 		session.latest.values.forEach(::feedFrame)
 		frames.forEach(::feedFrame)
-		restored(checkpoint.world)
+		restored(checkpoint.world.join())
 		checkpoint.chat?.let(::onChatHistory)
 		for (key in listOf("transition", "state")) checkpoint.carried[key]?.let { carry(session, it) }
 		checkpoint.carried.filterKeys { it.startsWith("channel:") }.values.forEach { carry(session, it) }
@@ -576,17 +580,21 @@ abstract class KeyframeCore {
 	}
 
 	private fun checkpoint(session: Session) {
-		if (session.captureFailed || !loaded) return
+		if (session.checkpoints.removeAll { it.world.isCompletedExceptionally }) session.captureFailed = true
+		// One at a time, as each one holds every loaded chunk uncompressed until it is packed.
+		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
-		val world = try {
-			captureWorld(session.channel, previous?.world)
+		val pack = try {
+			captureWorld(session.channel, previous?.world?.join())
 		} catch (e: Exception) {
 			logger.warn("Could not capture a checkpoint at tick {}, rewinds will replay from the session start", session.tick, e)
 			session.captureFailed = true
 			null
 		} ?: return
-		val checkpoint = Checkpoint(session.tick, world, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
+		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync(pack).whenComplete { _, e ->
+			e?.let { logger.warn("Could not pack a checkpoint at tick {}", session.tick, it) }
+		}, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
 		if (session.checkpoints.size > MAX_CHECKPOINTS) session.checkpoints.removeAll(session.checkpoints.filterIndexed { i, _ -> i % 2 == 1 }.toSet())

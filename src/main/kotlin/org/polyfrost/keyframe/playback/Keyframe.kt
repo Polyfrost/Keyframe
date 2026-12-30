@@ -172,7 +172,7 @@ object Keyframe : KeyframeCore() {
 		)
 	}
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(channel, previous as SavedWorld?)
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(channel, previous as SavedWorld?)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = WorldCapture.restore(channel, world as SavedWorld)
 
@@ -251,6 +251,7 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
+		WorldCapture.reset()
 		Minecraft.getInstance().clearDownloadedResourcePacks()
 		Minecraft.getInstance().gui.hud.chat.clearMessages(true)
 		//? if >=1.21.11
@@ -471,7 +472,7 @@ object Keyframe : KeyframeCore() {
 	override val positionPlay by lazy { playIds { it is PlayerMoveS2CPacket } }
 	private var keepChunks = false
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)?.invoke()
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }
@@ -515,8 +516,7 @@ object Keyframe : KeyframeCore() {
 		val frame = PacketByteBuf(Unpooled.wrappedBuffer(payload))
 		val id = frame.readVarInt()
 		if (skips(id)) return null
-		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
-		if (mapPlay[id]) WorldCapture.onMap(payload)
+		if (previewing) observeRecorded(payload, id)
 		val packet = NetworkProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, id) ?: error("Unknown packet $id")
 		packet.read(frame)
 		return packet
@@ -558,6 +558,8 @@ object Keyframe : KeyframeCore() {
 
 	override fun stopped() {
 		tickScale = 1f
+		LocalEvents.clearPredictions()
+		WorldCapture.reset()
 		ArgentumCompat.forceUnbatchedFont(false)
 		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()

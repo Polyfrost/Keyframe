@@ -177,23 +177,23 @@ object Thumbnails {
 		lists.keys.removeIf { it.first == file }
 	}
 
-	internal fun offer(texture: GpuTexture) {
+	internal fun offer(texture: GpuTexture, terrainSteady: Boolean) {
 		pending?.let(::collect)
 		if (!working || busy || packs != selectedPacks() || !Keyframe.previewing || !Keyframe.settled || FreeCamera.current != null) return
 		val file = Keyframe.file ?: return
 		val list = lists[file to packs] ?: return
 		val tick = Keyframe.tick
-		if (thumbnailAt(list, tick) != null || !Export.ready()) return
+		if (thumbnailAt(list, tick) != null || !terrainSteady || !Export.ready()) return
 		start(texture, file, tick, packs)
 	}
 
-	internal fun offerRecording(texture: GpuTexture) {
+	internal fun offerRecording(texture: GpuTexture, terrainSteady: Boolean) {
 		pending?.let(::collect)
 		val file = Recorder.file ?: return
 		val tick = Recorder.currentTick
 		if (!working || busy || Keyframe.active || Minecraft.getInstance().level == null) return
 		lastRecorded?.let { (lastFile, lastTick) -> if (lastFile == file && tick - lastTick in 0 until THUMBNAIL_TICKS) return }
-		if (!Export.ready()) return
+		if (!terrainSteady || !Export.ready()) return
 		lastRecorded = file to tick
 		start(texture, file, tick, selectedPacks())
 	}

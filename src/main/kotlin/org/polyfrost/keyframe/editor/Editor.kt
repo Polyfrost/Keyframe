@@ -121,7 +121,8 @@ object Editor {
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
-	private var scrubbing = false
+	var scrubbing = false
+		private set
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
 	private var detour: Pair<Path, Int>? = null
@@ -216,6 +217,8 @@ object Editor {
 	var reversing by mutableStateOf(false)
 		private set
 	var waiting by mutableStateOf(false)
+		private set
+	var building by mutableStateOf(false)
 		private set
 	var live by mutableStateOf(false)
 		private set
@@ -346,6 +349,7 @@ object Editor {
 		syncFlying()
 		flySpeed = FreeCamera.speed.toFloat()
 		waiting = !frozen && (pendingFile != null || (Keyframe.previewing && !Keyframe.settled && !scrubbing))
+		building = !frozen && !waiting && !scrubbing && Keyframe.terrainWait?.active == true
 		live = Keyframe.previewing || frozen
 	}
 
@@ -396,12 +400,13 @@ object Editor {
 		if (FreeCamera.fly != null) return run { quietTicks = 0 }
 		if (quietTicks < SWEEP_DELAY_TICKS) return run { quietTicks++ }
 		if (!Thumbnails.working) return
+		if (detour != null && !PreviewTexture.filled) return leaveDetour()
 		val next = nextMissing() ?: return run { if (detour != null) leaveDetour() }
 		if (next == detour) {
-			if (++detourTicks > STUCK_TICKS) unreachable += next
+			if (Keyframe.terrainWait?.active != true && ++detourTicks > STUCK_TICKS) unreachable += next
 			return
 		}
-		if (detour == null && !Export.ready()) return
+		if (detour == null && (!PreviewTexture.filled || Keyframe.terrainWait?.active == true || !Export.ready())) return
 		detour = next
 		detourTicks = 0
 		frozen = true

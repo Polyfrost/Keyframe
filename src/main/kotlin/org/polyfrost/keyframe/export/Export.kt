@@ -56,6 +56,7 @@ import org.polyfrost.keyframe.compat.submit
 *///?}
 import org.polyfrost.keyframe.playback.FreeCamera
 import org.polyfrost.keyframe.playback.Keyframe
+import org.polyfrost.keyframe.playback.STEADY_FRAMES
 import org.polyfrost.keyframe.playback.Voice
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
@@ -212,6 +213,7 @@ object Export {
 		session.armed = true
 		session.ticking = true
 		session.readyBefore = ready()
+		session.buildsBefore = TerrainBuilds.scheduled
 		return session.pendingTicks.also { session.pendingTicks = 0 }
 	}
 
@@ -229,7 +231,9 @@ object Export {
 		if (session.frame < 0) {
 			session.lastReady = System.nanoTime()
 		} else {
-			val ready = session.readyBefore && ready()
+			val built = session.readyBefore && drewAll(session)
+			session.steadyFrames = if (built) session.steadyFrames + 1 else 0
+			val ready = built && (session.frame > 0 || session.steadyFrames >= STEADY_FRAMES)
 			if (!ready && !waitedOut(session)) {
 				session.waiting = true
 				return
@@ -298,7 +302,7 @@ object Export {
 		val session = session ?: return false
 		if (!session.armed || session.frame < 0 || System.nanoTime() - session.lastReady >= READINESS_TIMEOUT) return false
 		// drawing the level can queue chunks, and the capture has to follow this answer even if they finish right after it
-		if (session.readyBefore) session.readyBefore = ready()
+		if (session.readyBefore) session.readyBefore = drewAll(session)
 		return !session.readyBefore
 	}
 
@@ -465,6 +469,8 @@ object Export {
 		val tickRate = Minecraft.getInstance().level?.tickRateManager()
 		return if (tickRate != null && tickRate.runsNormally()) tickRate.nanosecondsPerTick() else MIN_NANOS_PER_TICK
 	}
+
+	private fun drewAll(session: Session) = ready() && TerrainBuilds.scheduled == session.buildsBefore
 
 	internal fun ready(): Boolean {
 		if (Minecraft.getInstance().level == null) return true
@@ -793,6 +799,8 @@ object Export {
 		var armed = false
 		var ticking = false
 		var readyBefore = false
+		var buildsBefore = 0
+		var steadyFrames = 0
 		var clockFrame = Int.MIN_VALUE
 		var lastReady = 0L
 		var warned = false

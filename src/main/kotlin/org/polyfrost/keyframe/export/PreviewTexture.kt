@@ -48,14 +48,17 @@ object PreviewTexture {
 	@JvmStatic
 	fun captureRecording() {
 		if (!Recorder.writing) return
-		Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture?.let(Thumbnails::offerRecording)
+		val builtNothing = TerrainBuilds.noneSinceLastFrame()
+		Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture?.let { Thumbnails.offerRecording(it, builtNothing) }
 	}
 
 	@JvmStatic
 	fun capture() {
 		val texture = texture ?: return
 		val source = Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture ?: return
-		Thumbnails.offer(source)
+		val builtNothing = TerrainBuilds.noneSinceLastFrame()
+		val waiting = awaitsTerrain(builtNothing)
+		Thumbnails.offer(source, builtNothing && Keyframe.terrainWait?.active != true)
 		val width = texture.getWidth(0)
 		val height = texture.getHeight(0)
 		if (source.getWidth(0) != width || source.getHeight(0) != height) return
@@ -64,7 +67,7 @@ object PreviewTexture {
 			filled = false
 			return
 		}
-		if (Editor.frozen || Keyframe.rolling) {
+		if (Editor.frozen || Keyframe.rolling || waiting) {
 			if (filled) encoder.copyTextureToTexture(texture, source, 0, 0, 0, 0, 0, width, height)
 			return
 		}
@@ -72,6 +75,21 @@ object PreviewTexture {
 		//? if <1.21.11
 		/*makeOpaque(texture)*/
 		filled = true
+	}
+
+	private fun awaitsTerrain(builtNothing: Boolean): Boolean {
+		if (Editor.scrubbing || Keyframe.rolling || !(Keyframe.loaded || Keyframe.inMenu)) return false
+		val wait = Keyframe.terrainWait?.takeIf { it.active } ?: return false
+		if (Editor.playing || Editor.reversing || Editor.flying) wait.end()
+		wait.frame(builtNothing && lightArrived() && Export.ready(), System.nanoTime())
+		return wait.active
+	}
+
+	private fun lightArrived(): Boolean {
+		//? if >=1.21.1 {
+		return Minecraft.getInstance().level?.lightUpdateQueue?.isEmpty() != false
+		//?} else
+		/*return true*/
 	}
 
 	//? if <1.21.11 {

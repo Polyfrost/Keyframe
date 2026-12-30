@@ -366,6 +366,9 @@ abstract class KeyframeCore {
 	val rolling: Boolean
 		get() = session?.let { it.preview && it.tick < it.rollTo } == true
 
+	internal val terrainWait: TerrainWait?
+		get() = session?.takeIf { it.preview }?.terrain
+
 	val quietLeadIn: Boolean
 		get() = session?.let { it.export?.quietLeadIn == true && it.tick < it.clip.start } == true
 
@@ -449,6 +452,7 @@ abstract class KeyframeCore {
 	private fun seek(tick: Int) {
 		val session = session ?: return
 		if (tick <= session.tick) return
+		session.terrain.jump(session.tick, tick)
 		session.rollTo = tick
 		session.settle = SETTLE_TICKS
 	}
@@ -461,6 +465,7 @@ abstract class KeyframeCore {
 		if (!session.preview || !loaded || session.worldChanged) return false
 		val readers = openReaders(session, 0, session.origin) ?: return false
 		swapReaders(session, readers)
+		session.terrain.jump(session.tick, tick)
 		session.tick = 0
 		session.pending = null
 		session.rollTo = tick
@@ -486,6 +491,7 @@ abstract class KeyframeCore {
 		} ?: return false
 		val readers = openReaders(session, checkpoint.tick + 1, checkpoint.tick) ?: return false
 		swapReaders(session, readers)
+		session.terrain.jump(session.tick, tick)
 		session.tick = checkpoint.tick
 		session.rollTo = maxOf(tick, checkpoint.tick)
 		session.settle = SETTLE_TICKS
@@ -540,6 +546,7 @@ abstract class KeyframeCore {
 		}
 		val (record, world, frames) = prepared
 		swapReaders(session, readers)
+		session.terrain.jump(session.tick, tick)
 		session.tick = at - 1
 		session.rollTo = maxOf(tick, at)
 		session.settle = SETTLE_TICKS
@@ -855,6 +862,7 @@ abstract class KeyframeCore {
 		var scrubbing = false
 		var scaled = false
 		var settle = SETTLE_TICKS
+		val terrain = TerrainWait().apply { begin() }
 		var tick = 0
 		var pending: ReplayRecord? = null
 		var handedOff = false

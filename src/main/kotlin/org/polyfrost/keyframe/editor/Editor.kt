@@ -114,6 +114,8 @@ object Editor {
 	var away = false
 		private set
 	private var previewFile: Path? = null
+	internal val previewRecordingHeight: Int?
+		get() = previewFile?.let { scans[it]?.windowSize?.second }?.takeIf { it > 0 }
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null

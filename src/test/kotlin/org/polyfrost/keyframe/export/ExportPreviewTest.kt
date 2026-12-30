@@ -31,17 +31,4 @@ class ExportPreviewTest {
 	fun tallFramePillarboxes() {
 		assertEquals(Fit(240, 0, 320, 480), fit(1080, 1620, 800, 480))
 	}
-
-	@Test
-	fun statusShowsRateProgressAndTimeLeft() {
-		assertEquals(
-			listOf("12.5 fps", "25% done (750/3000 frames)", "3:00 left", "render 40 ms, readback 20 ms, ffmpeg 10 ms"),
-			statusLines(750, 3000, 12.5, 12.5, 40.0, 20.0, 10.0),
-		)
-	}
-
-	@Test
-	fun statusOmitsTimeLeftWithoutARate() {
-		assertEquals(3, statusLines(0, 100, 0.0, 0.0, 0.0, 0.0, 0.0).size)
-	}
 }

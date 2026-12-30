@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.compat.optionsScreen
+import org.polyfrost.keyframe.export.ExportProgress
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.open
 *///?}
@@ -111,6 +113,9 @@ private fun TopBar(exporting: Boolean) {
 		PageTab("Edit", !exporting, true) { Editor.exportPage = false }
 		PageTab("Export", exporting, hasClips) { Editor.exportPage = true }
 		Spacer(Modifier.width(16.dp))
+		Box(Modifier.padding(start = 16.dp).widthIn(max = 380.dp)) {
+			ExportProgress.banner?.let { banner -> Label(banner, color = OneConfigTheme.accent, size = 12.sp) }
+		}
 		ProjectPicker()
 		Spacer(Modifier.weight(1f))
 		PanelIcon("folder", "Open the Keyframe folder") { Editor.openFolder() }

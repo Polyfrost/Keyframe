@@ -107,4 +107,59 @@ class ExportScheduleTest {
 		assertEquals(120, preRollFrames(40, 60))
 		assertEquals(120, preRollFrames(5000, 60))
 	}
+
+	@Test
+	fun `warm-up runs at output fps instead of render fps`() {
+		assertEquals(330, preRollFrames(40, 165))
+		assertEquals(3960, preRollFrames(40, 165 * 12))
+		assertEquals(9, preRollFrames(1, 165))
+		assertEquals(0, warmupDone(330, -330))
+		assertEquals(1, warmupDone(330, -329))
+		assertEquals(329, warmupDone(330, -1))
+		assertEquals(330, warmupDone(330, 0))
+	}
+
+	@Test
+	fun `warm-up completes before retime and matches old schedule phase`() {
+		val output = 165
+		val render = output * 12
+		val schedule = ExportSchedule(output, render, 40)
+		var ticks = 0
+		for (frame in -schedule.warmupFrames + 1..0) ticks += schedule.step(frame, 50_000_000L, 1f)
+		assertEquals(40, ticks)
+		val old = TickSchedule(render)
+		var oldTicks = 0
+		repeat(preRollFrames(40, render)) { oldTicks += old.step(50_000_000L) }
+		assertEquals(oldTicks, ticks)
+		assertEquals(old.partial(), schedule.partial())
+		for (frame in 1..render * 2) assertEquals(old.step(50_000_000L), schedule.step(frame, 50_000_000L, 1f))
+	}
+
+	@Test
+	fun `short warm-up finishes its pre-roll ticks`() {
+		val schedule = ExportSchedule(165, 165 * 12, 1)
+		var ticks = 0
+		for (frame in -schedule.warmupFrames + 1..0) ticks += schedule.step(frame, 50_000_000L, 1f)
+		assertEquals(1, ticks)
+		assertTrue(schedule.partial() < 1f)
+	}
+
+	@Test
+	fun `speed clip gets its full tick count after warm-up`() {
+		val schedule = ExportSchedule(60, 60, 40)
+		for (frame in -schedule.warmupFrames + 1..-1) schedule.step(frame, 50_000_000L, 2f)
+		var ticks = schedule.step(0, 50_000_000L, 2f)
+		val frames = exportFrames(20, 60, 2f)
+		for (frame in 1 until frames) ticks += schedule.step(frame, 50_000_000L, 2f)
+		assertEquals(20, ticks)
+	}
+
+	@Test
+	fun `retime keeps a partial tick`() {
+		val schedule = TickSchedule(60)
+		schedule.step(50_000_000L)
+		val before = schedule.partial()
+		schedule.retime(120)
+		assertEquals(before, schedule.partial(), 0.0001f)
+	}
 }

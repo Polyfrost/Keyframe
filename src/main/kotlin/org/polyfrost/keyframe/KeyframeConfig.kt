@@ -102,6 +102,9 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Switch(title = "Scale GUI with resolution", description = "Keeps the HUD the same size it is on your screen when exporting at a higher or lower resolution. Auto GUI scale already does this", category = "Export")
 	var normalizeGuiScale = true
 
+	@Switch(title = "Use recorded GUI size", description = "Use the recording's window size when scaling the GUI in preview and export", category = "Export")
+	var recordedGuiSize = true
+
 	@Switch(title = "Show preview while exporting", description = "Off shows only the status text", category = "Export")
 	var preview = true
 
@@ -198,7 +201,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		addCallback<SizeTarget>("sizeTarget") { pickEncoder(sizeTarget = it); false }
 		listOf(
 			"width", "height", "fps", "keyframeInterval", "autoEncoder", "encoder", "quality", "colorFormat", "container", "sizeTarget",
-			"motionBlur", "blurSamples", "shutterAngle", "outputFolder", "audio", "hud", "hand", "normalizeGuiScale", "preview",
+			"motionBlur", "blurSamples", "shutterAngle", "outputFolder", "audio", "hud", "hand", "normalizeGuiScale", "recordedGuiSize", "preview",
 			"extraArgs", "ffmpegPath",
 			"freeCameraCollision",
 		).forEach { hideIf(it) { true } }

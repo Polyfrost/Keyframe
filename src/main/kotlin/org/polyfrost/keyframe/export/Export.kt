@@ -55,6 +55,7 @@ import org.polyfrost.keyframe.compat.toggle
 import org.polyfrost.keyframe.compat.submit
 *///?}
 import org.polyfrost.keyframe.playback.FreeCamera
+import org.polyfrost.keyframe.editor.EditorExport
 import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.playback.Voice
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
@@ -82,9 +83,19 @@ private const val WRITE_CHUNK = 1 shl 20
 internal const val MAX_PRE_ROLL_TICKS = 40
 private const val HEAP_HEADROOM = 128L shl 20
 
-internal class TickSchedule(private val fps: Int) {
+internal class TickSchedule(fps: Int) {
+	private var fps = fps
 	private var residualTimesFps = 0L
 	private var tickTimesFps = MIN_NANOS_PER_TICK * fps
+
+	// Warm-up runs at the output frame rate; the capture keeps the same tick position when it switches.
+	fun retime(newFps: Int) {
+		if (newFps == fps) return
+		val partial = if (tickTimesFps > 0) residualTimesFps.toDouble() / tickTimesFps else 0.0
+		fps = newFps
+		tickTimesFps = MIN_NANOS_PER_TICK * newFps
+		residualTimesFps = (partial * tickTimesFps).toLong().coerceIn(0L, tickTimesFps - 1)
+	}
 
 	fun step(nanosPerTick: Long, speed: Float = 1f): Int {
 		tickTimesFps = (maxOf(nanosPerTick, MIN_NANOS_PER_TICK) / speed.toDouble()).toLong() * fps
@@ -98,12 +109,29 @@ internal class TickSchedule(private val fps: Int) {
 	fun partial(): Float = residualTimesFps.toFloat() / tickTimesFps
 }
 
+// Warm-up steps at output fps; retime after the last warm-up step so ticks stay on the replay clock.
+internal class ExportSchedule(fps: Int, private val renderFps: Int, preRollTicks: Int) {
+	val warmupFrames = preRollFrames(preRollTicks, fps)
+	val warmupNanos = frameNanos(warmupFrames.toLong(), fps)
+	private val ticks = TickSchedule(if (warmupFrames > 0) fps else renderFps)
+
+	fun step(frame: Int, nanosPerTick: Long, speed: Float): Int {
+		val pending = ticks.step(nanosPerTick, if (frame > 0) speed else 1f)
+		if (frame == 0 && warmupFrames > 0) ticks.retime(renderFps)
+		return pending
+	}
+
+	fun partial(): Float = ticks.partial()
+}
+
 internal fun frameNanos(frame: Long, fps: Int): Long = frame * NANOS_PER_SECOND / fps
 
 internal fun audioSamples(frame: Long, fps: Int): Int =
 	((frame + 1) * AUDIO_SAMPLE_RATE / fps - frame * AUDIO_SAMPLE_RATE / fps).toInt()
 
-internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps / 20
+internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = (minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps + 19) / 20
+
+internal fun warmupDone(warmupFrames: Int, frame: Int): Int = (warmupFrames + frame).coerceIn(0, warmupFrames)
 
 private val HOME = System.getProperty("user.home").orEmpty().trimEnd('/', '\\')
 
@@ -154,17 +182,20 @@ object Export {
 
 		val mc = Minecraft.getInstance()
 		screenWidth = mc.window.width
-		screenHeight = mc.window.height
+		screenHeight = settings.guiReferenceHeight.takeIf { it > 0 } ?: mc.window.height
 		val nv12 = if (settings.colorFormat == ColorFormat.YUV420) {
 			Nv12Converter.create(settings.width, settings.height, mc.gameRenderer.mainRenderTarget().colorTexture!!)
 		} else {
 			null
 		}
+		val encoderSetup = EditorExport.encoderSetup()
 		thread(name = "Keyframe Export", isDaemon = true) {
 			try {
-				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
+				val setup = encoderSetup?.invoke()
+				val ffmpeg = setup?.first ?: Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
 				Files.createDirectories(settings.outputDir)
-				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, preRollTicks, ffmpeg, nv12)
+				val resolved = setup?.let { settings.copy(encoder = it.second.encoder) } ?: settings.withBestEncoder(ffmpeg)
+				val session = Session(resolved, totalFrames, preRollTicks, ffmpeg, nv12)
 				mc.execute { begin(session) }
 			} catch (e: Exception) {
 				mc.execute { nv12?.close() }
@@ -249,7 +280,7 @@ object Export {
 
 		if (session.settings.audio) {
 			try {
-				val samples = audioSamples(session.frame.toLong(), session.settings.renderFps)
+				val samples = audioSamples(session.frame.toLong(), if (session.frame < 0) session.settings.fps else session.settings.renderFps)
 				AudioCapture.render(samples, session.pcmOut.takeIf { session.frame >= 0 })
 				Voice.render(samples, session.trackOut.takeIf { session.frame >= 0 })
 			} catch (e: Exception) {
@@ -269,12 +300,35 @@ object Export {
 				return
 			}
 			restore(session)
+			finished(session)
 			thread(name = "Keyframe Export", isDaemon = true) { encode(session) }
 			return
 		}
 
-		session.pendingTicks = session.schedule.step(nanosPerTick(), if (session.frame >= 0) session.settings.speed else 1f)
-		session.now = session.origin + frameNanos((session.frame - session.firstFrame).toLong(), session.settings.renderFps)
+		session.pendingTicks = session.schedule.step(session.frame, nanosPerTick(), session.settings.speed)
+		session.now = session.origin + if (session.frame < 0) {
+			frameNanos((session.frame - session.firstFrame).toLong(), session.settings.fps)
+		} else {
+			session.warmupNanos + frameNanos(session.frame.toLong(), session.settings.renderFps)
+		}
+		if (session.frame == 0 && session.warmupFrames > 0) {
+			session.warmupEnded = System.nanoTime()
+			ExportProgress.rendering()
+			LOGGER.info(
+				"Warm-up done in {} ms ({} frames at {} fps); rendering {} frames at {} fps",
+				(session.warmupEnded - session.warmupStarted) / 1_000_000L,
+				session.warmupFrames,
+				session.settings.fps,
+				session.renderFrames,
+				session.settings.renderFps,
+			)
+		}
+	}
+
+	private fun finished(session: Session) {
+		ExportProgress.finishing()
+		val message = if (ExportProgress.clipCount > 1) "Finishing clip ${ExportProgress.currentClip} of ${ExportProgress.clipCount}" else "Finishing the video"
+		Notifications.info("Keyframe", message)
 	}
 
 	//? if >=1.21.11 <26.4 {
@@ -410,8 +464,23 @@ object Export {
 		session.lastReady = System.nanoTime()
 		session.statusTime = session.lastReady
 		session.startTime = session.lastReady
+		session.warmupStarted = session.startTime
 		session.writer.start()
-		session.preview.draw(session.pixels, settings.width, settings.height, false, session.nv12 != null, listOfNotNull(settings.part) + "Preparing")
+		val readyMillis = ExportProgress.elapsedStageMillis()
+		if (session.warmupFrames > 0) ExportProgress.preparing(session.warmupFrames) else ExportProgress.rendering()
+		ExportProgress.live(0, 0, 0.0, false)
+		LOGGER.info(
+			"Clip {}/{} ready after {} ms: warming up {} ticks ({} frames at {} fps), then rendering {} frames at {} fps",
+			ExportProgress.currentClip,
+			ExportProgress.clipCount,
+			readyMillis,
+			session.warmupTicks,
+			session.warmupFrames,
+			settings.fps,
+			session.renderFrames,
+			settings.renderFps,
+		)
+		session.preview.draw(session.pixels, settings.width, settings.height, false, session.nv12 != null, ExportProgress.lines())
 		session.previewDirty = session.preview.view != null
 		this.session = session
 	}
@@ -421,12 +490,7 @@ object Export {
 		val elapsed = now - session.statusTime
 		if (elapsed < STATUS_INTERVAL) return
 
-		val lines = listOfNotNull(session.settings.part) + when {
-			session.frame < 0 -> listOf("Preparing: ${-session.frame} pre-roll frames left")
-			session.waiting -> listOf("Waiting for chunks at frame ${session.frame / session.settings.blurSamples}/${session.totalFrames}")
-			else -> statusLines(session)
-		}
-		session.preview.draw(session.pixels, session.settings.width, session.settings.height, session.previewFrame, session.nv12 != null, lines)
+		session.preview.draw(session.pixels, session.settings.width, session.settings.height, session.previewFrame, session.nv12 != null, statusLines(session, now))
 		session.previewDirty = session.preview.view != null
 		session.previewDue = session.settings.preview
 
@@ -438,17 +502,21 @@ object Export {
 		session.ffmpegNanos = 0
 	}
 
-	private fun statusLines(session: Session): List<String> {
-		val now = System.nanoTime()
+	private fun statusLines(session: Session, now: Long): List<String> {
+		if (session.frame < 0) {
+			ExportProgress.live(warmupDone(session.warmupFrames, session.frame), 0, 0.0, false)
+			return ExportProgress.lines()
+		}
+		val samples = session.settings.blurSamples
 		val frames = session.captured - session.statusFrames
-		val fps = frames * NANOS_PER_SECOND.toDouble() / (now - session.statusTime)
-		val average = session.captured * NANOS_PER_SECOND.toDouble() / maxOf(now - session.firstCapture, 1L)
+		val average = if (session.captured > 0) session.captured * NANOS_PER_SECOND.toDouble() / maxOf(now - session.firstCapture, 1L) else 0.0
+		val fps = average / samples
+		ExportProgress.live(0, session.frame / samples, fps, session.waiting)
 		val perFrame = maxOf(frames, 1).toDouble() * 1_000_000
 		val readback = session.readbackNanos / perFrame
 		val ffmpeg = session.ffmpegNanos / perFrame
 		val render = maxOf((now - session.statusTime) / perFrame - readback - ffmpeg, 0.0)
-		val samples = session.settings.blurSamples
-		return statusLines(session.frame / samples, session.totalFrames, fps / samples, average / samples, render, readback, ffmpeg)
+		return ExportProgress.lines("%.1f fps, render %.0f ms, readback %.0f ms, ffmpeg %.0f ms".format(fps, render, readback, ffmpeg))
 	}
 
 	private fun nanosPerTick(): Long {
@@ -596,9 +664,11 @@ object Export {
 			session.trackOut.values.forEach(FileChannel::close)
 			val pcm = session.pcm.takeIf { session.settings.audio }
 			val tracks = session.settings.tracks.mapNotNull { session.trackPcm[it] }
+			val muxStart = System.nanoTime()
 			val mux = launch(Ffmpeg.muxCommand(session.ffmpeg, session.video, pcm, session.settings, session.muxed, session.totalFrames, tracks), session.log)
 			mux.outputStream.close()
 			val muxExit = mux.waitFor()
+			val muxMillis = (System.nanoTime() - muxStart) / 1_000_000L
 			if (muxExit != 0) {
 				failed(session, "ffmpeg exited with code $muxExit")
 				return
@@ -611,12 +681,13 @@ object Export {
 			Files.deleteIfExists(session.log)
 			val seconds = (session.endTime - session.startTime) / NANOS_PER_SECOND.toDouble()
 			LOGGER.info(
-				"Rendered {} frames in {} s, {} fps: readback {} ms, ffmpeg wait {} ms per frame",
+				"Rendered {} frames in {} s, {} fps: readback {} ms, ffmpeg wait {} ms per frame, mux {} ms",
 				session.totalFrames,
 				"%.1f".format(seconds),
 				"%.1f".format(session.totalFrames / seconds),
 				"%.1f".format(session.totalReadbackNanos / 1e6 / session.totalFrames),
 				"%.1f".format(session.totalFfmpegNanos / 1e6 / session.totalFrames),
+				muxMillis,
 			)
 			busy = false
 			LOGGER.info("Exported {}", session.output.fileName)
@@ -727,6 +798,7 @@ object Export {
 	}
 
 	private fun report(raw: String) {
+		ExportProgress.end()
 		val message = hideHome(raw)
 		LOGGER.warn(message)
 		Minecraft.getInstance().execute {
@@ -764,9 +836,12 @@ object Export {
 		@Volatile
 		var writeFailure: IOException? = null
 
-		val schedule = TickSchedule(settings.renderFps)
+		val warmupTicks = minOf(preRollTicks, MAX_PRE_ROLL_TICKS)
+		val schedule = ExportSchedule(settings.fps, settings.renderFps, preRollTicks)
+		val warmupFrames = schedule.warmupFrames
+		val warmupNanos = schedule.warmupNanos
 		val renderFrames = totalFrames * settings.blurSamples
-		val firstFrame = -preRollFrames(preRollTicks, settings.renderFps)
+		val firstFrame = -warmupFrames
 		var frame = firstFrame
 		var pendingTicks = 0
 		var origin = 0L
@@ -787,6 +862,8 @@ object Export {
 		var previewFrame = false
 		var startTime = 0L
 		var endTime = 0L
+		var warmupStarted = 0L
+		var warmupEnded = 0L
 		var waiting = false
 		var captured = 0
 		var firstCapture = 0L

@@ -1,0 +1,23 @@
+#!/bin/bash
+# run.sh <node> <scenario> <extra mod urls...>
+set -u
+node=$1
+scenario=$2
+shift 2
+here=$(cd "$(dirname "$0")" && pwd)
+export NODE=$node SHOTS=$PWD/shots LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5
+mkdir -p "$SHOTS" run mods-extra
+printf 'onboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:16\nsimulationDistance:5\ngraphicsPreset:"custom"\nmaxFps:30\nenableVsync:false\npauseOnLostFocus:false\ntutorialStep:none\nsoundCategory_master:0.0\nfullscreen:false\n' > run/options.txt
+v=1.4.2
+mmcp=mmcp-${node}-${v}.jar
+curl -sfLo "mods-extra/$mmcp" "https://maven.deftu.dev/releases/dev/deftu/mmcp-${node}/${v}/${mmcp}" || exit 1
+for url in "$@"; do curl -sfLO --output-dir mods-extra "$url" || exit 1; done
+mods=$(ls -d "$PWD"/mods-extra/*.jar | paste -sd:)
+export JAVA_TOOL_OPTIONS="-Dfabric.noGui=true -Dfabric.addMods=$mods -Dmmcp.port=25599"
+case $node in 1.8.9*) export SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1 ;; esac
+xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" ./gradlew ":$node:runClient" -x :polyfrostSuppressionReasons > client.log 2>&1 &
+unset JAVA_TOOL_OPTIONS
+timeout 3000 python3 -u "$here/$scenario.py" 2>&1 | tee "$SHOTS/result.txt"
+sleep 5
+cp client.log "$SHOTS/"
+tail -5 client.log

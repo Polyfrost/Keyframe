@@ -1,0 +1,44 @@
+name: Game check
+on:
+  push:
+    branches: ['support/*-game-check']
+permissions:
+  contents: read
+jobs:
+  game:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: 0, node: 1.8.9-ornithe, scenario: terrain, side: old, mods: ''}
+          - {id: 1, node: 1.8.9-ornithe, scenario: terrain, side: new, mods: ''}
+          - {id: 2, node: 1.21.1-fabric, scenario: terrain, side: old, mods: ''}
+          - {id: 3, node: 1.21.1-fabric, scenario: terrain, side: new, mods: ''}
+          - {id: 4, node: 1.21.11-fabric, scenario: terrain, side: old, mods: ''}
+          - {id: 5, node: 1.21.11-fabric, scenario: terrain, side: new, mods: ''}
+          - {id: 6, node: 26.3-fabric, scenario: terrain, side: old, mods: ''}
+          - {id: 7, node: 26.3-fabric, scenario: terrain, side: new, mods: ''}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libopenal1 libegl1 libgles2 libegl-mesa0
+      - if: matrix.side == 'old'
+        run: git checkout 8438821 -- src
+      - if: matrix.side == 'chase'
+        run: git checkout 38e2350 -- src
+      - env:
+          SIDE: ${{ matrix.side }}
+        run: bash .github/game/run.sh ${{ matrix.node }} ${{ matrix.scenario }} ${{ matrix.mods }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-${{ matrix.id }}-${{ matrix.node }}-${{ matrix.side }}
+          path: shots

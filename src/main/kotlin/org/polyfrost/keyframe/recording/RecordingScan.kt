@@ -90,6 +90,11 @@ internal fun recordingLabel(path: Path, clip: Clip? = null, kind: String = "Clip
 	return if (stem == path.nameWithoutExtension) label else "$kind, $label"
 }
 
+internal fun holdsOtherClips(file: RecordingInfo?, clip: Clip): Boolean {
+	if (file == null) return false
+	return !file.playable || file.clips.any { it.start !in clip.start..clip.end }
+}
+
 private val SETUP_TYPES = setOf(ReplayFile.RESOURCE_PACKS, ReplayFile.CONFIG_CHANGE)
 
 /**

@@ -48,6 +48,7 @@ import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.copyRecords
+import org.polyfrost.keyframe.recording.holdsOtherClips
 import org.polyfrost.keyframe.recording.decodeClip
 import org.polyfrost.keyframe.recording.THUMBNAIL_TICKS
 import org.polyfrost.keyframe.recording.recordedTime
@@ -257,7 +258,7 @@ object Editor {
 		val name = recording.fileName.toString()
 		val existing = clips.indexOfFirst { it.file == name }
 		val index = if (existing >= 0) existing else {
-			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
+			val info = cachedScan(recording) ?: scan(recording, protocol())
 			if (!info.playable) return
 			add(info)
 			clips.lastIndex
@@ -947,12 +948,7 @@ object Editor {
 		savePrefs()
 	}
 
-	private fun keepsFile(info: RecordingInfo): Boolean {
-		val clip = info.clip ?: return false
-		val file = scans[info.path] ?: return false
-		// a failed scan says nothing about the other clips in the file
-		return !file.playable || file.clips.any { it.start !in clip.start..clip.end }
-	}
+	private fun keepsFile(info: RecordingInfo) = info.clip?.let { holdsOtherClips(scans[info.path], it) } == true
 
 	fun clipsUsing(infos: List<RecordingInfo>): Int {
 		val files = infos.filter { !keepsFile(it) }.mapTo(HashSet()) { it.fileName }
@@ -1197,7 +1193,7 @@ object Editor {
 
 	private fun scan(path: Path, protocol: Int): RecordingInfo = try {
 		scanRecording(path, protocol)
-	} catch (e: Exception) {
+	} catch (e: Throwable) {
 		LOGGER.warn("Could not scan {}", path, e)
 		RecordingInfo(path, emptyList(), 0, 0, FloatArray(0), emptyList(), emptyList(), false)
 	}

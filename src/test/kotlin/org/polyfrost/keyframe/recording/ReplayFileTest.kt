@@ -437,6 +437,17 @@ class ReplayFileTest {
 	}
 
 	@Test
+	fun failedScansAndOtherClipsKeepTheFile() {
+		fun scan(playable: Boolean, vararg clips: Clip) =
+			RecordingInfo(Path.of("a.pbrm"), clips.toList(), 0, 0, FloatArray(0), emptyList(), emptyList(), playable)
+		val clip = Clip(10, 20)
+		assert(holdsOtherClips(scan(false), clip))
+		assert(holdsOtherClips(scan(true, clip, Clip(30, 40)), clip))
+		assert(!holdsOtherClips(scan(true, clip), clip))
+		assert(!holdsOtherClips(null, clip))
+	}
+
+	@Test
 	fun skipBeforeStopsAtATornChunk() {
 		val path = write("torn-skip.pbrm") { writer ->
 			for (tick in 0 until 1000) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(tick.toByte()))

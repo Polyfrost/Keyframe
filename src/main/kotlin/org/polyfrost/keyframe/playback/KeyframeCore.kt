@@ -580,6 +580,7 @@ abstract class KeyframeCore {
 	}
 
 	private fun checkpoint(session: Session) {
+		if (session.checkpoints.removeAll { it.world.isCompletedExceptionally }) session.captureFailed = true
 		// One at a time, as each one holds every loaded chunk uncompressed until it is packed.
 		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
@@ -591,7 +592,9 @@ abstract class KeyframeCore {
 			session.captureFailed = true
 			null
 		} ?: return
-		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync(pack), LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
+		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync(pack).whenComplete { _, e ->
+			e?.let { logger.warn("Could not pack a checkpoint at tick {}", session.tick, it) }
+		}, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
 		if (session.checkpoints.size > MAX_CHECKPOINTS) session.checkpoints.removeAll(session.checkpoints.filterIndexed { i, _ -> i % 2 == 1 }.toSet())

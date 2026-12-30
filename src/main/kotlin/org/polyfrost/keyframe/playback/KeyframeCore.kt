@@ -62,6 +62,8 @@ import java.util.zip.Inflater
 import kotlin.math.ceil
 
 private const val ROLL_BUDGET_NANOS = 25_000_000L
+private const val CAPTURE_SPACING = 5
+private const val MAX_CAPTURE_NANOS = 500_000_000L
 private const val CATCH_UP_GAP_NANOS = 500_000L
 private const val SETTLE_TICKS = 5
 private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY)
@@ -70,6 +72,9 @@ private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
 
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
+
+internal fun checkpointDue(ticks: Int, rollingAhead: Boolean, playedNanos: Long, captureNanos: Long): Boolean =
+	ticks >= CHECKPOINT_TICKS && (!rollingAhead || playedNanos >= minOf(captureNanos, MAX_CAPTURE_NANOS) * CAPTURE_SPACING)
 
 internal fun packetId(payload: ByteArray): Int {
 	var value = 0
@@ -565,7 +570,9 @@ abstract class KeyframeCore {
 	private fun checkpoint(session: Session) {
 		if (session.captureFailed || !loaded) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
-		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
+		val rollingAhead = session.tick < session.rollTo && previous === session.checkpoints.lastOrNull()
+		if (previous != null && !checkpointDue(session.tick - previous.tick, rollingAhead, session.playedNanos, session.captureNanos)) return
+		val start = System.nanoTime()
 		val world = try {
 			captureWorld(session.channel, previous?.world)
 		} catch (e: Exception) {
@@ -574,6 +581,8 @@ abstract class KeyframeCore {
 			null
 		} ?: return
 		val checkpoint = Checkpoint(session.tick, world, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
+		session.captureNanos = System.nanoTime() - start
+		session.playedNanos = 0
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
 		if (session.checkpoints.size > MAX_CHECKPOINTS) session.checkpoints.removeAll(session.checkpoints.filterIndexed { i, _ -> i % 2 == 1 }.toSet())
@@ -702,7 +711,9 @@ abstract class KeyframeCore {
 	}
 
 	private fun advance(session: Session) {
+		val start = System.nanoTime()
 		advanceRecords(session)
+		session.playedNanos += System.nanoTime() - start
 		if (session.preview) checkpoint(session)
 	}
 
@@ -821,6 +832,8 @@ abstract class KeyframeCore {
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false
+		var playedNanos = 0L
+		var captureNanos = 0L
 		val checkpoints = ArrayList<Checkpoint>()
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()

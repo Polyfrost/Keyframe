@@ -15,6 +15,7 @@ import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.chat.Component
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
+import org.polyfrost.keyframe.compat.PolyPlusCompat
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.Component
 import org.polyfrost.keyframe.compat.disconnect
@@ -348,9 +349,10 @@ object Editor {
 	private fun comeBack() {
 		val mc = Minecraft.getInstance()
 		if (mc.level != null && !Keyframe.active) return leave()
-		when (mc.gui.screen()) {
-			null, is TitleScreen -> mc.gui.setScreen(EditorScreen())
-			!is EditorScreen -> return
+		val screen = mc.gui.screen()
+		if (screen !is EditorScreen) {
+			if (screen != null && screen !is TitleScreen && !PolyPlusCompat.isMenu(screen)) return
+			mc.gui.setScreen(EditorScreen())
 		}
 		away = false
 	}
@@ -457,13 +459,14 @@ object Editor {
 	}
 
 	private fun startPreview(file: Path) {
-		val info = cachedScan(file) ?: scanRecording(file, protocol())
 		pendingFile = null
 		try {
+			val info = cachedScan(file) ?: scanRecording(file, protocol())
 			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds)
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
+			stop()
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
 		}
 	}
@@ -473,7 +476,12 @@ object Editor {
 		if (reversing) return stop()
 		speed = 1
 		if (!playing && playhead >= total) seek(0)
+		if (!playing) reload()
 		play(!playing)
+	}
+
+	private fun reload() {
+		if (!Keyframe.active && pendingFile == null) seek(playhead)
 	}
 
 	fun stop() {
@@ -488,6 +496,7 @@ object Editor {
 		speed = if (playing) minOf(speed * 2, MAX_SHUTTLE) else 1
 		reversing = false
 		if (!playing && playhead >= total) seek(0)
+		reload()
 		play(true)
 	}
 
@@ -495,6 +504,7 @@ object Editor {
 		if (clips.isEmpty()) return
 		if (playing && speed > 1) return run { speed /= 2 }
 		speed = if (reversing) minOf(speed * 2, MAX_SHUTTLE) else 1
+		reload()
 		play(false)
 		reversing = true
 	}

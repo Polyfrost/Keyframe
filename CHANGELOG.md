@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
 - When a replay fails, the editor stays open and tells you, instead of showing a disconnect screen and opening again when you join a server.
 - Closing the editor while in a world goes back to the game instead of the title screen.
+- With PolyPlus, closing the Mods page you opened from the editor now returns to the editor instead of the main menu.
+- Play loads the replay again after it failed, instead of doing nothing.
 - Simple Voice Chat's disconnected icon no longer shows in replays and exports.
 - Replays no longer close with "The server sent an invalid packet" when a player chat message refers to one from before the clip or skip.
 - New Shadow Replay clips no longer load scoreboards and teams twice.

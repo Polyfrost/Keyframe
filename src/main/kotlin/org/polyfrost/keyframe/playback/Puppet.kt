@@ -348,6 +348,8 @@ abstract class PuppetCore {
 
 	internal var snapshot: Snapshot? = null
 		private set
+	val recordedPause: Boolean
+		get() = snapshot?.has(PAUSED) == true
 	private var previous: Snapshot? = null
 	internal val pendingSlots = HashMap<Int, ByteArray>()
 	internal val knownSlots = HashMap<Int, ByteArray>()
@@ -430,7 +432,7 @@ object Puppet : PuppetCore() {
 	private val sampledSlots = HashMap<Int, ItemStack>()
 
 	val paused: Boolean
-		get() = Keyframe.held || snapshot?.has(PAUSED) == true && Minecraft.getInstance().connection?.hasClientLoaded() == true
+		get() = Keyframe.held || recordedPause && Minecraft.getInstance().connection?.hasClientLoaded() == true
 
 	private var livePerspective: CameraType? = null
 	private var beforeFree: CameraType? = null
@@ -961,7 +963,7 @@ object Puppet : PuppetCore() {
 
 	@JvmStatic
 	val paused: Boolean
-		get() = Keyframe.held || snapshot?.has(PAUSED) == true && Keyframe.loaded
+		get() = Keyframe.held || recordedPause && Keyframe.loaded
 
 	override fun playPortalTrigger() {
 		val mc = Minecraft.getInstance()

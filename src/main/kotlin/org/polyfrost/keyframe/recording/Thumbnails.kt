@@ -155,6 +155,7 @@ object Thumbnails {
 	private var readback: GpuBuffer? = null
 	private var readbackBytes = 0L
 	private var failed = false
+	private var shrinkFailed = false
 	private var lastRecorded: Pair<Path, Int>? = null
 	private var packs by mutableIntStateOf(selectedPacks())
 
@@ -212,11 +213,18 @@ object Thumbnails {
 
 	/** Makes a small JPEG of [texture] in the background, unless another one is still being made. */
 	internal fun shrink(texture: GpuTexture, height: Int, done: (ByteArray?) -> Unit) {
-		if (!working || busy) return
+		if (!working || shrinkFailed || busy) return
 		val width = texture.getWidth(0) * height / maxOf(texture.getHeight(0), 1)
 		if (width <= 0) return
-		start(Request(width, height, {}, done)) { shrinker.shrink(texture, width, height) }
+		try {
+			capture(shrinker.shrink(texture, width, height), Request(width, height, {}, done))
+		} catch (e: RuntimeException) {
+			LOGGER.warn("Could not capture pictures for dragging backward", e)
+			shrinkFailed = true
+		}
 	}
+
+	internal fun closeShrinker() = shrinker.close()
 
 	private fun start(texture: GpuTexture, file: Path, tick: Int, packs: Int) {
 		val (outWidth, outHeight) = thumbnailSize(texture.getWidth(0), texture.getHeight(0))
@@ -227,18 +235,15 @@ object Thumbnails {
 				LOGGER.warn("Could not save a thumbnail for {}", file, e)
 			}
 		}
-		start(Request(outWidth, outHeight, save) { jpeg ->
+		val request = Request(outWidth, outHeight, save) { jpeg ->
 			val list = lists[file to packs]
 			if (jpeg == null || list == null) return@Request
 			val at = list.binarySearchBy(tick) { it.tick }
 			list.add(if (at < 0) -at - 1 else at, Thumbnail(tick, jpeg, packs))
 			revision++
-		}) { texture }
-	}
-
-	private fun start(request: Request, texture: () -> GpuTexture) {
+		}
 		try {
-			capture(texture(), request)
+			capture(texture, request)
 		} catch (e: RuntimeException) {
 			LOGGER.warn("Could not capture timeline thumbnails", e)
 			failed = true

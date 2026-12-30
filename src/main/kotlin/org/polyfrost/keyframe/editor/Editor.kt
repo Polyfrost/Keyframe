@@ -79,7 +79,7 @@ internal const val MAX_ZOOM = 64f
 private const val TITLE_TICKS = 3 * TICKS_PER_SECOND
 private const val SWEEP_DELAY_TICKS = 2 * TICKS_PER_SECOND
 private const val STUCK_TICKS = 10 * TICKS_PER_SECOND
-private const val SCRUB_REST_TICKS = 5
+private const val SCRUB_REST_NANOS = 250_000_000L
 
 private const val MENU_SOUND_TICKS = 3
 
@@ -123,7 +123,7 @@ object Editor {
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
 	private var scrubbing = false
-	private var scrubRest = 0
+	private var scrubbedAt = 0L
 	private var pictureDue = false
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
@@ -430,12 +430,11 @@ object Editor {
 	}
 
 	fun followScrub() {
-		scrubRest++
 		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing || !Keyframe.settled) return
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
-		if (tick < Keyframe.tick && (!Keyframe.held || scrubPicture != null && scrubRest < SCRUB_REST_TICKS)) return
+		if (tick < Keyframe.tick && (!Keyframe.held || scrubPicture != null && System.nanoTime() - scrubbedAt < SCRUB_REST_NANOS)) return
 		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
@@ -466,6 +465,7 @@ object Editor {
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
+			scrubPicture = null
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
 		}
 	}
@@ -524,8 +524,9 @@ object Editor {
 		scrubbing = true
 		movePlayhead(time)
 		if (playhead == before) return
-		scrubRest = 0
-		scrubPicture = if (playhead < previewTime()) ScrubPictures.nearest(playhead)?.jpeg ?: thumbnail() else null
+		scrubbedAt = System.nanoTime()
+		val backward = playhead < previewTime() || Keyframe.rolling && scrubPicture != null
+		scrubPicture = if (backward) ScrubPictures.nearest(playhead)?.jpeg ?: thumbnail() else null
 	}
 
 	private fun previewTime(): Int {
@@ -577,6 +578,7 @@ object Editor {
 
 	private fun release() {
 		FreeCamera.stopFlying()
+		scrubPicture = null
 		pendingFile = null
 		previewFile = null
 		play(false)

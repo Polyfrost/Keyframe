@@ -68,6 +68,7 @@ internal object ScrubPictures {
 	fun clear() {
 		strip.clear()
 		look = null
+		Thumbnails.closeShrinker()
 	}
 
 	private fun refresh() {

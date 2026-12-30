@@ -50,4 +50,16 @@ internal class Shrinker {
 		/*device.createCommandEncoder().shrinkTexture(texture, small)*/
 		return small
 	}
+
+	fun close() {
+		//? if >=1.21.11 {
+		sourceView?.close()
+		targetView?.close()
+		source = null
+		sourceView = null
+		targetView = null
+		//?}
+		target?.close()
+		target = null
+	}
 }

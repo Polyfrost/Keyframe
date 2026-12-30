@@ -448,6 +448,7 @@ object Recorder {
 	@JvmOverloads
 	fun finish(wait: Boolean = true) {
 		val writer = writer ?: return
+		ShadowReplay.declineOffer()
 		if (recording) {
 			marker(ReplayFile.MARKER_STOP)
 			hasRecording = true

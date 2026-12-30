@@ -25,7 +25,6 @@ import net.minecraft.network.Connection;
 import org.jspecify.annotations.Nullable;
 import org.objectweb.asm.Opcodes;
 import org.polyfrost.keyframe.compat.GameClock;
-import org.polyfrost.keyframe.editor.Editor;
 import org.polyfrost.keyframe.editor.EditorExport;
 import org.polyfrost.keyframe.export.Export;
 import org.polyfrost.keyframe.export.PreviewFrame;
@@ -37,6 +36,7 @@ import org.polyfrost.keyframe.recording.Thumbnails;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 *///?}
+import org.polyfrost.keyframe.editor.Editor;
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.recording.Recorder;
 import org.spongepowered.asm.mixin.Mixin;
@@ -59,6 +59,7 @@ abstract class Mixin_Minecraft_Core {
 		//? if 1.8.9
 		//InputGate.flush();
 		Recorder.INSTANCE.tick();
+		Editor.INSTANCE.followScrub();
 		Keyframe.INSTANCE.pump();
 	}
 

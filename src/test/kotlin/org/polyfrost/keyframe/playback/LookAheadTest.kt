@@ -4,14 +4,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private const val AHEAD = 40
-
 class LookAheadTest {
 	private val lookAhead = LookAhead()
 	private var readTo = -1
 
 	private fun advance(tick: Int, live: Boolean): Pair<List<Int>, Boolean>? {
-		val until = if (live) tick + AHEAD else tick
+		val until = readUntil(tick, live, false)
 		val read = (readTo + 1..until).map { QueuedVoice(1, "Voice chat", it, false, null, ShortArray(0)) }
 		readTo = maxOf(readTo, until)
 		return lookAhead.advance(if (live) read else emptyList(), tick, live)?.let { (frames, restart) -> frames.map { it.tick } to restart }

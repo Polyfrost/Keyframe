@@ -78,6 +78,8 @@ private class Scheduler(private val emit: (QueuedVoice, Boolean) -> Unit) {
 	fun clear() = planners.clear()
 }
 
+internal fun readUntil(tick: Int, live: Boolean, offline: Boolean) = if (live || offline) tick + LOOKAHEAD_TICKS else tick
+
 internal class LookAhead {
 	private val frames = ArrayDeque<QueuedVoice>()
 	private var moved = false
@@ -187,7 +189,7 @@ object Voice {
 	fun advance(tick: Int, live: Boolean) {
 		val reader = reader ?: return
 		val frames = ArrayList<QueuedVoice>()
-		val until = if (live || offline) tick + LOOKAHEAD_TICKS else tick
+		val until = readUntil(tick, live, offline)
 		while (true) {
 			val record = held ?: reader.next() ?: break
 			if (record.tick > until) {
@@ -195,7 +197,8 @@ object Voice {
 				break
 			}
 			held = null
-			if (live && record.type == ReplayFile.VOICE) decode(record)?.let(frames::add)
+			if (record.type != ReplayFile.VOICE) continue
+			if (live) decode(record)?.let(frames::add) else decoders.clear()
 		}
 		if (offline) {
 			if (live) Offline.schedule(frames, tick)

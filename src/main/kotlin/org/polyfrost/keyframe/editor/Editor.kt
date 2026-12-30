@@ -72,6 +72,7 @@ import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.nameWithoutExtension
+import kotlin.math.abs
 
 private const val MAX_SHUTTLE = 8
 private const val REVERSE_STEP_TICKS = TICKS_PER_SECOND / 2
@@ -125,6 +126,10 @@ object Editor {
 	private var scrubbing = false
 	private var scrubbedAt = 0L
 	private var pictureDue = false
+	private var pictureClose = false
+	private var pictureTime = 0
+	internal var filling = false
+		private set
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
 	private var detour: Pair<Path, Int>? = null
@@ -434,8 +439,19 @@ object Editor {
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
-		if (tick < Keyframe.tick && (!Keyframe.held || scrubPicture != null && System.nanoTime() - scrubbedAt < SCRUB_REST_NANOS)) return
-		Keyframe.moveTo(tick, scrubbing = true)
+		val back = tick < Keyframe.tick
+		if (back) {
+			filling = false
+			if (!Keyframe.held || pictureClose && System.nanoTime() - scrubbedAt < SCRUB_REST_NANOS) return
+		}
+		val stop = if (back || filling) nextFill(index, file, tick) else null
+		filling = Keyframe.moveTo(stop ?: tick, scrubbing = true) && stop != null
+	}
+
+	private fun nextFill(index: Int, file: Path, tick: Int): Int? {
+		val start = if (tick < Keyframe.tick) Keyframe.replayStart(tick) else Keyframe.tick
+		return fillStops(maxOf(start, clips[index].start), tick)
+			.firstOrNull { ScrubPictures.nearest(file, it, Look.at(project, index, timeOf(index, it))) == null }
 	}
 
 	private fun follow() {
@@ -525,27 +541,36 @@ object Editor {
 		movePlayhead(time)
 		if (playhead == before) return
 		scrubbedAt = System.nanoTime()
-		val backward = playhead < previewTime() || Keyframe.rolling && scrubPicture != null
-		scrubPicture = if (backward) ScrubPictures.nearest(playhead)?.jpeg ?: thumbnail() else null
+		pictureClose = false
+		val backward = playhead < previewTime() || filling || Keyframe.rolling && scrubPicture != null
+		if (!backward) return run { scrubPicture = null }
+		val (index, file, tick) = target() ?: return
+		val picture = ScrubPictures.nearest(file, tick, Look.at(project, index, playhead)) ?: return
+		pictureClose = true
+		pictureTime = timeOf(index, picture.tick)
+		scrubPicture = picture.jpeg
 	}
 
-	private fun previewTime(): Int {
-		val clip = clips.getOrNull(playingIndex) ?: return 0
-		return startTime(clips, playingIndex) + clip.timelineOffset(Keyframe.tick)
-	}
+	private fun timeOf(index: Int, tick: Int): Int = startTime(clips, index) + clips[index].timelineOffset(tick)
 
-	private fun thumbnail(): ByteArray? {
-		val (index, _, tick) = target() ?: return null
-		return info(clips[index])?.let { thumbnailAt(Thumbnails.of(it), tick) }?.jpeg
-	}
+	private fun previewTime(): Int = if (playingIndex in clips.indices) timeOf(playingIndex, Keyframe.tick) else 0
+
+	internal fun shownTitles(): List<TimelineTitle> = titlesAt(titles, titleTime())
+
+	private fun titleTime(): Int = if (filling) previewTime() else playhead
 
 	internal fun previewDrawn(texture: GpuTexture) {
 		if (!pictureDue) return
 		pictureDue = false
-		val time = previewTime()
-		if (!(scrubbing && playhead < time) && (Keyframe.held || Keyframe.playing || Export.ready())) scrubPicture = null
-		if (!Keyframe.settled || FreeCamera.fly != null) return
-		ScrubPictures.offer(texture, time) { scrubbing || Export.ready() }
+		val arrived = !scrubbing || abs(previewTime() - playhead) <= abs(pictureTime - playhead)
+		if (arrived && (Keyframe.held || Keyframe.playing || Export.ready())) scrubPicture = null
+		offerPicture(texture) { scrubbing || Export.ready() }
+	}
+
+	internal fun offerPicture(texture: GpuTexture, ready: () -> Boolean = Export::ready) {
+		if (!Keyframe.settled || FreeCamera.fly != null || playingIndex !in clips.indices) return
+		val file = Keyframe.file ?: return
+		ScrubPictures.offer(texture, file, Keyframe.tick, Look.at(project, playingIndex, titleTime()), ready)
 	}
 
 	private fun movePlayhead(time: Int) {
@@ -560,6 +585,7 @@ object Editor {
 
 	fun seek(time: Int) {
 		scrubbing = false
+		filling = false
 		detour = null
 		frozen = false
 		quietTicks = 0

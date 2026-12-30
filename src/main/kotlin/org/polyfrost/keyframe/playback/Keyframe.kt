@@ -119,6 +119,17 @@ object Keyframe : KeyframeCore() {
 		//?} else
 		//playIds(setOf(GamePacketTypes.CLIENTBOUND_ADD_ENTITY, GamePacketTypes.CLIENTBOUND_ADD_EXPERIENCE_ORB))
 	}
+	override val scoreboardPlay by lazy {
+		playIds(
+			setOf(
+				GamePacketTypes.CLIENTBOUND_SET_OBJECTIVE,
+				GamePacketTypes.CLIENTBOUND_SET_DISPLAY_OBJECTIVE,
+				GamePacketTypes.CLIENTBOUND_SET_SCORE,
+				GamePacketTypes.CLIENTBOUND_RESET_SCORE,
+				GamePacketTypes.CLIENTBOUND_SET_PLAYER_TEAM,
+			),
+		)
+	}
 	override val positionPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_PLAYER_POSITION)) }
 	override val worldChangePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_RESPAWN, GamePacketTypes.CLIENTBOUND_START_CONFIGURATION)) }
 	override val noisyPlay by lazy {
@@ -403,6 +414,10 @@ import net.minecraft.network.packet.s2c.play.LoginS2CPacket
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket
 import net.minecraft.network.packet.s2c.play.ResourcePackS2CPacket
+import net.minecraft.network.packet.s2c.play.ScoreboardDisplayS2CPacket
+import net.minecraft.network.packet.s2c.play.ScoreboardObjectiveS2CPacket
+import net.minecraft.network.packet.s2c.play.ScoreboardScoreS2CPacket
+import net.minecraft.network.packet.s2c.play.TeamS2CPacket
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket
 import net.minecraft.network.packet.s2c.play.CompressionThresholdS2CPacket
 import net.minecraft.network.packet.s2c.play.SoundEventS2CPacket
@@ -443,6 +458,9 @@ object Keyframe : KeyframeCore() {
 			it is AddEntityS2CPacket || it is AddMobS2CPacket || it is AddPlayerS2CPacket ||
 			it is AddPaintingS2CPacket || it is AddExperienceOrbS2CPacket || it is AddGlobalEntityS2CPacket
 		}
+	}
+	override val scoreboardPlay by lazy {
+		playIds { it is ScoreboardObjectiveS2CPacket || it is ScoreboardDisplayS2CPacket || it is ScoreboardScoreS2CPacket || it is TeamS2CPacket }
 	}
 	private val mapPlay by lazy { playIds { it is MapDataS2CPacket } }
 	override val chunkPlay by lazy { playIds { it is WorldChunkS2CPacket || it is WorldChunksS2CPacket } }

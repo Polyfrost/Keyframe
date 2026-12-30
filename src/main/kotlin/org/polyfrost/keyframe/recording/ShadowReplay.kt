@@ -48,7 +48,7 @@ internal class ClipBoot(
 	val login: BitSet,
 	val respawn: BitSet,
 	val chunk: BitSet,
-	val spawn: BitSet,
+	val captured: BitSet,
 	val position: BitSet,
 	val expand: (payload: ByteArray, tick: Int) -> List<ReplayRecord>?,
 )
@@ -164,7 +164,7 @@ internal fun trimClips(from: Path, to: Path, protocol: Int, clips: List<Clip>, l
 						boot.chunk[id] -> run = null
 						boot.position[id] -> position = record
 					}
-					if (id >= 0 && !boot.spawn[id] && !boot.position[id]) run?.add(record)
+					if (id >= 0 && !boot.captured[id] && !boot.position[id]) run?.add(record)
 				}
 				in KEPT_BEFORE_CLIP -> latest[if (record.type == ReplayFile.CHANNEL) "channel:${decodeChannel(record.payload)?.first}" else record.type] = record
 			}

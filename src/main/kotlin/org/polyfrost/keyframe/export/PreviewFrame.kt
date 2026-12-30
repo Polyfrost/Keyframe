@@ -1,6 +1,7 @@
 package org.polyfrost.keyframe.export
 
 import net.minecraft.client.Minecraft
+import org.polyfrost.keyframe.KeyframeConfig
 //? if >1.8.9 {
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import org.polyfrost.keyframe.compat.blitPreview
@@ -97,7 +98,8 @@ object PreviewFrame {
 		val height = window.height
 		window.width = Editor.exportWidth
 		window.height = Editor.exportHeight
-		val scale = window.calculateScale(if (Export.active) guiScale else normalizedGuiScale(guiScale, Editor.exportHeight, height), mc.isEnforceUnicode)
+		val referenceHeight = if (KeyframeConfig.recordedGuiSize) Editor.previewRecordingHeight ?: height else height
+		val scale = window.calculateScale(if (Export.active) guiScale else normalizedGuiScale(guiScale, Editor.exportHeight, referenceHeight), mc.isEnforceUnicode)
 		window.width = width
 		window.height = height
 		return ceil(Editor.exportHeight.toDouble() / scale).toInt()
@@ -218,7 +220,7 @@ object PreviewFrame {
 
 	private fun exportGuiHeight(guiScale: Int): Int {
 		val mc = Minecraft.getInstance()
-		val screenHeight = if (Export.active) Export.screenHeight else mc.height
+		val screenHeight = if (Export.active) Export.screenHeight else if (KeyframeConfig.recordedGuiSize) Editor.previewRecordingHeight ?: mc.height else mc.height
 		val limit = normalizedGuiScale(guiScale, Editor.exportHeight, screenHeight).takeIf { it != 0 } ?: 1000
 		var scale = 1
 		while (scale < limit && Editor.exportWidth / (scale + 1) >= MIN_GUI_WIDTH && Editor.exportHeight / (scale + 1) >= MIN_GUI_HEIGHT) scale++

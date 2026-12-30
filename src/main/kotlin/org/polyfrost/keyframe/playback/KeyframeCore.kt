@@ -303,6 +303,9 @@ abstract class KeyframeCore {
 	val active: Boolean
 		get() = session != null
 
+	var leavingReplay = false
+		private set
+
 	private var optionsSaveDeferred = false
 
 	fun deferOptionsSave(): Boolean {
@@ -426,8 +429,9 @@ abstract class KeyframeCore {
 		started()
 	}
 
-	fun moveTo(tick: Int): Boolean {
+	fun moveTo(tick: Int, scrubbing: Boolean = false): Boolean {
 		val session = session ?: return false
+		session.scrubbing = scrubbing
 		val entry = entryBefore(session.entries, tick)
 		val checkpoint = session.checkpoints.lastOrNull { it.tick <= tick }
 		if (tick >= session.tick) {
@@ -622,10 +626,11 @@ abstract class KeyframeCore {
 
 	fun allowsScreen(screen: Screen?): Boolean {
 		if (ScreenReplay.clicking) return false
-		if (screen is ComposeScreen && screen !is EditorScreen) Editor.stepAside()
+		val failed = session?.channel?.isOpen == false
+		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
-		ScreenReplay.adopt(screen)
+		if (!failed) ScreenReplay.adopt(screen)
 		if (Minecraft.getInstance().gui.screen() !is EditorScreen) Minecraft.getInstance().gui.setScreen(EditorScreen())
 		return false
 	}
@@ -644,12 +649,21 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		Minecraft.getInstance().disconnect(next, false)
+		leaveReplay(next)
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {
 			optionsSaveDeferred = false
 			Minecraft.getInstance().options.save()
+		}
+	}
+
+	private fun leaveReplay(next: Screen) {
+		leavingReplay = true
+		try {
+			Minecraft.getInstance().disconnect(next, false)
+		} finally {
+			leavingReplay = false
 		}
 	}
 
@@ -660,7 +674,11 @@ abstract class KeyframeCore {
 	fun pump() {
 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
-		if (!session.channel.isOpen) return stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+		if (!session.channel.isOpen) {
+			stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+			if (session.preview) Editor.replayFailed()
+			return
+		}
 		LocalEvents.muted { pump(session) }
 	}
 
@@ -674,6 +692,8 @@ abstract class KeyframeCore {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
+			if (session.scrubbing) ScreenReplay.flush()
 			return
 		}
 
@@ -774,7 +794,7 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(EditorScreen(), false)
+		leaveReplay(EditorScreen())
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
@@ -829,6 +849,7 @@ abstract class KeyframeCore {
 		var playing = false
 		var speed = 1
 		var clipSpeed = 1f
+		var scrubbing = false
 		var scaled = false
 		var settle = SETTLE_TICKS
 		var tick = 0

@@ -7,7 +7,6 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.components.DebugScreenOverlay;
 import net.minecraft.client.render.Window;
 import org.polyfrost.keyframe.export.Export;
-import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.Puppet;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.objectweb.asm.Opcodes;
@@ -49,7 +48,7 @@ abstract class Mixin_GameGui_Puppet {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/DebugScreenOverlay;render(Lnet/minecraft/client/render/Window;)V")
 	)
 	private boolean keyframe$extractDebugOverlay(DebugScreenOverlay overlay, Window window) {
-		return Export.renderHud() && !Keyframe.INSTANCE.getPreviewing();
+		return Export.renderHud();
 	}
 }
 *///?}

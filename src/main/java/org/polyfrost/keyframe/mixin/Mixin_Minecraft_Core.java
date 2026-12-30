@@ -1,6 +1,10 @@
 package org.polyfrost.keyframe.mixin;
 
 import net.minecraft.client.Minecraft;
+//? if >=26.2 {
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.Screen;
+//?}
 //? if <26.2
 //import net.minecraft.client.gui.screens.Screen;
 //? if <1.21.11 {
@@ -44,6 +48,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 abstract class Mixin_Minecraft_Core {
+	//? if >=26.2 {
+	@Inject(method = "setScreenAndShow", at = @At("HEAD"), cancellable = true)
+	private void keyframe$skipForcedLoadingFrame(Screen screen, CallbackInfo ci) {
+		if (Keyframe.INSTANCE.getActive() && screen instanceof LevelLoadingScreen) ci.cancel();
+	}
+	//?}
 	//? if 1.8.9 {
 	/*@Unique
 	private @Nullable Connection keyframe$leaving;

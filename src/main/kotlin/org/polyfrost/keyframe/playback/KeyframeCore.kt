@@ -393,6 +393,7 @@ abstract class KeyframeCore {
 	) {
 		val mc = Minecraft.getInstance()
 		check(session == null && mc.level == null) { "Keyframe starts only from outside a world" }
+		if (export != null) mc.gui.setScreen(null)
 		Recorder.finish()
 		val protocol = SharedConstants.getCurrentVersion().protocolVersion()
 		val clip = range ?: ReplayReader(file, protocol).use { it.lastClip() } ?: error("$file has no recorded clip")
@@ -608,6 +609,11 @@ abstract class KeyframeCore {
 	fun allowsScreen(screen: Screen?): Boolean {
 		if (ScreenReplay.clicking) return false
 		if (screen is ComposeScreen && screen !is EditorScreen) Editor.stepAside()
+		// Every export clip opens a new replay session, so vanilla asks for the world loading screen at each clip start. Hide it there too, like in the editor preview.
+		if (screen is LevelLoadingScreen && active && !previewing && hidesLoadingScreen) {
+			if (Minecraft.getInstance().gui.screen() != null) Minecraft.getInstance().gui.setScreen(null)
+			return false
+		}
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
 		ScreenReplay.adopt(screen)

@@ -78,6 +78,31 @@ private class Scheduler(private val emit: (QueuedVoice, Boolean) -> Unit) {
 	fun clear() = planners.clear()
 }
 
+internal fun readUntil(tick: Int, live: Boolean, offline: Boolean) = if (live || offline) tick + LOOKAHEAD_TICKS else tick
+
+internal class LookAhead {
+	private val frames = ArrayDeque<QueuedVoice>()
+	private var moved = false
+
+	fun seek() {
+		moved = true
+	}
+
+	fun clear() {
+		frames.clear()
+		moved = false
+	}
+
+	fun advance(read: List<QueuedVoice>, tick: Int, live: Boolean): Pair<List<QueuedVoice>, Boolean>? {
+		frames += read
+		while (frames.firstOrNull()?.let { it.tick < tick } == true) frames.removeFirst()
+		if (!live) return null
+		val restart = moved
+		moved = false
+		return (if (restart) frames.toList() else read) to restart
+	}
+}
+
 private class Decoder(val stereo: Boolean, var lastTick: Int) {
 	val opus: OpusDecoder = OpusFrames.decoder(stereo)
 }
@@ -134,6 +159,7 @@ object Voice {
 	private var reader: ReplayReader? = null
 	private var held: ReplayRecord? = null
 	private var offline = false
+	private val lookAhead = LookAhead()
 	private val entities = HashMap<Int, UUID>()
 	private val decoders = HashMap<Int, Decoder>()
 
@@ -144,7 +170,10 @@ object Voice {
 		end()
 		this.reader = reader
 		this.offline = offline
+		lookAhead.seek()
 	}
+
+	fun seek() = lookAhead.seek()
 
 	fun end() {
 		reader?.close()
@@ -152,6 +181,7 @@ object Voice {
 		held = null
 		entities.clear()
 		decoders.clear()
+		lookAhead.clear()
 		Offline.clear()
 		onSoundThread(Sources::clear)
 	}
@@ -159,17 +189,26 @@ object Voice {
 	fun advance(tick: Int, live: Boolean) {
 		val reader = reader ?: return
 		val frames = ArrayList<QueuedVoice>()
+		val until = readUntil(tick, live, offline)
 		while (true) {
 			val record = held ?: reader.next() ?: break
-			if (record.tick > tick + LOOKAHEAD_TICKS) {
+			if (record.tick > until) {
 				held = record
 				break
 			}
 			held = null
-			if (live && record.type == ReplayFile.VOICE) decode(record)?.let(frames::add)
+			if (record.type != ReplayFile.VOICE) continue
+			if (live) decode(record)?.let(frames::add) else decoders.clear()
 		}
-		if (!live) return
-		if (offline) Offline.schedule(frames, tick) else onSoundThread { Sources.schedule(frames, tick) }
+		if (offline) {
+			if (live) Offline.schedule(frames, tick)
+			return
+		}
+		val (queue, restart) = lookAhead.advance(frames, tick, live) ?: return
+		onSoundThread {
+			if (restart) Sources.clear()
+			Sources.schedule(queue, tick)
+		}
 	}
 
 	fun pump(paused: Boolean) {

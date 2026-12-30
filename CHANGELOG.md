@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The editor's "Video settings" button is now an "Options" button.
+- Dragging forward along the editor timeline now shows the footage under the cursor as you drag, instead of freezing until you slow down.
 
 ### Fixed
 

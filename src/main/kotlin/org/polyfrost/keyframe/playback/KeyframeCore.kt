@@ -422,8 +422,9 @@ abstract class KeyframeCore {
 		started()
 	}
 
-	fun moveTo(tick: Int): Boolean {
+	fun moveTo(tick: Int, scrubbing: Boolean = false): Boolean {
 		val session = session ?: return false
+		session.scrubbing = scrubbing
 		val entry = entryBefore(session.entries, tick)
 		val checkpoint = session.checkpoints.lastOrNull { it.tick <= tick }
 		if (tick >= session.tick) {
@@ -669,6 +670,8 @@ abstract class KeyframeCore {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
+			if (session.scrubbing) ScreenReplay.flush()
 			return
 		}
 
@@ -824,6 +827,7 @@ abstract class KeyframeCore {
 		var playing = false
 		var speed = 1
 		var clipSpeed = 1f
+		var scrubbing = false
 		var scaled = false
 		var settle = SETTLE_TICKS
 		var tick = 0

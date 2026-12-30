@@ -72,6 +72,7 @@ object PreviewTexture {
 		//? if <1.21.11
 		/*makeOpaque(texture)*/
 		filled = true
+		Editor.previewDrawn(source)
 	}
 
 	//? if <1.21.11 {

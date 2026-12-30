@@ -8,6 +8,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.gson.Gson
+//? if >=1.21.11
+import com.mojang.renderpearl.api.textures.GpuTexture
+//? if <1.21.11
+/*import org.polyfrost.keyframe.compat.GpuTexture*/
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
@@ -75,6 +79,7 @@ internal const val MAX_ZOOM = 64f
 private const val TITLE_TICKS = 3 * TICKS_PER_SECOND
 private const val SWEEP_DELAY_TICKS = 2 * TICKS_PER_SECOND
 private const val STUCK_TICKS = 10 * TICKS_PER_SECOND
+private const val SCRUB_REST_TICKS = 5
 
 private const val MENU_SOUND_TICKS = 3
 
@@ -118,6 +123,8 @@ object Editor {
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
 	private var scrubbing = false
+	private var scrubRest = 0
+	private var pictureDue = false
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
 	private var detour: Pair<Path, Int>? = null
@@ -210,6 +217,8 @@ object Editor {
 	var speed by mutableIntStateOf(1)
 		private set
 	var reversing by mutableStateOf(false)
+		private set
+	internal var scrubPicture by mutableStateOf<ByteArray?>(null)
 		private set
 	var waiting by mutableStateOf(false)
 		private set
@@ -318,6 +327,8 @@ object Editor {
 		previewFile = null
 		detour = null
 		frozen = false
+		scrubPicture = null
+		ScrubPictures.clear()
 		PreviewTexture.close()
 		HudManager.viewport = null
 		KeyframeConfig.save()
@@ -326,6 +337,7 @@ object Editor {
 	fun tick() {
 		if (!opened) return
 		if (away) return comeBack()
+		pictureDue = true
 		exportProblem = formatProblem(KeyframeConfig.chosenEncoder(), KeyframeConfig.container, KeyframeConfig.colorFormat, KeyframeConfig.sizeTarget != SizeTarget.BEST)
 		update()
 		if (FreeCamera.steering && !Minecraft.getInstance().isWindowActive) FreeCamera.releaseMouse()
@@ -418,11 +430,12 @@ object Editor {
 	}
 
 	fun followScrub() {
+		scrubRest++
 		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing || !Keyframe.settled) return
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
-		if (tick < Keyframe.tick && !Keyframe.held) return
+		if (tick < Keyframe.tick && (!Keyframe.held || scrubPicture != null && scrubRest < SCRUB_REST_TICKS)) return
 		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
@@ -507,8 +520,31 @@ object Editor {
 	}
 
 	fun scrub(time: Int) {
+		val before = playhead
 		scrubbing = true
 		movePlayhead(time)
+		if (playhead == before) return
+		scrubRest = 0
+		scrubPicture = if (playhead < previewTime()) ScrubPictures.nearest(playhead)?.jpeg ?: thumbnail() else null
+	}
+
+	private fun previewTime(): Int {
+		val clip = clips.getOrNull(playingIndex) ?: return 0
+		return startTime(clips, playingIndex) + clip.timelineOffset(Keyframe.tick)
+	}
+
+	private fun thumbnail(): ByteArray? {
+		val (index, _, tick) = target() ?: return null
+		return info(clips[index])?.let { thumbnailAt(Thumbnails.of(it), tick) }?.jpeg
+	}
+
+	internal fun previewDrawn(texture: GpuTexture) {
+		if (!pictureDue) return
+		pictureDue = false
+		val time = previewTime()
+		if (!(scrubbing && playhead < time) && (Keyframe.held || Keyframe.playing || Export.ready())) scrubPicture = null
+		if (!Keyframe.settled || FreeCamera.fly != null) return
+		ScrubPictures.offer(texture, time) { scrubbing || Export.ready() }
 	}
 
 	private fun movePlayhead(time: Int) {

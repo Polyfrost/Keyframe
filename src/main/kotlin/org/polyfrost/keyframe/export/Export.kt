@@ -14,6 +14,8 @@ import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
+//? if <26.2
+/*import org.polyfrost.keyframe.compat.overlay*/
 import net.minecraft.util.TimeSource
 import net.minecraft.util.Util
 //? if >=1.21.11 <26.4 {
@@ -225,6 +227,11 @@ object Export {
 
 	private fun advance(session: Session) {
 		session.waiting = false
+		if (Minecraft.getInstance().gui.overlay() != null) {
+			session.waiting = true
+			if (System.nanoTime() - session.lastReady >= READINESS_TIMEOUT) abort(session, "a loading overlay did not close")
+			return
+		}
 		if (session.frame < 0) {
 			session.lastReady = System.nanoTime()
 		} else {

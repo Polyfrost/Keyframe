@@ -603,6 +603,10 @@ internal fun pushServerPack(id: UUID, path: Path) = Minecraft.getInstance().down
 	configureForLocalWorld()
 	pushLocalPack(id, path)
 }
+
+internal fun dropServerPacks() = Minecraft.getInstance().downloadedPackSource.cleanupAfterDisconnect()
+
+internal fun clearServerPacks() = Minecraft.getInstance().clearDownloadedResourcePacks()
 //?} else {
 /*import net.minecraft.text.LiteralText
 import net.minecraft.network.chat.Component
@@ -1133,5 +1137,13 @@ object ArgentumCompat {
 
 internal fun pushServerPack(id: UUID, path: Path) {
 	Minecraft.getInstance().resourcePacks.applyServerPack(path.toFile())
+}
+
+internal fun dropServerPacks() {
+	Minecraft.getInstance().resourcePacks.removeServerPack()
+}
+
+internal fun clearServerPacks() {
+	Minecraft.getInstance().resourcePacks.removeServerPack()
 }
 *///?}

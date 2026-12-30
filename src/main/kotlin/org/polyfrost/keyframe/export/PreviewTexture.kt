@@ -10,6 +10,8 @@ import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
 //?}
 import net.minecraft.client.Minecraft
+//? if <26.2
+/*import org.polyfrost.keyframe.compat.overlay*/
 //? if <1.21.11 {
 /*import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
@@ -53,6 +55,7 @@ object PreviewTexture {
 
 	@JvmStatic
 	fun capture() {
+		if (Minecraft.getInstance().gui.overlay() != null) return
 		val texture = texture ?: return
 		val source = Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture ?: return
 		Thumbnails.offer(source)

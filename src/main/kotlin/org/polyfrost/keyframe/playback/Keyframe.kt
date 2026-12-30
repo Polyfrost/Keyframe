@@ -559,7 +559,6 @@ object Keyframe : KeyframeCore() {
 	override fun stopped() {
 		tickScale = 1f
 		ArgentumCompat.forceUnbatchedFont(false)
-		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()
 		Minecraft.getInstance().setCurrentServerEntry(null)
 	}

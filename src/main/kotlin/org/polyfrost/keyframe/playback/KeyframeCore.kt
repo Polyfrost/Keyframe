@@ -402,6 +402,7 @@ abstract class KeyframeCore {
 	) {
 		val mc = Minecraft.getInstance()
 		check(session == null && mc.level == null) { "Keyframe starts only from outside a world" }
+		if (export != null) mc.gui.setScreen(null)
 		Recorder.finish()
 		val protocol = SharedConstants.getCurrentVersion().protocolVersion()
 		val clip = range ?: ReplayReader(file, protocol).use { it.lastClip() } ?: error("$file has no recorded clip")
@@ -417,7 +418,6 @@ abstract class KeyframeCore {
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
 		skipToOrigin(session)
-		ServerPacks.replay(file, protocol, clip.start)
 		ConfigReplay.begin(file, protocol)
 		started()
 	}
@@ -619,6 +619,11 @@ abstract class KeyframeCore {
 	fun allowsScreen(screen: Screen?): Boolean {
 		if (ScreenReplay.clicking) return false
 		if (screen is ComposeScreen && screen !is EditorScreen) Editor.stepAside()
+		// Every export clip opens a new replay session, so vanilla asks for the world loading screen at each clip start. Hide it there too, like in the editor preview.
+		if (screen is LevelLoadingScreen && active && !previewing && hidesLoadingScreen) {
+			if (Minecraft.getInstance().gui.screen() != null) Minecraft.getInstance().gui.setScreen(null)
+			return false
+		}
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
 		ScreenReplay.adopt(screen)
@@ -640,7 +645,8 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		Minecraft.getInstance().disconnect(next, false)
+		Minecraft.getInstance().disconnect(next, true)
+		if (next !is EditorScreen) ServerPacks.clear()
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {
@@ -697,7 +703,7 @@ abstract class KeyframeCore {
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
-			if (session.export == null) stop()
+			if (session.export == null) stop(EditorScreen())
 			return
 		}
 		advance(session)
@@ -772,11 +778,10 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(EditorScreen(), false)
+		Minecraft.getInstance().disconnect(EditorScreen(), true)
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
-		ServerPacks.push()
 	}
 
 	fun onChannelException(cause: Throwable) {

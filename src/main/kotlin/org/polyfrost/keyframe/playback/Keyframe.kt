@@ -185,12 +185,12 @@ object Keyframe : KeyframeCore() {
 	override fun worldKey(): String? = Minecraft.getInstance().level?.dimension()?.toString()
 
 	override fun encodeWorld(world: CapturedWorld): ByteArray =
-		ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { it.writeSavedWorld(world as SavedWorld) } }.toByteArray()
+		ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { it.writeModernWorld(world as SavedWorld) } }.toByteArray()
 
-	override fun decodeWorld(bytes: ByteArray): CapturedWorld = DataInputStream(bytes.inputStream()).use { it.readSavedWorld() }
+	override fun decodeWorld(bytes: ByteArray): CapturedWorld = DataInputStream(bytes.inputStream()).use { it.readModernWorld() }
 
 	override fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld> = (world as SavedWorld).let { saved ->
-		saved.chunks.values.map(SavedChunk::inflate) + saved.frames to SavedWorld(saved.players, emptyMap(), emptyList(), saved.titleTime)
+		saved.chunks.values.map(SavedChunk::inflate) + saved.frames to SavedWorld(saved.players, emptyMap(), emptyList(), saved.titleTime, saved.waypoints)
 	}
 
 	override fun started() {
@@ -247,10 +247,11 @@ object Keyframe : KeyframeCore() {
 		player.activeEffectsMap.clear()
 		resetSyncedData(player)
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
-		//? if >=1.21.11
-		Minecraft.getInstance().connection?.waypointManager?.let { waypoints -> waypoints.forEachWaypoint(player, waypoints::untrackWaypoint) }
 		clearHud()
 	}
+
+	//? if >=1.21.11
+	override fun clearWaypoints() = WorldCapture.keepWaypoints(emptySet())
 
 	private fun clearHud() {
 		val hud = Minecraft.getInstance().gui.hud
@@ -568,7 +569,6 @@ object Keyframe : KeyframeCore() {
 		clearHud()
 	}
 
-	// flags, air, potion particles, arrows, absorption and score
 	private fun resetSyncedData(player: LocalPlayer) {
 		val data = player.syncedData
 		data.update(0, 0.toByte())

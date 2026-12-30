@@ -62,6 +62,8 @@ import net.minecraft.world.entity.Leashable
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.GameType
+//? if >=1.21.11
+import net.minecraft.world.waypoints.TrackedWaypoint
 //? if <1.21.11
 //import net.minecraft.world.entity.ExperienceOrb
 //?} else {
@@ -97,6 +99,8 @@ import net.minecraft.world.scores.DisplaySlot
 import org.polyfrost.keyframe.recording.Recorder
 import java.util.EnumSet
 import java.util.Optional
+//? if >=1.21.11
+import java.util.UUID
 import java.util.function.IntPredicate
 
 object WorldCapture {
@@ -314,8 +318,13 @@ object WorldCapture {
 		for (event in (mc.gui.hud.bossOverlay).events.values) {
 			add(ClientboundBossEventPacket.createAddPacket(event))
 		}
-		//? if >=1.21.11
-		connection.waypointManager.forEachWaypoint(player) { add(ClientboundTrackedWaypointPacket(ClientboundTrackedWaypointPacket.Operation.TRACK, it)) }
+		val waypoints = HashSet<String>()
+		//? if >=1.21.11 {
+		connection.waypointManager.forEachWaypoint(player) {
+			waypoints += waypointId(it)
+			add(ClientboundTrackedWaypointPacket(ClientboundTrackedWaypointPacket.Operation.TRACK, it))
+		}
+		//?}
 		val hud = mc.gui.hud
 		val titleTime = hud.titleTime
 		if (titleTime > 0) {
@@ -325,7 +334,7 @@ object WorldCapture {
 		}
 		// entities that left would otherwise pile up for as long as the game records
 		spawnData.keys.removeIf(IntPredicate { level.getEntity(it) == null })
-		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime) }
+		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime, waypoints) }
 	}
 
 	internal fun restore(channel: EmbeddedChannel, world: SavedWorld): List<ByteArray>? {
@@ -360,7 +369,19 @@ object WorldCapture {
 		mc.level?.players()?.filter { it.uuid !in world.players }?.forEach { it.skin }
 		val gone = connection.onlinePlayerIds.filter { it !in world.players }
 		if (gone.isNotEmpty()) connection.handlePlayerInfoRemove(ClientboundPlayerInfoRemovePacket(gone))
+		//? if >=1.21.11
+		world.waypoints?.let(::keepWaypoints)
 	}
+
+	//? if >=1.21.11 {
+	internal fun keepWaypoints(ids: Set<String>) {
+		val mc = Minecraft.getInstance()
+		val waypoints = mc.connection?.waypointManager ?: return
+		waypoints.forEachWaypoint(mc.player ?: return) { if (waypointId(it) !in ids) waypoints.untrackWaypoint(it) }
+	}
+
+	private fun waypointId(waypoint: TrackedWaypoint) = waypoint.id().map(UUID::toString) { it }
+	//?}
 
 	//? if <1.21.11 {
 	/*private fun experienceOrb(orb: ExperienceOrb, base: net.minecraft.world.phys.Vec3): Packet<*> {

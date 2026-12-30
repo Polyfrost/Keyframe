@@ -99,7 +99,13 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 	}
 }
 
-internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
+internal class SavedWorld(
+	val players: Set<UUID>,
+	val chunks: Map<Long, SavedChunk>,
+	val frames: List<ByteArray>,
+	val titleTime: Int = 0,
+	val waypoints: Set<String>? = null,
+) : CapturedWorld
 
 internal fun <T> packChunks(raw: Map<Long, T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.mapValues { (pos, chunk) ->
 	val bytes = encode(chunk)
@@ -159,6 +165,20 @@ internal fun DataInputStream.readSavedWorld(): SavedWorld {
 	val chunks = HashMap<Long, SavedChunk>()
 	repeat(readInt()) { chunks[readLong()] = SavedChunk(readLong(), readInt(), readBlob()) }
 	return SavedWorld(players, chunks, List(readInt()) { readBlob() }, readInt())
+}
+
+internal fun DataOutputStream.writeModernWorld(world: SavedWorld) {
+	writeSavedWorld(world)
+	world.waypoints?.let {
+		writeInt(it.size)
+		it.forEach(::writeUTF)
+	}
+}
+
+internal fun DataInputStream.readModernWorld(): SavedWorld {
+	val world = readSavedWorld()
+	if (available() == 0) return world
+	return SavedWorld(world.players, world.chunks, world.frames, world.titleTime, List(readInt()) { readUTF() }.toSet())
 }
 
 internal class WorldRecord(val key: String, val latest: Map<Int, ByteArray>, val transition: ByteArray?, val chat: ByteArray?, val world: ByteArray) {
@@ -234,6 +254,8 @@ abstract class KeyframeCore {
 	protected abstract fun frame(payload: ByteArray, skips: (Int) -> Boolean): Any?
 
 	internal abstract fun clearWorld(level: ClientLevel, player: LocalPlayer)
+
+	internal open fun clearWaypoints() {}
 
 	internal abstract fun scaleTicks(session: Session, rate: Float)
 
@@ -469,6 +491,7 @@ abstract class KeyframeCore {
 		session.latest.clear()
 		session.carried.clear()
 		clearWorld(level, player)
+		clearWaypoints()
 		skipToOrigin(session)
 		return true
 	}

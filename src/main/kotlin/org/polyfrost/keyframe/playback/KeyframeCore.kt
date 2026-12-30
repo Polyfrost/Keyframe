@@ -70,6 +70,7 @@ private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSIT
 private const val CHECKPOINT_TICKS = 200
 private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
+private const val MAX_LOAD_WAIT_TICKS = 600
 
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
 
@@ -225,6 +226,9 @@ abstract class KeyframeCore {
 	protected open val levelReady: Boolean
 		get() = true
 
+	protected open val terrainArrived: Boolean
+		get() = false
+
 	protected abstract fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection>
 
 	protected abstract fun frame(payload: ByteArray, skips: (Int) -> Boolean): Any?
@@ -267,13 +271,15 @@ abstract class KeyframeCore {
 
 	internal open val spawnPlay = BitSet()
 
+	internal open val scoreboardPlay = BitSet()
+
 	internal open val positionPlay = BitSet()
 
 	internal open fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld>? = null
 
 	internal open fun seeded(world: CapturedWorld) = restored(world)
 
-	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, spawnPlay, positionPlay, ::expandWorld) }
+	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, BitSet().apply { or(spawnPlay); or(scoreboardPlay) }, positionPlay, ::expandWorld) }
 
 	private fun expandWorld(payload: ByteArray, tick: Int): List<ReplayRecord>? = try {
 		val record = WorldRecord.decode(payload)
@@ -359,6 +365,9 @@ abstract class KeyframeCore {
 
 	val quietLeadIn: Boolean
 		get() = session?.let { it.export?.quietLeadIn == true && it.tick < it.clip.start } == true
+
+	val exportEnded: Boolean
+		get() = session?.let { it.export != null && it.tick >= it.clip.end } == true
 
 	val canRewind: Boolean
 		get() = session?.let { !it.worldChanged || it.checkpoints.any { checkpoint -> checkpoint.tick < it.tick } || fileWorld(it, it.tick - 1) != null } == true
@@ -682,7 +691,10 @@ abstract class KeyframeCore {
 		}
 
 		if (session.export != null) {
-			if (!loaded && !inMenu && !session.exporting) return advance(session)
+			if (!loaded && !inMenu && !session.exporting) {
+				if (!terrainArrived || session.loadWait++ >= MAX_LOAD_WAIT_TICKS) advance(session)
+				return
+			}
 			if (!holdForExport(session)) return stop(EditorScreen())
 			if (!session.exporting) return
 		}
@@ -823,6 +835,7 @@ abstract class KeyframeCore {
 		var pending: ReplayRecord? = null
 		var handedOff = false
 		var exporting = false
+		var loadWait = 0
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false

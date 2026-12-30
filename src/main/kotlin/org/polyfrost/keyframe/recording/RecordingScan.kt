@@ -9,6 +9,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
+import java.util.UUID
 import kotlin.io.path.nameWithoutExtension
 import kotlin.math.sqrt
 
@@ -50,6 +51,7 @@ class RecordingInfo(
 	val worlds: List<Int> = emptyList(),
 	val world: String = "",
 	val resumes: Set<Int> = emptySet(),
+	val packs: List<Pair<Int, List<Pair<UUID, String>>>> = emptyList(),
 ) {
 	val fileName: String get() = path.fileName.toString()
 	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
@@ -62,7 +64,7 @@ class RecordingInfo(
 		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, clipTitle(clipHighlights) ?: "Clip")
 
 	fun withClips(clips: List<Clip>, clip: Clip? = null) =
-		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world, resumes)
+		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world, resumes, packs)
 
 	fun splitClips(): List<RecordingInfo> {
 		val takes = clips.fold(emptyList<List<Clip>>()) { acc, clip ->
@@ -105,6 +107,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val worlds = mutableListOf<Int>()
 	val entryTracker = EntryTracker()
 	val resumes = HashSet<Int>()
+	val packs = mutableListOf<Pair<Int, List<Pair<UUID, String>>>>()
 	var takeStart = -1
 	var clipStart = -1
 	var screenStart = -1
@@ -146,6 +149,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 				ReplayFile.HIGHLIGHT -> highlights += decodeHighlight(record.tick, record.payload)
 				ReplayFile.THUMBNAIL -> decodeThumbnail(record.payload)?.let { thumbnail -> thumbnails += thumbnail }
 				ReplayFile.VOICE -> runCatching { voiceTrack(record.payload) }.getOrNull()?.let(tracks::add)
+				ReplayFile.RESOURCE_PACKS -> runCatching { decodePacks(record.payload) }.getOrNull()?.let { packs += record.tick to it }
 				ReplayFile.WINDOW_SIZE -> if (record.payload.size >= 2 * Int.SIZE_BYTES) ByteBuffer.wrap(record.payload).let { buffer -> windowSize = buffer.int to buffer.int }
 				ReplayFile.SCREEN_TRANSITION -> {
 					if (screenStart >= 0) screens += Clip(screenStart, record.tick)
@@ -173,6 +177,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		worlds = worlds,
 		world = reader.header.world,
 		resumes = resumes,
+		packs = packs,
 	)
 }
 

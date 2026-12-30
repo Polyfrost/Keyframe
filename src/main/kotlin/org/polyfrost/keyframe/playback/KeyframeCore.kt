@@ -408,7 +408,6 @@ abstract class KeyframeCore {
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
 		skipToOrigin(session)
-		ServerPacks.replay(file, protocol, clip.start)
 		ConfigReplay.begin(file, protocol)
 		started()
 	}
@@ -630,7 +629,8 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		Minecraft.getInstance().disconnect(next, false)
+		Minecraft.getInstance().disconnect(next, true)
+		if (next !is EditorScreen) ServerPacks.clear()
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {
@@ -682,7 +682,7 @@ abstract class KeyframeCore {
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
-			if (session.export == null) stop()
+			if (session.export == null) stop(EditorScreen())
 			return
 		}
 		advance(session)
@@ -757,11 +757,10 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(EditorScreen(), false)
+		Minecraft.getInstance().disconnect(EditorScreen(), true)
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
-		ServerPacks.push()
 	}
 
 	fun onChannelException(cause: Throwable) {

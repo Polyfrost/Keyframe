@@ -200,6 +200,9 @@ object Keyframe : KeyframeCore() {
 		get() = Minecraft.getInstance().connection?.hasClientLoaded() == true
 	//?}
 
+	override val terrainArrived: Boolean
+		get() = Minecraft.getInstance().player?.let { Minecraft.getInstance().level?.chunkSource?.hasChunk(it.blockX shr 4, it.blockZ shr 4) } == true
+
 	override fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection> {
 		val channel = EmbeddedChannel(false, false)
 		val connection = Connection(PacketFlow.CLIENTBOUND)

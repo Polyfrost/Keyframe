@@ -62,6 +62,7 @@ accessible field net/minecraft/world/entity/LivingEntity$SwingState animation F
 #?}
 
 #? if >=26.2 {
+accessible field net/minecraft/client/gui/Gui screen Lnet/minecraft/client/gui/screens/Screen;
 accessible method net/minecraft/client/gui/Hud extractSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
 accessible field net/minecraft/client/gui/Hud title Lnet/minecraft/network/chat/Component;
 accessible field net/minecraft/client/gui/Hud subtitle Lnet/minecraft/network/chat/Component;

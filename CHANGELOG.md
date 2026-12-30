@@ -7,9 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Zooming now shows in replays and exports on 1.8.9. Recordings made before this update do not contain the zoom.
+- Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
+- A server's resource pack no longer stays on after you close a replay of that server.
+
+### Added
+
+- "Save highlights automatically" option for Shadow Replay. It saves clips of the highlight kinds you have turned on without asking first.
+
 ### Changed
 
 - The editor's "Video settings" button is now an "Options" button.
+- Recording costs a little less on every frame.
+- Opening, exporting and skipping around long recordings in the editor is much faster.
+- Playing back a recording in the editor stutters less every 10 seconds.
+- Dragging forward along the editor timeline now shows the footage under the cursor as you drag, instead of freezing until you slow down.
 
 ### Fixed
 
@@ -23,6 +37,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
+- Memory use no longer keeps growing the longer you play with Keyframe on.
+- Leaving a world or closing the editor now frees the memory Keyframe used for it.
+- Closing a replay while resource packs are loading no longer leaves the loading screen stuck.
+- BetterF3 now shows in the editor preview when it was open in the recording. On 1.21.1 and 1.8.9, so does the normal F3 screen.
+- When a replay fails, the editor stays open and tells you, instead of showing a disconnect screen and opening again when you join a server.
+- Closing the editor while in a world goes back to the game instead of the title screen.
+- Simple Voice Chat's disconnected icon no longer shows in replays and exports.
+- Replays no longer close with "The server sent an invalid packet" when a player chat message refers to one from before the clip or skip.
+- New Shadow Replay clips no longer load scoreboards and teams twice.
+- Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
+- Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
 
 ## [1.0.2] - 2026-12-26
 

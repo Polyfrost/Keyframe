@@ -11,6 +11,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server's resource pack no longer stays on after you close a replay of that server.
 
+### Added
+
+- "Save highlights automatically" option for Shadow Replay. It saves clips of the highlight kinds you have turned on without asking first.
+
+### Changed
+
+- The editor's "Video settings" button is now an "Options" button.
+
+### Fixed
+
+- Server resource packs removed during a recording no longer stay loaded when you watch it back.
+- Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
+- The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
+- Recordings no longer save the Simple Voice Chat connection secret.
+- Turning the HUD off for an export now also hides OneConfig HUDs.
+- Opening the editor while in a world now leaves the world first.
+- Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
+- On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
+- Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
+- Replays no longer close with "The server sent an invalid packet" when a player chat message refers to one from before the clip or skip.
+- New Shadow Replay clips no longer load scoreboards and teams twice.
+- Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
+- Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
+
 ## [1.0.2] - 2026-12-26
 
 ### Added

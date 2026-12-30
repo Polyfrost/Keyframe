@@ -849,9 +849,25 @@ object ScreenReplay : ScreenReplayCore() {
 	fun extractPreviewDebugOverlay(graphics: GuiGraphicsExtractor) {
 		//? if >=1.21.11 {
 		if (!Keyframe.previewing || !Export.renderHud()) return
-		PreviewFrame.fitGui(graphics) { Minecraft.getInstance().gui.hud.extractDebugOverlay(graphics) }
+		PreviewFrame.fitGui(graphics) { withPreviewedScreen { Minecraft.getInstance().gui.hud.extractDebugOverlay(graphics) } }
 		//?}
 	}
+
+	//? if >=1.21.11 {
+	private fun withPreviewedScreen(extract: () -> Unit) {
+		//? if >=26.2 {
+		val holder = Minecraft.getInstance().gui
+		//?} else
+		//val holder = Minecraft.getInstance()
+		val editor = holder.screen
+		holder.screen = previewed
+		try {
+			extract()
+		} finally {
+			holder.screen = editor
+		}
+	}
+	//?}
 
 	var extractedPreviewToasts = false
 

@@ -11,10 +11,14 @@ import com.google.gson.Gson
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
+//? if >=1.21.1
+import net.minecraft.network.chat.Component
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
 //? if <1.21.1 {
-/*import org.polyfrost.keyframe.compat.execute
+/*import org.polyfrost.keyframe.compat.Component
+import org.polyfrost.keyframe.compat.disconnect
+import org.polyfrost.keyframe.compat.execute
 import org.polyfrost.keyframe.compat.isWindowActive
 import org.polyfrost.keyframe.compat.open
 import org.polyfrost.keyframe.compat.tick
@@ -237,6 +241,7 @@ object Editor {
 
 	fun open() {
 		Recorder.finish()
+		leaveWorld()
 		opened = true
 		load()
 		scanLibrary()
@@ -257,6 +262,13 @@ object Editor {
 		}
 		selected = index
 		seek(startTime(clips, index))
+	}
+
+	private fun leaveWorld() {
+		val mc = Minecraft.getInstance()
+		if (Keyframe.active || mc.level == null) return
+		mc.connection?.connection?.disconnect(Component.literal("Opened the Keyframe editor"))
+		mc.disconnect(EditorScreen(), false)
 	}
 
 	fun openElsewhere(open: () -> Unit) {

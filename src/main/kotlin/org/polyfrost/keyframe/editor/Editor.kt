@@ -383,7 +383,7 @@ object Editor {
 		if (!Keyframe.settled) return
 		if (detour == null) frozen = false
 		when {
-			scrubbing -> followScrub()
+			scrubbing -> {}
 			reversing -> stepBack()
 			playing -> follow()
 			else -> sweep()
@@ -430,12 +430,13 @@ object Editor {
 		seek(playhead - speed * REVERSE_STEP_TICKS)
 	}
 
-	private fun followScrub() {
+	fun followScrub() {
+		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing || !Keyframe.settled) return
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
 		if (tick < Keyframe.tick && !Keyframe.held) return
-		Keyframe.moveTo(tick)
+		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
 	private fun follow() {

@@ -7,9 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
+- A server's resource pack no longer stays on after you close a replay of that server.
+
+### Added
+
+- "Save highlights automatically" option for Shadow Replay. It saves clips of the highlight kinds you have turned on without asking first.
+
 ### Changed
 
 - The editor's "Video settings" button is now an "Options" button.
+- Dragging forward along the editor timeline now shows the footage under the cursor as you drag, instead of freezing until you slow down.
 
 ### Fixed
 
@@ -26,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing the editor while in a world goes back to the game instead of the title screen.
 - With PolyPlus, closing the Mods page you opened from the editor now returns to the editor instead of the main menu.
 - Play loads the replay again after it failed, instead of doing nothing.
+- Simple Voice Chat's disconnected icon no longer shows in replays and exports.
+- Replays no longer close with "The server sent an invalid packet" when a player chat message refers to one from before the clip or skip.
+- New Shadow Replay clips no longer load scoreboards and teams twice.
+- Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
+- Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
 
 ## [1.0.2] - 2026-12-26
 

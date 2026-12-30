@@ -1128,6 +1128,7 @@ object Editor {
 		val mc = Minecraft.getInstance()
 		val protocol = protocol()
 		thread(name = "Keyframe Library", isDaemon = true) {
+			Recorder.awaitSaves()
 			val found = try {
 				listOf(recordings, Recorder.clipsDirectory).flatMap { dir ->
 					Files.createDirectories(dir)

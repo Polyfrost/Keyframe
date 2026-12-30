@@ -293,6 +293,10 @@ object Recorder {
 		}
 	}
 
+	internal fun awaitSaves() {
+		saver.submit {}.get()
+	}
+
 	fun tick() {
 		if (!resumed) {
 			resumed = true
@@ -482,7 +486,13 @@ object Recorder {
 		recording = false
 		paused = false
 		writeHeldClips()
-		if (hasRecording && lastClipTick >= 0) marker(ReplayFile.MARKER_CLIPS_MOVED)
+		val session = ClosedSession(path!!, protocol, savedClips, lastClipTick, hasRecording).takeUnless { hasRecording && lastClipTick < 0 }
+		try {
+			session?.remember()
+			if (hasRecording && session != null) marker(ReplayFile.MARKER_CLIPS_MOVED)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not note that {} has unsaved clips", path, e)
+		}
 		ExternalAudio.stop()
 		this.writer = null
 		this.connection = null
@@ -493,13 +503,7 @@ object Recorder {
 		pendingWorld?.complete(null)
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
-		if (hasRecording && lastClipTick < 0) return
-		val session = ClosedSession(path!!, protocol, savedClips, lastClipTick, hasRecording)
-		try {
-			session.remember()
-		} catch (e: IOException) {
-			LOGGER.warn("Could not note that {} has unsaved clips", session.path, e)
-		}
+		session ?: return
 		val saving = saver.submit { sort(session) }
 		if (wait) saving.get()
 	}

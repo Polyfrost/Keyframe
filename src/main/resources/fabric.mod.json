@@ -16,6 +16,12 @@
 		],
 		"voicechat": [
 			"org.polyfrost.keyframe.recording.SimpleVoiceChat"
+		],
+		"frex_flawless_frames": [
+			{
+				"value": "org.polyfrost.keyframe.export.FlawlessFrames",
+				"adapter": "kotlin"
+			}
 		]
 	},
 	"accessWidener": "keyframe.accesswidener",

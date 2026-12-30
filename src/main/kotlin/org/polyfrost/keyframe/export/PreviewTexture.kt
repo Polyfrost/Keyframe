@@ -25,6 +25,8 @@ import org.polyfrost.keyframe.compat.colorTexture
 import org.polyfrost.keyframe.editor.Crop
 import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.playback.Keyframe
+//? if >=1.21.1
+import org.polyfrost.keyframe.playback.WorldCapture
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.Thumbnails
 
@@ -53,6 +55,8 @@ object PreviewTexture {
 
 	@JvmStatic
 	fun capture() {
+		val waiting = texture != null && awaitsTerrain()
+		FlawlessFrames.active = waiting && Keyframe.terrainWait?.settling == false
 		val texture = texture ?: return
 		val source = Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture ?: return
 		Thumbnails.offer(source)
@@ -64,7 +68,7 @@ object PreviewTexture {
 			filled = false
 			return
 		}
-		if (Editor.frozen || Keyframe.rolling) {
+		if (Editor.frozen || Keyframe.rolling || waiting) {
 			if (filled) encoder.copyTextureToTexture(texture, source, 0, 0, 0, 0, 0, width, height)
 			return
 		}
@@ -72,6 +76,16 @@ object PreviewTexture {
 		//? if <1.21.11
 		/*makeOpaque(texture)*/
 		filled = true
+	}
+
+	private fun awaitsTerrain(): Boolean {
+		if (Editor.frozen || Keyframe.rolling || !(Keyframe.loaded || Keyframe.inMenu)) return false
+		val wait = Keyframe.terrainWait?.takeIf { it.active } ?: return false
+		if (Editor.playing || Editor.reversing || Editor.flying) wait.end()
+		//? if >=1.21.1
+		if (wait.active) Minecraft.getInstance().level?.let(WorldCapture::settleLight)
+		wait.frame(Export.ready(), System.nanoTime())
+		return wait.active && !Editor.scrubbing
 	}
 
 	//? if <1.21.11 {

@@ -776,6 +776,7 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 			val message = when {
 				Editor.clips.isEmpty() -> "Add a recording to start editing"
 				Editor.waiting -> "Finding this moment in the replay"
+				Editor.building -> "Loading the terrain"
 				else -> null
 			}
 			Crossfade(message, animationSpec = tween(FADE_MILLIS)) { if (it != null) PreviewMessage(it) }

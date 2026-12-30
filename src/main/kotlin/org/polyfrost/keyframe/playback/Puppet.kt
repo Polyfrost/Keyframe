@@ -41,9 +41,9 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.SwingAnimationType
 import net.minecraft.world.item.component.SwingAnimation
 //?}
-import org.polyfrost.keyframe.camera.ViewCapture
 import org.polyfrost.keyframe.editor.CameraPose
 //?}
+import org.polyfrost.keyframe.camera.ViewCapture
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
@@ -851,7 +851,6 @@ object Puppet : PuppetCore() {
 /*object Puppet : PuppetCore() {
 	private var cameraEntity: Snowball? = null
 	private var freeRoll = 0f
-	private var freeFov = Float.NaN
 	private var beforeFree: Int? = null
 	private val sampledSlots = HashMap<Int, ItemStack?>()
 	private var livePerspective: Int? = null
@@ -869,6 +868,7 @@ object Puppet : PuppetCore() {
 		livePerspective = null
 		playYawOffset = 0f
 		playPitchOffset = 0f
+		ViewCapture.playFov(Float.NaN)
 	}
 
 	fun markView() {
@@ -909,14 +909,13 @@ object Puppet : PuppetCore() {
 			player.yRotO + (player.yRot - player.yRotO) * tickDelta + playYawOffset,
 			player.xRotO + (player.xRot - player.xRotO) * tickDelta + playPitchOffset,
 			0f,
-			mc.options.fov,
+			ViewCapture.playerFov(),
 		)
 		val pose = if (Keyframe.active) FreeCamera.frame(Keyframe.time(tickDelta), view) else null
 		if (pose == null) {
 			beforeFree?.let { mc.options.perspective = it }
 			beforeFree = null
 			freeRoll = 0f
-			freeFov = Float.NaN
 			FreeCamera.saw(view)
 			return
 		}
@@ -939,7 +938,6 @@ object Puppet : PuppetCore() {
 		camera.xRot = pose.pitch
 		camera.xRotO = pose.pitch
 		freeRoll = pose.roll
-		freeFov = pose.fov
 		mc.cameraEntity = camera
 	}
 
@@ -967,9 +965,6 @@ object Puppet : PuppetCore() {
 
 	@JvmStatic
 	fun freeCameraRoll(): Float = if (freeCameraActive) freeRoll else 0f
-
-	@JvmStatic
-	fun freeCameraFov(fov: Float): Float = if (freeCameraActive && !freeFov.isNaN()) freeFov else fov
 
 	@JvmStatic
 	val paused: Boolean
@@ -1061,6 +1056,7 @@ object Puppet : PuppetCore() {
 		player.xRotO = pitch
 		playYawOffset = sample.yawOffset
 		playPitchOffset = sample.pitchOffset
+		ViewCapture.playFov(sample.fov)
 		if (sample.perspective !in 0..2) return
 		if (beforeFree != null) {
 			beforeFree = sample.perspective
@@ -1078,6 +1074,7 @@ object Puppet : PuppetCore() {
 			partial,
 			player.yRotO + (player.yRot - player.yRotO) * partial + yawOffset,
 			player.xRotO + (player.xRot - player.xRotO) * partial + pitchOffset,
+			fov = ViewCapture.fovScale(),
 			perspective = Minecraft.getInstance().options.perspective,
 			yawOffset = yawOffset,
 			pitchOffset = pitchOffset,

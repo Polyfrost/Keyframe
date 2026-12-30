@@ -123,6 +123,17 @@ object Keyframe : KeyframeCore() {
 		//?} else
 		//playIds(setOf(GamePacketTypes.CLIENTBOUND_ADD_ENTITY, GamePacketTypes.CLIENTBOUND_ADD_EXPERIENCE_ORB))
 	}
+	override val scoreboardPlay by lazy {
+		playIds(
+			setOf(
+				GamePacketTypes.CLIENTBOUND_SET_OBJECTIVE,
+				GamePacketTypes.CLIENTBOUND_SET_DISPLAY_OBJECTIVE,
+				GamePacketTypes.CLIENTBOUND_SET_SCORE,
+				GamePacketTypes.CLIENTBOUND_RESET_SCORE,
+				GamePacketTypes.CLIENTBOUND_SET_PLAYER_TEAM,
+			),
+		)
+	}
 	override val positionPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_PLAYER_POSITION)) }
 	override val worldChangePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_RESPAWN, GamePacketTypes.CLIENTBOUND_START_CONFIGURATION)) }
 	override val noisyPlay by lazy {
@@ -165,7 +176,7 @@ object Keyframe : KeyframeCore() {
 		)
 	}
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(channel, previous as SavedWorld?)
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(channel, previous as SavedWorld?)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = WorldCapture.restore(channel, world as SavedWorld)
 
@@ -263,6 +274,8 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
+		WorldCapture.reset()
+		Minecraft.getInstance().clearDownloadedResourcePacks()
 		Minecraft.getInstance().gui.hud.chat.clearMessages(true)
 		//? if >=1.21.11
 		Minecraft.getInstance().gui.hud.chat.discardDraft()
@@ -429,6 +442,10 @@ import net.minecraft.network.packet.s2c.play.LoginS2CPacket
 import net.minecraft.network.packet.s2c.play.ParticleS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket
 import net.minecraft.network.packet.s2c.play.ResourcePackS2CPacket
+import net.minecraft.network.packet.s2c.play.ScoreboardDisplayS2CPacket
+import net.minecraft.network.packet.s2c.play.ScoreboardObjectiveS2CPacket
+import net.minecraft.network.packet.s2c.play.ScoreboardScoreS2CPacket
+import net.minecraft.network.packet.s2c.play.TeamS2CPacket
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket
 import net.minecraft.network.packet.s2c.play.CompressionThresholdS2CPacket
 import net.minecraft.network.packet.s2c.play.SoundEventS2CPacket
@@ -470,12 +487,15 @@ object Keyframe : KeyframeCore() {
 			it is AddPaintingS2CPacket || it is AddExperienceOrbS2CPacket || it is AddGlobalEntityS2CPacket
 		}
 	}
+	override val scoreboardPlay by lazy {
+		playIds { it is ScoreboardObjectiveS2CPacket || it is ScoreboardDisplayS2CPacket || it is ScoreboardScoreS2CPacket || it is TeamS2CPacket }
+	}
 	private val mapPlay by lazy { playIds { it is MapDataS2CPacket } }
 	override val chunkPlay by lazy { playIds { it is WorldChunkS2CPacket || it is WorldChunksS2CPacket } }
 	override val positionPlay by lazy { playIds { it is PlayerMoveS2CPacket } }
 	private var keepChunks = false
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = WorldCapture.capture(previous as LegacyWorld?)?.invoke()
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }
@@ -519,8 +539,7 @@ object Keyframe : KeyframeCore() {
 		val frame = PacketByteBuf(Unpooled.wrappedBuffer(payload))
 		val id = frame.readVarInt()
 		if (skips(id)) return null
-		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
-		if (mapPlay[id]) WorldCapture.onMap(payload)
+		if (previewing) observeRecorded(payload, id)
 		val packet = NetworkProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, id) ?: error("Unknown packet $id")
 		packet.read(frame)
 		return packet
@@ -562,6 +581,8 @@ object Keyframe : KeyframeCore() {
 
 	override fun stopped() {
 		tickScale = 1f
+		LocalEvents.clearPredictions()
+		WorldCapture.reset()
 		ArgentumCompat.forceUnbatchedFont(false)
 		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()

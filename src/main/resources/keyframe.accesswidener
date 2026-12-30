@@ -1,5 +1,7 @@
 classTweaker v1 official
 
+inject-interface net/minecraft/world/level/chunk/LevelChunk org/polyfrost/keyframe/playback/CapturedChunk
+
 #? if >=1.21.1 {
 accessible field net/minecraft/client/gui/screens/inventory/AbstractSignEditScreen messages [Ljava/lang/String;
 accessible field net/minecraft/client/gui/screens/advancements/AdvancementsScreen tabs Ljava/util/Map;
@@ -60,6 +62,7 @@ accessible field net/minecraft/world/entity/LivingEntity$SwingState animation F
 #?}
 
 #? if >=26.2 {
+accessible field net/minecraft/client/gui/Gui screen Lnet/minecraft/client/gui/screens/Screen;
 accessible method net/minecraft/client/gui/Hud extractSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
 accessible field net/minecraft/client/gui/Hud title Lnet/minecraft/network/chat/Component;
 accessible field net/minecraft/client/gui/Hud subtitle Lnet/minecraft/network/chat/Component;
@@ -134,6 +137,7 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible field net/minecraft/client/render/world/ChunkRenderDispatcher pendingTasks Ljava/util/concurrent/BlockingQueue;
 #accessible field net/minecraft/client/render/world/ChunkRenderDispatcher pendingUploads Ljava/util/Queue;
 #accessible field net/minecraft/client/world/chunk/ClientChunkCache chunks Ljava/util/List;
+#accessible field net/minecraft/world/level/chunk/LevelChunk dirty Z
 #accessible field net/minecraft/network/packet/c2s/play/CloseInventoryMenuC2SPacket id I
 #accessible field net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen selectedTab I
 #accessible method net/minecraft/client/gui/screen/game/inventory/CreativeInventoryScreen setSelectedTab (Lnet/minecraft/item/CreativeModeTab;)V

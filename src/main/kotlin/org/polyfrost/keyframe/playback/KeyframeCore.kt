@@ -46,6 +46,7 @@ import org.polyfrost.keyframe.recording.ReplayHeader
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
 import org.polyfrost.keyframe.recording.ServerPacks
+import org.polyfrost.keyframe.recording.readSetup
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Path
@@ -53,8 +54,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.lang.ref.WeakReference
 import java.util.BitSet
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.zip.Adler32
 import java.util.zip.CRC32
 import java.util.zip.Deflater
@@ -62,19 +65,15 @@ import java.util.zip.Inflater
 import kotlin.math.ceil
 
 private const val ROLL_BUDGET_NANOS = 25_000_000L
-private const val CAPTURE_SPACING = 5
-private const val MAX_CAPTURE_NANOS = 500_000_000L
 private const val CATCH_UP_GAP_NANOS = 500_000L
 private const val SETTLE_TICKS = 5
 private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY)
 private const val CHECKPOINT_TICKS = 200
 private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
+private const val MAX_LOAD_WAIT_TICKS = 600
 
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
-
-internal fun checkpointDue(ticks: Int, rollingAhead: Boolean, playedNanos: Long, captureNanos: Long): Boolean =
-	ticks >= CHECKPOINT_TICKS && (!rollingAhead || playedNanos >= minOf(captureNanos, MAX_CAPTURE_NANOS) * CAPTURE_SPACING)
 
 internal fun packetId(payload: ByteArray): Int {
 	var value = 0
@@ -103,9 +102,28 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
 
-internal fun <T> packChunks(raw: Map<Long, T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.mapValues { (pos, chunk) ->
-	val bytes = encode(chunk)
-	previous?.chunks?.get(pos)?.takeIf { it.matches(bytes) } ?: SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
+/** How a loaded chunk was last saved. The [light] layers are never changed in place, only replaced. */
+internal class ChunkCapture(val light: List<Any?>) {
+	/** Weak, so a chunk does not keep its save once no world holds it. */
+	@Volatile
+	var saved: WeakReference<SavedChunk>? = null
+}
+
+internal interface CapturedChunk {
+	fun `keyframe$getCapture`(): ChunkCapture? = throw AssertionError()
+
+	fun `keyframe$setCapture`(capture: ChunkCapture?): Unit = throw AssertionError()
+}
+
+internal class RawChunk<T>(val capture: ChunkCapture, val packet: T)
+
+internal class RawChunks<T>(val unchanged: Map<Long, SavedChunk>, val changed: Map<Long, RawChunk<T>>)
+
+internal fun <T> packChunks(raw: RawChunks<T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.unchanged + raw.changed.mapValues { (pos, chunk) ->
+	val bytes = encode(chunk.packet)
+	val saved = previous?.chunks?.get(pos)?.takeIf { it.matches(bytes) } ?: SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
+	chunk.capture.saved = WeakReference(saved)
+	saved
 }
 
 internal fun hashOf(bytes: ByteArray): Long {
@@ -196,7 +214,7 @@ internal class WorldRecord(val key: String, val latest: Map<Int, ByteArray>, val
 
 internal class Checkpoint(
 	val tick: Int,
-	val world: CapturedWorld,
+	val world: CompletableFuture<CapturedWorld>,
 	val latest: Map<Int, ByteArray>,
 	val carried: Map<String, ReplayRecord>,
 	val slots: Map<Int, ByteArray>,
@@ -228,6 +246,9 @@ abstract class KeyframeCore {
 	protected open val levelReady: Boolean
 		get() = true
 
+	protected open val terrainArrived: Boolean
+		get() = false
+
 	protected abstract fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection>
 
 	protected abstract fun frame(payload: ByteArray, skips: (Int) -> Boolean): Any?
@@ -248,7 +269,7 @@ abstract class KeyframeCore {
 
 	protected open fun onChatLine(payload: ByteArray) {}
 
-	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): CapturedWorld? = null
+	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = null
 
 	internal open fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = null
 
@@ -270,13 +291,15 @@ abstract class KeyframeCore {
 
 	internal open val spawnPlay = BitSet()
 
+	internal open val scoreboardPlay = BitSet()
+
 	internal open val positionPlay = BitSet()
 
 	internal open fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld>? = null
 
 	internal open fun seeded(world: CapturedWorld) = restored(world)
 
-	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, spawnPlay, positionPlay, ::expandWorld) }
+	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, BitSet().apply { or(spawnPlay); or(scoreboardPlay) }, positionPlay, ::expandWorld) }
 
 	private fun expandWorld(payload: ByteArray, tick: Int): List<ReplayRecord>? = try {
 		val record = WorldRecord.decode(payload)
@@ -299,6 +322,9 @@ abstract class KeyframeCore {
 
 	val active: Boolean
 		get() = session != null
+
+	var leavingReplay = false
+		private set
 
 	private var optionsSaveDeferred = false
 
@@ -363,6 +389,9 @@ abstract class KeyframeCore {
 	val quietLeadIn: Boolean
 		get() = session?.let { it.export?.quietLeadIn == true && it.tick < it.clip.start } == true
 
+	val exportEnded: Boolean
+		get() = session?.let { it.export != null && it.tick >= it.clip.end } == true
+
 	val canRewind: Boolean
 		get() = session?.let { !it.worldChanged || it.checkpoints.any { checkpoint -> checkpoint.tick < it.tick } || fileWorld(it, it.tick - 1) != null } == true
 
@@ -395,12 +424,14 @@ abstract class KeyframeCore {
 		preview: Boolean = false,
 		entries: List<Int> = emptyList(),
 		worlds: List<Int> = emptyList(),
+		setup: List<ReplayRecord>? = null,
 	) {
 		val mc = Minecraft.getInstance()
 		check(session == null && mc.level == null) { "Keyframe starts only from outside a world" }
 		Recorder.finish()
 		val protocol = SharedConstants.getCurrentVersion().protocolVersion()
 		val clip = range ?: ReplayReader(file, protocol).use { it.lastClip() } ?: error("$file has no recorded clip")
+		val setupRecords = setup ?: readSetup(file, protocol)
 		if (export?.audio == true) AudioCapture.arm()
 		val reader = ReplayReader(file, protocol)
 		val (channel, connection) = openChannel(reader.header)
@@ -413,13 +444,14 @@ abstract class KeyframeCore {
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
 		skipToOrigin(session)
-		ServerPacks.replay(file, protocol, clip.start)
-		ConfigReplay.begin(file, protocol)
+		ServerPacks.replay(setupRecords, clip.start)
+		ConfigReplay.begin(setupRecords)
 		started()
 	}
 
-	fun moveTo(tick: Int): Boolean {
+	fun moveTo(tick: Int, scrubbing: Boolean = false): Boolean {
 		val session = session ?: return false
+		session.scrubbing = scrubbing
 		val entry = entryBefore(session.entries, tick)
 		val checkpoint = session.checkpoints.lastOrNull { it.tick <= tick }
 		if (tick >= session.tick) {
@@ -467,7 +499,7 @@ abstract class KeyframeCore {
 		val player = mc.player ?: return false
 		if (!session.preview || !loaded) return false
 		val frames = try {
-			restoreWorld(session.channel, checkpoint.world)
+			restoreWorld(session.channel, checkpoint.world.join())
 		} catch (e: Exception) {
 			logger.warn("Could not restore checkpoint at tick {}", checkpoint.tick, e)
 			null
@@ -483,7 +515,7 @@ abstract class KeyframeCore {
 		clearWorld(level, player)
 		session.latest.values.forEach(::feedFrame)
 		frames.forEach(::feedFrame)
-		restored(checkpoint.world)
+		restored(checkpoint.world.join())
 		checkpoint.chat?.let(::onChatHistory)
 		for (key in listOf("transition", "state")) checkpoint.carried[key]?.let { carry(session, it) }
 		checkpoint.carried.filterKeys { it.startsWith("channel:") }.values.forEach { carry(session, it) }
@@ -568,21 +600,21 @@ abstract class KeyframeCore {
 	}
 
 	private fun checkpoint(session: Session) {
-		if (session.captureFailed || !loaded) return
+		if (session.checkpoints.removeAll { it.world.isCompletedExceptionally }) session.captureFailed = true
+		// One at a time, as each one holds every loaded chunk uncompressed until it is packed.
+		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
-		val rollingAhead = session.tick < session.rollTo && previous === session.checkpoints.lastOrNull()
-		if (previous != null && !checkpointDue(session.tick - previous.tick, rollingAhead, session.playedNanos, session.captureNanos)) return
-		val start = System.nanoTime()
-		val world = try {
-			captureWorld(session.channel, previous?.world)
+		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
+		val pack = try {
+			captureWorld(session.channel, previous?.world?.join())
 		} catch (e: Exception) {
 			logger.warn("Could not capture a checkpoint at tick {}, rewinds will replay from the session start", session.tick, e)
 			session.captureFailed = true
 			null
 		} ?: return
-		val checkpoint = Checkpoint(session.tick, world, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
-		session.captureNanos = System.nanoTime() - start
-		session.playedNanos = 0
+		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync(pack).whenComplete { _, e ->
+			e?.let { logger.warn("Could not pack a checkpoint at tick {}", session.tick, it) }
+		}, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
 		if (session.checkpoints.size > MAX_CHECKPOINTS) session.checkpoints.removeAll(session.checkpoints.filterIndexed { i, _ -> i % 2 == 1 }.toSet())
@@ -617,10 +649,11 @@ abstract class KeyframeCore {
 
 	fun allowsScreen(screen: Screen?): Boolean {
 		if (ScreenReplay.clicking) return false
-		if (screen is ComposeScreen && screen !is EditorScreen) Editor.stepAside()
+		val failed = session?.channel?.isOpen == false
+		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
-		ScreenReplay.adopt(screen)
+		if (!failed) ScreenReplay.adopt(screen)
 		if (Minecraft.getInstance().gui.screen() !is EditorScreen) Minecraft.getInstance().gui.setScreen(EditorScreen())
 		return false
 	}
@@ -639,12 +672,21 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		Minecraft.getInstance().disconnect(next, false)
+		leaveReplay(next)
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {
 			optionsSaveDeferred = false
 			Minecraft.getInstance().options.save()
+		}
+	}
+
+	private fun leaveReplay(next: Screen) {
+		leavingReplay = true
+		try {
+			Minecraft.getInstance().disconnect(next, false)
+		} finally {
+			leavingReplay = false
 		}
 	}
 
@@ -655,7 +697,11 @@ abstract class KeyframeCore {
 	fun pump() {
 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
-		if (!session.channel.isOpen) return stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+		if (!session.channel.isOpen) {
+			stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+			if (session.preview) Editor.replayFailed()
+			return
+		}
 		LocalEvents.muted { pump(session) }
 	}
 
@@ -669,6 +715,8 @@ abstract class KeyframeCore {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
+			if (session.scrubbing) ScreenReplay.flush()
 			return
 		}
 
@@ -686,7 +734,10 @@ abstract class KeyframeCore {
 		}
 
 		if (session.export != null) {
-			if (!loaded && !inMenu && !session.exporting) return advance(session)
+			if (!loaded && !inMenu && !session.exporting) {
+				if (!terrainArrived || session.loadWait++ >= MAX_LOAD_WAIT_TICKS) advance(session)
+				return
+			}
 			if (!holdForExport(session)) return stop(EditorScreen())
 			if (!session.exporting) return
 		}
@@ -711,9 +762,7 @@ abstract class KeyframeCore {
 	}
 
 	private fun advance(session: Session) {
-		val start = System.nanoTime()
 		advanceRecords(session)
-		session.playedNanos += System.nanoTime() - start
 		if (session.preview) checkpoint(session)
 	}
 
@@ -768,7 +817,7 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		Minecraft.getInstance().disconnect(EditorScreen(), false)
+		leaveReplay(EditorScreen())
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
@@ -823,17 +872,17 @@ abstract class KeyframeCore {
 		var playing = false
 		var speed = 1
 		var clipSpeed = 1f
+		var scrubbing = false
 		var scaled = false
 		var settle = SETTLE_TICKS
 		var tick = 0
 		var pending: ReplayRecord? = null
 		var handedOff = false
 		var exporting = false
+		var loadWait = 0
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false
-		var playedNanos = 0L
-		var captureNanos = 0L
 		val checkpoints = ArrayList<Checkpoint>()
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()

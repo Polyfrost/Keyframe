@@ -12,7 +12,7 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.gui.Gui
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.ReceivingLevelScreen
-import net.minecraft.client.gui.screen.menu.options.VideoOptionsScreen
+import net.minecraft.client.gui.screens.options.OptionsScreen
 import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.client.render.Window
 import com.mojang.renderpearl.api.pipeline.RenderTarget
@@ -44,7 +44,7 @@ import java.nio.file.Path
 import java.util.UUID
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
-import net.minecraft.client.gui.screens.options.VideoSettingsScreen
+import net.minecraft.client.gui.screens.options.OptionsScreen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.util.TimeSource
@@ -376,7 +376,11 @@ internal fun Screen.resize(width: Int, height: Int) = resize(Minecraft.getInstan
 internal val SoundInstance.identifier get() = location
 *///?}
 
-internal fun videoOptionsScreen(parent: Screen): Screen = Minecraft.getInstance().let { VideoSettingsScreen(parent, it, it.options) }
+//? if >=26.1 <26.3 {
+/*internal fun optionsScreen(parent: Screen): Screen = OptionsScreen(parent, Minecraft.getInstance().options, false)
+*///?} else {
+internal fun optionsScreen(parent: Screen): Screen = OptionsScreen(parent, Minecraft.getInstance().options)
+//?}
 
 internal var Minecraft.profilerChart: Boolean
 	get() = debugOverlay.showProfilerChart()
@@ -732,9 +736,7 @@ internal fun Minecraft.hasAltDown() = Screen.isAltDown()
 
 internal fun Minecraft.hasShiftDown() = Screen.hasShiftDown()
 
-internal fun videoOptionsScreen(parent: Screen): Screen =
-	(if (FabricLoader.getInstance().isModLoaded("polyplus")) null else ArgentumCompat.videoOptionsScreen(parent))
-		?: VideoOptionsScreen(parent, Minecraft.getInstance().options)
+internal fun optionsScreen(parent: Screen): Screen = OptionsScreen(parent, Minecraft.getInstance().options)
 
 internal fun Gui.screen(): Screen? = Minecraft.getInstance().screen
 
@@ -976,11 +978,14 @@ internal class GpuBuffer(private val size: Int) {
 
 internal object CommandEncoder {
 	private fun readFrom(source: GpuTexture, read: () -> Unit) {
-		if (source.framebuffer < 0) return read()
+		if (source.framebuffer < 0 && source.id < 0) return read()
 		val previous = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING)
-		GLX.bindFramebuffer(GLX.GL_FRAMEBUFFER, source.framebuffer)
+		val temporary = if (source.framebuffer < 0) GL30.glGenFramebuffers() else 0
+		GLX.bindFramebuffer(GLX.GL_FRAMEBUFFER, if (temporary != 0) temporary else source.framebuffer)
+		if (temporary != 0) GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, source.id, 0)
 		read()
 		GLX.bindFramebuffer(GLX.GL_FRAMEBUFFER, previous)
+		if (temporary != 0) GL30.glDeleteFramebuffers(temporary)
 	}
 
 	fun copyTextureToBuffer(texture: GpuTexture, buffer: GpuBuffer, offset: Int, callback: Runnable, mip: Int) {
@@ -1015,8 +1020,8 @@ internal object CommandEncoder {
 
 	fun presentTexture(view: GpuTextureView) {
 		val texture = view.texture
-		val width = Display.getWidth().toDouble()
-		val height = Display.getHeight().toDouble()
+		val width = texture.getWidth(0).toDouble()
+		val height = texture.getHeight(0).toDouble()
 		GlStateManager.colorMask(true, true, true, false)
 		GlStateManager.disableDepthTest()
 		GlStateManager.depthMask(false)
@@ -1026,7 +1031,7 @@ internal object CommandEncoder {
 		GlStateManager.matrixMode(GL11.GL_MODELVIEW)
 		GlStateManager.loadIdentity()
 		GlStateManager.translatef(0f, 0f, -2000f)
-		GlStateManager.viewport(0, 0, Display.getWidth(), Display.getHeight())
+		GlStateManager.viewport(0, 0, width.toInt(), height.toInt())
 		GlStateManager.enableTexture()
 		GlStateManager.disableLighting()
 		GlStateManager.disableAlphaTest()
@@ -1113,8 +1118,6 @@ object ArgentumCompat {
 			}
 		}
 	}
-
-	fun videoOptionsScreen(parent: Screen): Screen? = linked { dev.rdh.argentum.impl.gui.VideoOptionsScreen(parent) }
 
 	private fun worldRenderer(renderer: LevelRenderer) = (renderer as WorldRendererExtension).`argentum$getWorldRenderer`()
 

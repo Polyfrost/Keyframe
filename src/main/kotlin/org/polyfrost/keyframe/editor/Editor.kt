@@ -11,10 +11,14 @@ import com.google.gson.Gson
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
+//? if >=1.21.1
+import net.minecraft.network.chat.Component
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
 //? if <1.21.1 {
-/*import org.polyfrost.keyframe.compat.execute
+/*import org.polyfrost.keyframe.compat.Component
+import org.polyfrost.keyframe.compat.disconnect
+import org.polyfrost.keyframe.compat.execute
 import org.polyfrost.keyframe.compat.isWindowActive
 import org.polyfrost.keyframe.compat.open
 import org.polyfrost.keyframe.compat.tick
@@ -237,6 +241,7 @@ object Editor {
 
 	fun open() {
 		Recorder.finish()
+		leaveWorld()
 		opened = true
 		load()
 		scanLibrary()
@@ -259,6 +264,13 @@ object Editor {
 		seek(startTime(clips, index))
 	}
 
+	private fun leaveWorld() {
+		val mc = Minecraft.getInstance()
+		if (Keyframe.active || mc.level == null) return
+		mc.connection?.connection?.disconnect(Component.literal("Opened the Keyframe editor"))
+		mc.disconnect(EditorScreen(), false)
+	}
+
 	fun openElsewhere(open: () -> Unit) {
 		stepAside()
 		open()
@@ -271,10 +283,20 @@ object Editor {
 		away = true
 	}
 
+	fun replayFailed() {
+		if (!opened) return
+		stop()
+		previewFile = null
+		detour = null
+		frozen = false
+		Notifications.error("Keyframe", "The replay stopped because a recorded packet could not be played back")
+	}
+
 	fun close() {
 		exportPage = false
 		leave()
-		if (Keyframe.active) Keyframe.stop() else Minecraft.getInstance().gui.setScreen(TitleScreen())
+		val mc = Minecraft.getInstance()
+		if (Keyframe.active) Keyframe.stop() else mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
 	}
 
 	fun export() {
@@ -325,6 +347,7 @@ object Editor {
 
 	private fun comeBack() {
 		val mc = Minecraft.getInstance()
+		if (mc.level != null && !Keyframe.active) return leave()
 		when (mc.gui.screen()) {
 			null, is TitleScreen -> mc.gui.setScreen(EditorScreen())
 			!is EditorScreen -> return
@@ -358,7 +381,7 @@ object Editor {
 		if (!Keyframe.settled) return
 		if (detour == null) frozen = false
 		when {
-			scrubbing -> followScrub()
+			scrubbing -> {}
 			reversing -> stepBack()
 			playing -> follow()
 			else -> sweep()
@@ -405,12 +428,13 @@ object Editor {
 		seek(playhead - speed * REVERSE_STEP_TICKS)
 	}
 
-	private fun followScrub() {
+	fun followScrub() {
+		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing || !Keyframe.settled) return
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
 		if (tick < Keyframe.tick && !Keyframe.held) return
-		Keyframe.moveTo(tick)
+		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
 	private fun follow() {

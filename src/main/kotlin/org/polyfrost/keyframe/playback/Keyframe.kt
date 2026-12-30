@@ -51,9 +51,9 @@ import net.minecraft.network.protocol.configuration.ConfigurationProtocols
 import net.minecraft.network.protocol.cookie.CookiePacketTypes
 import net.minecraft.network.protocol.game.GamePacketTypes
 import net.minecraft.network.protocol.game.GameProtocols
+import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.ServerLinks
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.flag.FeatureFlags
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
@@ -227,10 +227,20 @@ object Keyframe : KeyframeCore() {
 		scoreboard.objectives.toList().forEach(scoreboard::removeObjective)
 		scoreboard.playerTeams.toList().forEach(scoreboard::removePlayerTeam)
 		player.activeEffectsMap.clear()
-		player.entityData.set(LivingEntity.DATA_EFFECT_PARTICLES, emptyList())
+		resetSyncedData(player)
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
 		Minecraft.getInstance().gui.hud.onDisconnected()
 	}
+
+	private fun resetSyncedData(player: LocalPlayer) {
+		val health = player.health
+		val changed = player.entityData.itemsById.filterNot { it.isSetToDefault }
+		player.entityData.assignValues(changed.map { initialValue(it) })
+		player.health = health
+	}
+
+	private fun <T : Any> initialValue(item: SynchedEntityData.DataItem<T>): SynchedEntityData.DataValue<T> =
+		SynchedEntityData.DataValue.create(item.accessor, item.initialValue)
 
 	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
 		if (!session.scaled && rate == 1f) return

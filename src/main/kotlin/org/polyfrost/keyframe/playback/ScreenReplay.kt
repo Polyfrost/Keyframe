@@ -567,7 +567,7 @@ abstract class ScreenReplayCore {
 		return try {
 			val type = Class.forName(name, false, javaClass.classLoader)
 			if (!Screen::class.java.isAssignableFrom(type)) return null
-			construct(type, listOfNotNull(current, pauseScreen(), mc.options, player, player?.stats, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle)), ::placeholder) as Screen?
+			construct(type, listOfNotNull(current, pauseScreen(), mc.options, mc.languageManager, player, player?.stats, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle)), ::placeholder) as Screen?
 		} catch (e: ReflectiveOperationException) {
 			logger.warn("Could not rebuild screen {}", name, e)
 			null

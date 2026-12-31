@@ -200,7 +200,13 @@ object AudioCapture {
 	}
 
 	fun render(samples: Int, output: FileChannel?) {
-		loads.forEach { runCatching { it.join() } }
+		for (load in loads) {
+			try {
+				load.join()
+			} catch (_: Exception) {
+				// a sound that fails to load just stays silent
+			}
+		}
 		loads.clear()
 		runOnce(startedExecutor(), SOUND_THREAD_TIMEOUT_NANOS) {
 			renderLoopback(device, samples, output)

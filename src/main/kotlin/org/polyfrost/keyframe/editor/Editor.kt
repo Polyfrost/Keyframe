@@ -19,7 +19,6 @@ import org.polyfrost.keyframe.KeyframeConfig
 /*import org.polyfrost.keyframe.compat.Component
 import org.polyfrost.keyframe.compat.disconnect
 import org.polyfrost.keyframe.compat.execute
-import org.polyfrost.keyframe.compat.isWindowActive
 import org.polyfrost.keyframe.compat.open
 import org.polyfrost.keyframe.compat.tick
 *///?}

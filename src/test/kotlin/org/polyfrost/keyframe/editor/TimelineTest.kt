@@ -15,6 +15,7 @@ import org.polyfrost.keyframe.recording.encodeHighlight
 import org.polyfrost.keyframe.recording.scanRecording
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Locale
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -308,6 +309,19 @@ class TimelineTest {
 	fun formatsMinutesAndSeconds() {
 		assertEquals("0:00", formatTime(19))
 		assertEquals("1:24", formatTime(1680))
+		assertEquals("1:04.05", formatTimecode(1281))
+	}
+
+	@Test
+	fun formatsTimesWithTheSameDigitsInEveryLocale() {
+		val locale = Locale.getDefault(Locale.Category.FORMAT)
+		try {
+			Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("ar-EG"))
+			assertEquals("1:24", formatTime(1680))
+			assertEquals("1:04.05", formatTimecode(1281))
+		} finally {
+			Locale.setDefault(Locale.Category.FORMAT, locale)
+		}
 	}
 
 	@Test

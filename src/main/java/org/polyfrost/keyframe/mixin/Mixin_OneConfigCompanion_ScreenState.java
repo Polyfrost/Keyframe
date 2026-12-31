@@ -2,11 +2,8 @@ package org.polyfrost.keyframe.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 //? if >1.8.9 {
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import org.polyfrost.keyframe.export.Export;
 import org.polyfrost.keyframe.export.PreviewFrame;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
 //?}
 import org.polyfrost.keyframe.playback.Keyframe;
 import org.polyfrost.keyframe.playback.ScreenReplay;
@@ -31,9 +28,16 @@ abstract class Mixin_OneConfigCompanion_ScreenState {
 	}
 
 	//? if >1.8.9 {
-	@WrapMethod(method = "submitHudLayer", require = 0)
-	private void keyframe$submitHudLayer(GuiGraphicsExtractor graphics, int layer, Operation<Void> original) {
-		if (Export.renderHud()) PreviewFrame.INSTANCE.unfitted(() -> original.call(graphics, layer));
+	@ModifyVariable(method = "submitHudLayer", at = @At("HEAD"), argsOnly = true, require = 0)
+	private int keyframe$unfitHudLayer(int layer) {
+		PreviewFrame.INSTANCE.unfit();
+		return layer;
+	}
+
+	@ModifyVariable(method = "submitHudLayer", at = @At("RETURN"), argsOnly = true, require = 0)
+	private int keyframe$refitHudLayer(int layer) {
+		PreviewFrame.INSTANCE.refit();
+		return layer;
 	}
 	//?}
 }

@@ -106,6 +106,7 @@ internal enum class ClipFilter(val title: String, val matches: (HighlightKind?) 
 object Editor {
 	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 	private val GSON = Gson()
+	private val files = SavedFiles(::reportDamaged)
 
 	private val history = History()
 	private val scans = HashMap<Path, RecordingInfo>()
@@ -887,11 +888,18 @@ object Editor {
 
 	private fun save(file: Path, value: Any) {
 		try {
-			Files.createDirectories(file.parent)
-			Files.writeString(file, GSON.toJson(value))
+			files.write(file, GSON.toJson(value))
 		} catch (e: IOException) {
 			LOGGER.warn("Could not save {}", file, e)
 		}
+	}
+
+	private fun reportDamaged(file: Path, movedTo: Path?, cause: Exception) {
+		LOGGER.warn("Could not read {}, moved it to {}", file, movedTo, cause)
+		val what = if (file == prefsFile) "The editor settings and recording names are" else "The project ${file.nameWithoutExtension} is"
+		val place = keyframeDir.parent.relativize(movedTo ?: file)
+		val next = if (movedTo != null) "The file is now $place" else "Nothing is saved until $place can be moved out of the way"
+		Notifications.error("Keyframe", "$what damaged and could not be loaded. $next")
 	}
 
 	fun info(clip: TimelineClip): RecordingInfo? = scans[Recorder.replayFile(clip.file)]
@@ -1036,7 +1044,7 @@ object Editor {
 		}
 		try {
 			Files.createDirectories(projectsDir)
-			if (projectFile.exists()) Files.move(projectFile, projectFileOf(clean))
+			if (projectFile.exists()) files.rename(projectFile, projectFileOf(clean))
 		} catch (e: IOException) {
 			LOGGER.warn("Could not rename {}", projectFile, e)
 			Notifications.error("Keyframe", hideHome("Could not rename the project: ${e.message}"))
@@ -1078,7 +1086,7 @@ object Editor {
 			if (present.size < saved.clips.size) Notifications.info("Keyframe", "Some clips were removed because their recordings are gone or from another version")
 			saved.copy(clips = present)
 		} catch (e: Exception) {
-			LOGGER.warn("Could not read {}", file, e)
+			files.setAside(file, e)
 			Project()
 		}
 	}
@@ -1133,7 +1141,7 @@ object Editor {
 			starred = prefs.starred.orEmpty().toSet()
 			prefs.project
 		} catch (e: Exception) {
-			LOGGER.warn("Could not read the editor settings", e)
+			files.setAside(prefsFile, e)
 			null
 		}
 	}

@@ -170,6 +170,7 @@ object Export {
 				mc.execute { nv12?.close() }
 				done("Export failed: ${e.message ?: e}")
 			} catch (e: OutOfMemoryError) {
+				LOGGER.warn("Ran out of memory while starting the export", e)
 				mc.execute { nv12?.close() }
 				done("Export failed: not enough memory for ${settings.width}x${settings.height}")
 			}

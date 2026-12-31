@@ -641,6 +641,8 @@ abstract class KeyframeCore {
 	@JvmOverloads
 	fun stop(next: Screen = TitleScreen(), keepPacks: Boolean = false) {
 		val session = session ?: return
+		// The game has already removed the packs when a replayed packet closed the connection
+		val keep = keepPacks && session.channel.isOpen
 		this.session = null
 		FreeCamera.reset()
 		if (Export.active) Export.cancel()
@@ -652,8 +654,8 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		leaveReplay(next, keepPacks)
-		if (!keepPacks) ServerPacks.clear()
+		leaveReplay(next, keep)
+		if (!keep) ServerPacks.clear()
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {

@@ -50,7 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New Shadow Replay clips no longer load scoreboards and teams twice.
 - The game no longer crashes when a part of an export is deleted before all of it is done. The editor tells you which part is missing.
 - Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
-- Exports no longer lose PolyBlur's motion blur on 1.8.9, or its Phosphor trails on 26.1 and newer, for a moment when they wait for the world to load.
+- Exports no longer lose PolyBlur's motion blur for a moment when they wait for the world to load.
 - PolyBlur's motion blur in exports on 1.8.9 now fits the frame rate of the video, not the speed of the export.
 - Animated capes from BetterCloaks now play at the right speed in exports, and stop when you pause the preview.
 - Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.

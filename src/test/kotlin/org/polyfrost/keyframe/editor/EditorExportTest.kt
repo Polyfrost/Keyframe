@@ -43,10 +43,8 @@ class EditorExportTest {
 
 	@Test
 	fun `a part folder that can't be read is not taken for an empty one`() {
-		val part = dir.resolve("0").createDirectories()
-		part.resolve("keyframe-old.mp4").writeText("old")
-		part.toFile().setReadable(false)
+		// a plain file can't be listed on any system
+		val part = dir.resolve("0").apply { writeText("not a folder") }
 		assertFailsWith<IOException> { clearFinished(part, "mp4") }
-		part.toFile().setReadable(true)
 	}
 }

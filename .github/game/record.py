@@ -2,7 +2,7 @@ from kf import *
 
 wait_up()
 wt(60)
-print(call('world_create', name='sweep'))
+print(call('world_create', name='sweep', flat=False, seed='1554'))
 wt(100)
 cmd('/gamemode spectator')
 cmd('/tp @s 0 140 0')

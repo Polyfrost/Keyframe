@@ -18,7 +18,7 @@ client() {
   side=$1; script=$2; label=$3
   (cd "$side" && JAVA_TOOL_OPTIONS="-Dfabric.noGui=true -Dfabric.addMods=$root/mods-extra/$mmcp -Dmmcp.port=25599" \
     xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" ./gradlew ":$node:runClient" -x :polyfrostSuppressionReasons > "$SHOTS/$label-client.log" 2>&1) &
-  (cd "$side" && LABEL=$label timeout 2400 python3 -u "$here/$script") 2>&1 | tee "$SHOTS/$label.txt"
+  (cd "$side" && LABEL=$label timeout 4200 python3 -u "$here/$script") 2>&1 | tee "$SHOTS/$label.txt"
   wait
   cp "$side/run/logs/latest.log" "$SHOTS/$label-latest.log"
 }

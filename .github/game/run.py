@@ -42,7 +42,7 @@ def step(label, code, window=30):
     shot(f"{LABEL}-{label.replace(' ', '-')}")
 
 
-def sweep_wait(limit=900):
+def sweep_wait(limit=1800):
     end = time.time() + limit
     last, since = -1, time.time()
     while time.time() < end:

@@ -214,6 +214,8 @@ object Editor {
 	var blade by mutableStateOf(false)
 	var deleting by mutableStateOf<List<RecordingInfo>?>(null)
 	var shortcuts by mutableStateOf(false)
+	private var cameraTools by mutableStateOf(false)
+	val showsCamera: Boolean get() = cameraTools || flying || selectedKey != null
 	var guides by mutableStateOf(false)
 	var path by mutableStateOf(false)
 	var libraryTab by mutableStateOf(LibraryTab.ALL)
@@ -408,6 +410,7 @@ object Editor {
 		FreeCamera.stopFlying()
 		syncFlying()
 		selectedKey = null
+		cameraTools = false
 		opened = false
 		away = false
 		playing = false
@@ -804,6 +807,16 @@ object Editor {
 		if (indices.size > 1) marked = indices
 	}
 
+	fun toggleCameraTools() {
+		if (showsCamera) {
+			if (flying) toggleFlying()
+			selectedKey = null
+			cameraTools = false
+		} else {
+			cameraTools = true
+		}
+	}
+
 	fun deleteSelected() {
 		selectedKey?.let { ref ->
 			selectedKey = null
@@ -847,6 +860,7 @@ object Editor {
 	private fun syncFlying() {
 		flying = FreeCamera.fly != null
 		steering = FreeCamera.steering
+		if (flying) cameraTools = true
 	}
 
 	fun changeFlySpeed(steps: Float) {
@@ -867,6 +881,7 @@ object Editor {
 		val keys = withKey(camera, CameraKey(tick, pose, player))
 		changeClip(index) { it.copy(camera = keys) }
 		selectedKey = KeyRef(index, keys.indexOfFirst { it.tick == tick })
+		cameraTools = true
 	}
 
 	fun cameraKey(ref: KeyRef): CameraKey? = clips.getOrNull(ref.clip)?.camera?.getOrNull(ref.key)
@@ -1151,6 +1166,7 @@ object Editor {
 		selected = null
 		selectedTitle = null
 		selectedKey = null
+		cameraTools = false
 		history.clear()
 		canUndo = false
 		canRedo = false

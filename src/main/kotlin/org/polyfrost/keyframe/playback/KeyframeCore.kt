@@ -102,8 +102,8 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
 
-/** How a loaded chunk was last saved. The [light] layers are never changed in place, only replaced. */
-internal class ChunkCapture(val light: List<Any?>) {
+/** How a loaded chunk was last saved. */
+internal class ChunkCapture {
 	/** Weak, so a chunk does not keep its save once no world holds it. */
 	@Volatile
 	var saved: WeakReference<SavedChunk>? = null
@@ -114,6 +114,14 @@ internal interface CapturedChunk {
 
 	fun `keyframe$setCapture`(capture: ChunkCapture?): Unit = throw AssertionError()
 }
+
+//? if 1.8.9 {
+/*internal interface CapturedLight {
+	fun `keyframe$getChanged`(): Boolean = throw AssertionError()
+
+	fun `keyframe$setChanged`(changed: Boolean): Unit = throw AssertionError()
+}
+*///?}
 
 internal class RawChunk<T>(val capture: ChunkCapture, val packet: T)
 

@@ -29,7 +29,7 @@ object WidgetTracker {
 
 	@JvmStatic
 	fun created(widget: Any) {
-		val screen = initializing ?: Minecraft.getInstance().screen ?: return
+		val screen = initializing ?: (if (Keyframe.previewing) ScreenReplay.previewed else Minecraft.getInstance().screen) ?: return
 		val widgets = screen.`keyframe$getWidgets`()
 		if (widgets.none { it === widget }) widgets += widget
 	}
@@ -45,6 +45,9 @@ internal fun recordedLabels(buttons: List<Button>, labels: List<String>, ids: Li
 		return if (covered.size == labels.size) covered.zip(labels) else emptyList()
 	}
 	val recorded = ids.zip(labels).groupBy({ it.first }, { it.second })
-	return buttons.groupBy { it.id }.flatMap { (id, sameId) -> sameId.zip(recorded[id].orEmpty()) }
+	// every key bind shares ID 0 with Invert Mouse, so a missing or extra one would shift all labels after it
+	return buttons.groupBy { it.id }.flatMap { (id, sameId) ->
+		recorded[id]?.takeIf { it.size == sameId.size }?.let(sameId::zip).orEmpty()
+	}
 }
 *///?}

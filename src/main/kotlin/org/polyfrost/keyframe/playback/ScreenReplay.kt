@@ -31,6 +31,7 @@ import net.minecraft.client.gui.screen.game.CommandBlockScreen
 import net.minecraft.client.gui.screen.menu.AchievementsScreen
 import net.minecraft.client.gui.screen.menu.StatsListener
 import net.minecraft.client.gui.screen.menu.StatsScreen
+import net.minecraft.client.gui.screen.menu.options.SoundsScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.server.command.source.CommandExecutor
 import net.minecraft.world.entity.Entity
@@ -43,6 +44,7 @@ import org.lwjgl.input.Mouse
 import org.lwjgl.opengl.GL11
 import org.polyfrost.compose.minecraft.platform.McWindow
 import org.polyfrost.compose.minecraft.screen.ComposeScreen
+import kotlin.reflect.KMutableProperty0
 *///?}
 
 //? if >=1.21.1 {
@@ -1004,7 +1006,7 @@ object ScreenReplay : ScreenReplayCore() {
 			list.scrollAmount = amount.toFloat()
 		}
 		recordedLabels(widgets<Button>(screen), state.buttons, state.buttonIds).forEach { (button, text) -> button.message = text }
-		widgets<OptionSliderWidget>(screen).zip(state.sliders).forEach { (slider, value) -> slider.value = value }
+		sliders(screen).zip(state.sliders).forEach { (slider, value) -> slider.set(value) }
 		if (creative != null && creative.scrollPosition != state.creativeScroll) {
 			creative.scrollPosition = state.creativeScroll
 			(creative.menu as CreativeInventoryScreen.CreativePlayerMenu).scrollItems(state.creativeScroll)
@@ -1071,6 +1073,14 @@ object ScreenReplay : ScreenReplayCore() {
 
 	private inline fun <reified T> widgets(screen: Screen): List<T> = screen.`keyframe$getWidgets`().filterIsInstance<T>()
 
+	private fun sliders(screen: Screen): List<KMutableProperty0<Float>> = widgets<Button>(screen).mapNotNull {
+		when (it) {
+			is OptionSliderWidget -> it::value
+			is SoundsScreen.SoundSliderWidget -> it::sliderButtonPos
+			else -> null
+		}
+	}
+
 	val typing: Boolean
 		get() = Minecraft.getInstance().screen?.let { widgets<EditBox>(it) }.orEmpty().any { it.isFocused }
 
@@ -1102,7 +1112,7 @@ object ScreenReplay : ScreenReplayCore() {
 				mapView = mapView(screen),
 				buttons = screen?.let { widgets<Button>(it) }.orEmpty().map { it.message },
 				buttonIds = screen?.let { widgets<Button>(it) }.orEmpty().map { it.id },
-				sliders = screen?.let { widgets<OptionSliderWidget>(it) }.orEmpty().map { it.value },
+				sliders = screen?.let(::sliders).orEmpty().map { it.get() },
 			),
 		)
 	}

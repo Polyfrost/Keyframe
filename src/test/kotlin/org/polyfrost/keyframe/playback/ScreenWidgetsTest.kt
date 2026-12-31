@@ -36,9 +36,11 @@ class ScreenWidgetsTest {
 	}
 
 	@Test
-	fun `buttons that share an id get their labels in order`() {
-		val keys = buttons(0 to 75, 0 to 75, 0 to 75)
-		assertEquals(keys.take(2).zip(listOf("W", "A")), recordedLabels(keys, listOf("W", "A"), listOf(0, 0)))
+	fun `buttons that share an id only get labels when none are missing`() {
+		val (jump, invertMouse) = buttons(0 to 75, 0 to 150)
+		val both = listOf(jump, invertMouse)
+		assertEquals(both.zip(listOf("R", "Invert Mouse: ON")), recordedLabels(both, listOf("R", "Invert Mouse: ON"), listOf(0, 0)))
+		assertEquals(emptyList(), recordedLabels(both, listOf("R", "G", "Invert Mouse: ON"), listOf(0, 0, 0)))
 	}
 
 	@Test

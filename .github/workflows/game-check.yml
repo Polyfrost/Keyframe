@@ -10,8 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {id: 1, node: 26.2-fabric, scenario: roll, side: m0, minutes: '0', mods: ''}
-          - {id: 2, node: 26.4-fabric, scenario: roll, side: m0, minutes: '0', mods: ''}
+          - {id: 0, node: 1.8.9-ornithe, scenario: roll, side: m62, minutes: '62', mods: ''}
+          - {id: 1, node: 1.21.1-fabric, scenario: roll, side: m62, minutes: '62', mods: ''}
+          - {id: 2, node: 1.21.11-fabric, scenario: roll, side: m62, minutes: '62', mods: ''}
+          - {id: 3, node: 26.3-fabric, scenario: roll, side: m62, minutes: '62', mods: ''}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     steps:

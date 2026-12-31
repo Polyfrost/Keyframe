@@ -12,9 +12,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
-/**
- * OneConfig 1.13.0 and newer draw HUDs from the companion object. {@link Mixin_OneConfig_ScreenState} covers older versions.
- */
 @Pseudo
 @Mixin(targets = "org.polyfrost.oneconfig.internal.OneConfig$Companion", remap = false)
 abstract class Mixin_OneConfigCompanion_ScreenState {

@@ -157,6 +157,7 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible field net/minecraft/client/render/ItemInHandRenderer lastHandHeight F
 #accessible field net/minecraft/client/gui/widget/ListWidget scrollAmount F
 #accessible field net/minecraft/client/gui/widget/OptionSliderWidget value F
+#accessible class net/minecraft/client/gui/screen/menu/options/SoundsScreen$SoundSliderWidget
 #accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scale F
 #accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen mouseX D
 #accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen mouseY D

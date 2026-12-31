@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Simple Voice Chat's disconnected icon no longer shows in replays and exports.
 - Replays no longer close with "The server sent an invalid packet" when a player chat message refers to one from before the clip or skip.
 - New Shadow Replay clips no longer load scoreboards and teams twice.
+- The game no longer crashes when a part of an export is deleted before all of it is done. The editor tells you which part is missing.
 - Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
 - Exports on 26.1 and newer no longer lose PolyBlur's motion blur for a moment when they wait for the world to load.
 - Animated capes from BetterCloaks now play at the right speed in exports, and stop when you pause the preview.

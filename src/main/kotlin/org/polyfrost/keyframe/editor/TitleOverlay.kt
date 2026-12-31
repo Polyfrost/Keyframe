@@ -82,7 +82,7 @@ object TitleOverlay {
 			return Export.titles.filter { it.text.isNotBlank() && time >= it.from && time < it.to }
 		}
 		if (!Keyframe.previewing) return emptyList()
-		return Editor.shownTitles().filter { it.text.isNotBlank() }.map { TitleSpan(it.text, 0f, 0f, it.x, it.y, it.height, it.background, it.color) }
+		return titlesAt(Editor.titles, Editor.playhead).filter { it.text.isNotBlank() }.map { TitleSpan(it.text, 0f, 0f, it.x, it.y, it.height, it.background, it.color) }
 	}
 
 	//? if >=1.21.1 {

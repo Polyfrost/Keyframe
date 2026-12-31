@@ -211,9 +211,12 @@ object Thumbnails {
 			.onFailure { LOGGER.warn("Timeline thumbnails did not finish before the game closed", it) }
 	}
 
+	internal val canShrink: Boolean
+		get() = !busy && !shrinkFailed && working
+
 	/** Makes a small JPEG of [texture] in the background, unless another one is still being made. */
 	internal fun shrink(texture: GpuTexture, height: Int, done: (ByteArray?) -> Unit) {
-		if (!working || shrinkFailed || busy) return
+		if (!canShrink) return
 		val width = texture.getWidth(0) * height / maxOf(texture.getHeight(0), 1)
 		if (width <= 0) return
 		try {

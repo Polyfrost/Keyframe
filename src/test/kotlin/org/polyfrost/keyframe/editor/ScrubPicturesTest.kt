@@ -57,11 +57,4 @@ class ScrubPicturesTest {
 		assertEquals(before, Look.at(trimmed, 0, 60))
 		assertNotEquals(before, Look.at(whole, 0, 120))
 	}
-
-	@Test
-	fun `stops on the way cover the last stretch before the cursor`() {
-		assertEquals(listOf(320, 360, 400, 440, 480), fillStops(0, 500).toList())
-		assertEquals(listOf(480), fillStops(445, 500).toList())
-		assertEquals(emptyList<Int>(), fillStops(490, 500).toList())
-	}
 }

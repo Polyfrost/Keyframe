@@ -15,7 +15,6 @@ private const val SPACING_TICKS = 4
 private const val REACH_TICKS = 20
 private const val MAX_PICTURES = 600
 private const val MAX_RECORDINGS = 4
-private const val FILL_TICKS = 200
 
 internal data class Look(val titles: List<TimelineTitle>, val camera: List<CameraKey>, val ease: CameraEase) {
 	companion object {
@@ -54,11 +53,6 @@ internal class PictureStrip(private val limit: Int = MAX_PICTURES) {
 	}
 }
 
-internal fun fillStops(from: Int, until: Int): IntProgression {
-	val step = 2 * REACH_TICKS
-	return (maxOf(from, until - FILL_TICKS) / step + 1) * step until until step step
-}
-
 /** Small pictures of preview moments already shown, for dragging backward without reloading the world at every step. */
 internal object ScrubPictures {
 	private data class Frame(val exportWidth: Int, val exportHeight: Int, val width: Int, val height: Int, val packs: List<String>)
@@ -68,15 +62,12 @@ internal object ScrubPictures {
 	}
 	private var frame: Frame? = null
 
-	fun nearest(file: Path, tick: Int, look: Look): ScrubPicture? {
-		refresh()
-		return strips[file]?.nearest(tick, look)
-	}
+	fun nearest(file: Path, tick: Int, look: Look): ScrubPicture? = strips[file]?.nearest(tick, look)
 
-	fun offer(texture: GpuTexture, file: Path, tick: Int, look: Look, ready: () -> Boolean) {
-		refresh()
+	fun wants(file: Path, tick: Int, look: Look): Boolean = strips[file]?.wants(tick, look) != false
+
+	fun take(texture: GpuTexture, file: Path, tick: Int, look: Look) {
 		val strip = strips.getOrPut(file, ::PictureStrip)
-		if (!strip.wants(tick, look) || !ready()) return
 		Thumbnails.shrink(texture, PICTURE_HEIGHT) { jpeg -> if (jpeg != null) strip.add(ScrubPicture(tick, look, jpeg)) }
 	}
 
@@ -86,7 +77,7 @@ internal object ScrubPictures {
 		Thumbnails.closeShrinker()
 	}
 
-	private fun refresh() {
+	fun refresh() {
 		val mc = Minecraft.getInstance()
 		//? if >=1.21.1 {
 		val width = mc.window.width

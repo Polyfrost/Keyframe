@@ -128,8 +128,6 @@ object Editor {
 	private var pictureDue = false
 	private var pictureClose = false
 	private var pictureTime = 0
-	internal var filling = false
-		private set
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
 	private var detour: Pair<Path, Int>? = null
@@ -343,6 +341,7 @@ object Editor {
 		if (!opened) return
 		if (away) return comeBack()
 		pictureDue = true
+		ScrubPictures.refresh()
 		exportProblem = formatProblem(KeyframeConfig.chosenEncoder(), KeyframeConfig.container, KeyframeConfig.colorFormat, KeyframeConfig.sizeTarget != SizeTarget.BEST)
 		update()
 		if (FreeCamera.steering && !Minecraft.getInstance().isWindowActive) FreeCamera.releaseMouse()
@@ -439,19 +438,8 @@ object Editor {
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
-		val back = tick < Keyframe.tick
-		if (back) {
-			filling = false
-			if (!Keyframe.held || pictureClose && System.nanoTime() - scrubbedAt < SCRUB_REST_NANOS) return
-		}
-		val stop = if (back || filling) nextFill(index, file, tick) else null
-		filling = Keyframe.moveTo(stop ?: tick, scrubbing = true) && stop != null
-	}
-
-	private fun nextFill(index: Int, file: Path, tick: Int): Int? {
-		val start = if (tick < Keyframe.tick) Keyframe.replayStart(tick) else Keyframe.tick
-		return fillStops(maxOf(start, clips[index].start), tick)
-			.firstOrNull { ScrubPictures.nearest(file, it, Look.at(project, index, timeOf(index, it))) == null }
+		if (tick < Keyframe.tick && (!Keyframe.held || pictureClose && System.nanoTime() - scrubbedAt < SCRUB_REST_NANOS)) return
+		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
 	private fun follow() {
@@ -542,7 +530,7 @@ object Editor {
 		if (playhead == before) return
 		scrubbedAt = System.nanoTime()
 		pictureClose = false
-		val backward = playhead < previewTime() || filling || Keyframe.rolling && scrubPicture != null
+		val backward = playhead < previewTime() || Keyframe.rolling && scrubPicture != null
 		if (!backward) return run { scrubPicture = null }
 		val (index, file, tick) = target() ?: return
 		val picture = ScrubPictures.nearest(file, tick, Look.at(project, index, playhead)) ?: return
@@ -555,22 +543,17 @@ object Editor {
 
 	private fun previewTime(): Int = if (playingIndex in clips.indices) timeOf(playingIndex, Keyframe.tick) else 0
 
-	internal fun shownTitles(): List<TimelineTitle> = titlesAt(titles, titleTime())
-
-	private fun titleTime(): Int = if (filling) previewTime() else playhead
-
 	internal fun previewDrawn(texture: GpuTexture) {
 		if (!pictureDue) return
 		pictureDue = false
-		val arrived = !scrubbing || abs(previewTime() - playhead) <= abs(pictureTime - playhead)
-		if (arrived && (Keyframe.held || Keyframe.playing || Export.ready())) scrubPicture = null
-		offerPicture(texture) { scrubbing || Export.ready() }
-	}
-
-	internal fun offerPicture(texture: GpuTexture, ready: () -> Boolean = Export::ready) {
-		if (!Keyframe.settled || FreeCamera.fly != null || playingIndex !in clips.indices) return
+		if (scrubPicture != null) {
+			val arrived = !scrubbing || abs(previewTime() - playhead) <= abs(pictureTime - playhead)
+			if (arrived && (Keyframe.held || Keyframe.playing || Export.ready())) scrubPicture = null
+		}
+		if (!Thumbnails.canShrink || !Keyframe.settled || FreeCamera.fly != null || playingIndex !in clips.indices) return
 		val file = Keyframe.file ?: return
-		ScrubPictures.offer(texture, file, Keyframe.tick, Look.at(project, playingIndex, titleTime()), ready)
+		val look = Look.at(project, playingIndex, playhead)
+		if (ScrubPictures.wants(file, Keyframe.tick, look) && (scrubbing || Export.ready())) ScrubPictures.take(texture, file, Keyframe.tick, look)
 	}
 
 	private fun movePlayhead(time: Int) {
@@ -585,7 +568,6 @@ object Editor {
 
 	fun seek(time: Int) {
 		scrubbing = false
-		filling = false
 		detour = null
 		frozen = false
 		quietTicks = 0

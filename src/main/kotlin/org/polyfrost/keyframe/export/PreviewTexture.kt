@@ -64,8 +64,7 @@ object PreviewTexture {
 			filled = false
 			return
 		}
-		if (Editor.frozen || Keyframe.rolling || Editor.filling) {
-			if (Editor.filling) Editor.offerPicture(source)
+		if (Editor.frozen || Keyframe.rolling) {
 			if (filled) encoder.copyTextureToTexture(texture, source, 0, 0, 0, 0, 0, width, height)
 			return
 		}

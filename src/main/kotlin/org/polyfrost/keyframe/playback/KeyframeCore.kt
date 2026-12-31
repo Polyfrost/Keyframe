@@ -430,12 +430,6 @@ abstract class KeyframeCore {
 		return entry == session.origin && rewind(tick)
 	}
 
-	internal fun replayStart(tick: Int): Int {
-		val session = session ?: return tick
-		val checkpoint = session.checkpoints.lastOrNull { it.tick <= tick }?.tick ?: 0
-		return maxOf(checkpoint, fileWorld(session, tick) ?: 0, entryBefore(session.entries, tick))
-	}
-
 	private fun seek(tick: Int) {
 		val session = session ?: return
 		if (tick <= session.tick) return

@@ -5,6 +5,7 @@ import org.polyfrost.keyframe.encodeChannel
 import org.polyfrost.keyframe.playback.ScreenState
 import org.polyfrost.keyframe.playback.decodeScreenState
 import org.polyfrost.keyframe.playback.encodeScreenState
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.file.Files
@@ -12,6 +13,8 @@ import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
+import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.createTempDirectory
 import kotlin.io.path.deleteRecursively
@@ -156,6 +159,37 @@ class ReplayFileTest {
 		bytes[second + 16] = (bytes[second + 16].toInt() xor 0x55).toByte()
 		Files.write(path, bytes)
 		assertEquals((0 until 101).toList(), readAll(path))
+	}
+
+	@Test
+	fun deletingAClipKeepsEverythingAfterADamagedChunk() {
+		val path = damagedClips("copy-damaged.pbrm")
+		val before = readFrom(path, 200)
+		copyRecords(path, path, header.protocol) { it.type != ReplayFile.CLIP || decodeClip(it.payload) != Clip(0, 50) }
+		assertEquals(emptyList(), scanRecording(path, header.protocol).clips)
+		assertEquals((200..250).toList() + 250, before)
+		assertEquals(before, readFrom(path, 200))
+	}
+
+	@Test
+	fun recordingsWithAMalformedRecordAreNotRewritten() {
+		val path = write("copy-malformed.pbrm") {}
+		val raw = byteArrayOf(ReplayFile.PLAY_FRAME.toByte(), 0, 1, 7, ReplayFile.PLAY_FRAME.toByte(), 0, 5)
+		val compressed = ByteArrayOutputStream().also { bytes -> DeflaterOutputStream(bytes).use { it.write(raw) } }.toByteArray()
+		val crc = CRC32().apply { update(compressed) }.value.toInt()
+		val chunk = ByteBuffer.allocate(16 + compressed.size).putInt(compressed.size).putInt(crc).putInt(0).putInt(raw.size).put(compressed)
+		Files.write(path, chunk.array(), StandardOpenOption.APPEND)
+		val before = Files.readAllBytes(path)
+		assertFailsWith<IOException> { copyRecords(path, path, header.protocol) { true } }
+		assertContentEquals(before, Files.readAllBytes(path))
+	}
+
+	@Test
+	fun clipFilesWithADamagedChunkAreKept() {
+		val clip = Clip(0, 50)
+		val info = scanRecording(damagedClips("keep-damaged.clip.pbrm"), header.protocol)
+		assertEquals(listOf(clip), info.clips)
+		assert(holdsOtherClips(info.withClips(info.clips, clip), clip))
 	}
 
 	@Test
@@ -363,6 +397,25 @@ class ReplayFileTest {
 
 	private fun threeChunks(name: String) = write(name) { writer ->
 		for (tick in 0 until 303) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(tick.toByte()))
+	}
+
+	private fun damagedClips(name: String): Path {
+		val path = write(name) { writer ->
+			for (start in 0..200 step 100) {
+				for (tick in start..start + 50) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(tick.toByte()))
+				writer.write(ReplayFile.CLIP, start + 50, encodeClip(Clip(start, start + 50)))
+			}
+		}
+		val bytes = Files.readAllBytes(path)
+		val second = chunkOffset(bytes, 1)
+		bytes[second + 16] = (bytes[second + 16].toInt() xor 0x55).toByte()
+		Files.write(path, bytes)
+		return path
+	}
+
+	private fun readFrom(path: Path, tick: Int): List<Int> = ReplayReader(path, header.protocol).use { reader ->
+		reader.skipBefore(tick + 1)
+		generateSequence { reader.next()?.tick }.toList()
 	}
 
 	private fun chunkOffset(bytes: ByteArray, index: Int): Int {

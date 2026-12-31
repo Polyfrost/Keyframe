@@ -51,6 +51,7 @@ class RecordingInfo(
 	val world: String = "",
 	val resumes: Set<Int> = emptySet(),
 	val setup: List<ReplayRecord> = emptyList(),
+	val damaged: Boolean = false,
 ) {
 	val fileName: String get() = path.fileName.toString()
 	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
@@ -63,7 +64,7 @@ class RecordingInfo(
 		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, clipTitle(clipHighlights) ?: "Clip")
 
 	fun withClips(clips: List<Clip>, clip: Clip? = null) =
-		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world, resumes, setup)
+		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world, resumes, setup, damaged)
 
 	fun splitClips(): List<RecordingInfo> {
 		val takes = clips.fold(emptyList<List<Clip>>()) { acc, clip ->
@@ -92,7 +93,7 @@ internal fun recordingLabel(path: Path, clip: Clip? = null, kind: String = "Clip
 
 internal fun holdsOtherClips(file: RecordingInfo?, clip: Clip): Boolean {
 	if (file == null) return false
-	return !file.playable || file.clips.any { it.start !in clip.start..clip.end }
+	return !file.playable || file.damaged || file.clips.any { it.start !in clip.start..clip.end }
 }
 
 private val SETUP_TYPES = setOf(ReplayFile.RESOURCE_PACKS, ReplayFile.CONFIG_CHANGE)
@@ -127,6 +128,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	var windowSize: Pair<Int, Int>? = null
 	var first = -1
 	var last = 0
+	var damaged = false
 	reader.use {
 		while (true) {
 			val record = it.next { type, _ -> type != ReplayFile.WORLD } ?: break
@@ -170,6 +172,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 				}
 			}
 		}
+		damaged = it.damaged
 	}
 	if (clipStart >= 0) clips += Clip(clipStart, last)
 	if (screenStart >= 0) screens += Clip(screenStart, last)
@@ -191,6 +194,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		world = reader.header.world,
 		resumes = resumes,
 		setup = setup,
+		damaged = damaged,
 	)
 }
 

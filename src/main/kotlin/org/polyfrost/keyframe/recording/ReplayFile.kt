@@ -292,6 +292,12 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 	private var atEnd = false
 	private var tick = 0
 	private var ended = false
+	private var unreadFrom = -1L
+
+	/**
+	 * Whether reading stopped at something other than the end of the file.
+	 */
+	internal val damaged: Boolean get() = ended && unreadFrom != file.size()
 
 	val header: ReplayHeader = try {
 		input.readHeader().also {
@@ -310,7 +316,11 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 		if (ended) return null
 		try {
 			while (true) {
-				while (!chunk.hasRemaining()) chunk = readChunk()
+				while (!chunk.hasRemaining()) {
+					unreadFrom = file.position()
+					chunk = readChunk()
+				}
+				unreadFrom = -1
 				val type = chunk.get().toInt() and 0xFF
 				val delta = chunk.readVarInt()
 				val length = chunk.readVarInt()
@@ -332,6 +342,15 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 			ended = true
 			return null
 		}
+	}
+
+	/**
+	 * Appends the chunks that [next] couldn't get to as they are. Playback can still skip past a damaged one.
+	 */
+	internal fun appendUnread(to: Path) {
+		if (unreadFrom < 0) throw IOException("The recording is damaged")
+		file.position(unreadFrom)
+		Files.newOutputStream(to, StandardOpenOption.APPEND).use(input::transferTo)
 	}
 
 	fun skipBefore(target: Int) {
@@ -464,6 +483,7 @@ internal fun copyRecords(from: Path, to: Path, protocol: Int, keep: (ReplayRecor
 		generateSequence(reader::next).filter(keep).forEach { writer.write(it.type, it.tick, it.payload) }
 		writer.close()
 		writer.failure?.let { throw it }
+		reader.appendUnread(temp)
 	}
 	Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }

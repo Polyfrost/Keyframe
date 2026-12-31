@@ -429,7 +429,11 @@ object WorldCapture {
 		add(GameEventS2CPacket(7, rain))
 		add(GameEventS2CPacket(8, level.getThunderLevel(1f)))
 		for (chunk in loadedChunks()) for (blockEntity in chunk.blockEntities.values) blockEntity.createUpdatePacket()?.let(::add)
-		for (id in maps) FilledMapItem.getMapData(id, level)?.let { add(MapDataS2CPacket(id, it.scale, it.decorations.values, it.colors, 0, 0, MAP_SIZE, MAP_SIZE)) }
+		val mapIds = maps.iterator()
+		while (mapIds.hasNext()) {
+			val id = mapIds.nextInt()
+			FilledMapItem.getMapData(id, level)?.let { add(MapDataS2CPacket(id, it.scale, it.decorations.values, it.colors, 0, 0, MAP_SIZE, MAP_SIZE)) }
+		}
 
 		val gui = mc.gui
 		val titles = Titles(

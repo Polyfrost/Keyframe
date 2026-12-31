@@ -1,5 +1,5 @@
-// OneConfig only offers its components through this API
-@file:OptIn(ExperimentalOneConfigUiApi::class)
+// PolyDesign marks all of its components as experimental
+@file:OptIn(ExperimentalDesignUiApi::class)
 
 package org.polyfrost.keyframe.editor
 
@@ -41,17 +41,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
+import org.polyfrost.design.ui.components.Chip
+import org.polyfrost.design.ui.components.Icon
+import org.polyfrost.design.ui.components.NumberField
+import org.polyfrost.design.ui.components.Slider
+import org.polyfrost.design.ui.components.control
+import org.polyfrost.design.ui.components.fadingEdges
+import org.polyfrost.design.ui.components.rememberInteractionSource
+import org.polyfrost.design.ui.theme.PolyTheme
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.KeyframeConfig
-import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
-import org.polyfrost.oneconfig.api.ui.v1.components.Chip
-import org.polyfrost.oneconfig.api.ui.v1.components.Icon
-import org.polyfrost.oneconfig.api.ui.v1.components.NumberField
-import org.polyfrost.oneconfig.api.ui.v1.components.Slider
-import org.polyfrost.oneconfig.api.ui.v1.components.fadingEdges
-import org.polyfrost.oneconfig.api.ui.v1.components.onClick
-import org.polyfrost.oneconfig.api.ui.v1.components.rememberInteractionSource
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
 import kotlin.math.roundToInt
 
 private val FADES = listOf(0 to "Off", 10 to "0.5s", 20 to "1s", 40 to "2s")
@@ -103,7 +103,7 @@ internal fun ColumnScope.Inspector() {
 		}
 	}
 	val scroll = rememberScrollState()
-	Column(Modifier.weight(1f).fadingEdges(scroll, OneConfigTheme.current.sidebarBackground).verticalScroll(scroll).padding(bottom = 12.dp)) {
+	Column(Modifier.weight(1f).fadingEdges(scroll, PolyTheme.current.sidebarBackground).verticalScroll(scroll).padding(bottom = 12.dp)) {
 		when {
 			clip != null -> ClipInspector(clipIndex, clip)
 			title != null -> key(titleIndex) { TitleInspector(titleIndex, title) }
@@ -350,7 +350,7 @@ private fun entries(menu: ContextMenu): List<MenuEntry> = when {
 
 @Composable
 internal fun ContextMenuLayer(menu: ContextMenu) {
-	val theme = OneConfigTheme.current
+	val theme = PolyTheme.current
 	val items = entries(menu)
 	BoxWithConstraints(Modifier.fillMaxSize().pointerInput(menu) { detectTapGestures { Editor.menu = null } }) {
 		val density = LocalDensity.current
@@ -374,7 +374,7 @@ internal fun ContextMenuLayer(menu: ContextMenu) {
 
 @Composable
 private fun MenuItem(entry: MenuEntry) {
-	val theme = OneConfigTheme.current
+	val theme = PolyTheme.current
 	val source = rememberInteractionSource()
 	val hovered by source.collectIsHoveredAsState()
 	val background by animateColorAsState(if (hovered && entry.enabled) theme.chipBackground else Color.Transparent)
@@ -385,10 +385,18 @@ private fun MenuItem(entry: MenuEntry) {
 			.clip(theme.buttonShape)
 			.background(background)
 			.hoverable(source)
-			.onClick(source, entry.enabled) {
-				Editor.menu = null
-				entry.action()
-			}
+			.control(
+				null,
+				{
+					Editor.menu = null
+					entry.action()
+				},
+				enabled = entry.enabled,
+				indication = false,
+				interactionSource = source,
+				pointerIcon = null,
+				focusRing = false,
+			)
 			.padding(horizontal = 8.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -496,7 +496,7 @@ internal class GpuTextureView(val texture: GpuTexture) {
 	fun close() {}
 }
 
-internal val RenderTarget.colorTexture get() = GpuTexture(this)
+internal val RenderTarget.colorTexture: GpuTexture? get() = GpuTexture(this)
 
 internal class GpuFence(private val sync: Long) {
 	fun awaitCompletion(timeout: Long): Boolean =
@@ -728,8 +728,6 @@ internal fun Minecraft.resizeGui() {
 	screen?.resize(this, window.width, window.height)
 }
 
-internal val Minecraft.isWindowActive get() = Display.isActive()
-
 internal fun Minecraft.hasControlDown() = Screen.hasControlDown()
 
 internal fun Minecraft.hasAltDown() = Screen.isAltDown()
@@ -914,7 +912,7 @@ internal class GpuTextureView(val texture: GpuTexture) {
 	fun close() {}
 }
 
-internal val RenderTarget.colorTexture
+internal val RenderTarget.colorTexture: GpuTexture?
 	get() = if (GLX.useFbo()) GpuTexture(colorTextureId, viewWidth, viewHeight, frameBufferId) else GpuTexture(-1, viewWidth, viewHeight)
 
 private val gl32 by lazy { GLContext.getCapabilities().OpenGL32 }

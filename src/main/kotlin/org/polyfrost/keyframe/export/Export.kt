@@ -646,7 +646,11 @@ object Export {
 
 	private fun failed(session: Session, reason: String) {
 		val tail = logTail(session.log).takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-		runCatching { deleteTemps(session) }
+		try {
+			deleteTemps(session)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not delete the temporary files", e)
+		}
 		done("Export failed at frame ${session.frame}: $reason$tail. Log: ${session.log}")
 	}
 
@@ -660,9 +664,11 @@ object Export {
 		session.nv12?.close()
 		session.writer.interrupt()
 		session.process.destroyForcibly().waitFor()
-		runCatching {
+		try {
 			deleteTemps(session)
 			Files.deleteIfExists(session.log)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not delete the temporary files", e)
 		}
 	}
 

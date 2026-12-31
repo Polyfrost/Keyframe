@@ -43,6 +43,7 @@ import net.minecraft.network.ProtocolInfo
 import net.minecraft.network.UnconfiguredPipelineHandler
 import net.minecraft.network.Utf8String
 import net.minecraft.network.VarInt
+import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.PacketFlow
 import net.minecraft.network.protocol.PacketType
 import net.minecraft.network.protocol.common.CommonPacketTypes
@@ -172,7 +173,10 @@ object Keyframe : KeyframeCore() {
 		)
 	}
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(channel, previous as SavedWorld?)
+	override fun readChunks(): Iterator<Pair<Long, Packet<*>>>? = WorldCapture.readChunks()
+
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?, chunks: Map<Long, Packet<*>>): (() -> CapturedWorld)? =
+		WorldCapture.capture(channel, previous as SavedWorld?, chunks)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = WorldCapture.restore(channel, world as SavedWorld)
 
@@ -472,14 +476,17 @@ object Keyframe : KeyframeCore() {
 	override val positionPlay by lazy { playIds { it is PlayerMoveS2CPacket } }
 	private var keepChunks = false
 
-	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
+	override fun readChunks(): Iterator<Pair<Long, Packet<*>>>? = WorldCapture.readChunks()
+
+	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?, chunks: Map<Long, Packet<*>>): (() -> CapturedWorld)? =
+		WorldCapture.capture(previous as LegacyWorld?, chunks)
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }
 
 	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as LegacyWorld)
 
-	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
+	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.captureLive(previous as LegacyWorld?)
 
 	override fun worldKey(): String? = Minecraft.getInstance().level?.dimension?.id?.toString()
 

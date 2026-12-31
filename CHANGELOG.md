@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
 - Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
 - Keyboard and mouse input now allocates slightly less memory.
+- Adding a recording to the timeline no longer makes the editor stutter while it creates missing thumbnails.
 
 ## [1.0.2] - 2026-12-26
 

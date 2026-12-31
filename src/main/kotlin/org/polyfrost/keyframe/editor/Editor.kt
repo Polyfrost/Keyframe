@@ -132,6 +132,9 @@ object Editor {
 	var frozen = false
 		private set
 
+	internal val sweeping: Boolean
+		get() = detour != null
+
 	var project by mutableStateOf(Project())
 		private set
 	var projectName by mutableStateOf(DEFAULT_PROJECT)

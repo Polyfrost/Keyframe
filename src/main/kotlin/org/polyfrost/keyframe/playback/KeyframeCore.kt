@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screens.LevelLoadingScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.Connection
+import net.minecraft.network.protocol.Packet
 import org.polyfrost.compose.minecraft.screen.ComposeScreen
 import org.polyfrost.keyframe.Channels
 import org.polyfrost.keyframe.decodeChannel
@@ -64,6 +65,7 @@ import java.util.zip.Inflater
 import kotlin.math.ceil
 
 private const val ROLL_BUDGET_NANOS = 25_000_000L
+private const val SWEEP_BUDGET_NANOS = 15_000_000L
 private const val CATCH_UP_GAP_NANOS = 500_000L
 private const val SETTLE_TICKS = 5
 private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY)
@@ -100,6 +102,18 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 }
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
+
+internal class ChunkReading<T>(private val source: Iterator<Pair<Long, T>>) {
+	val chunks = LinkedHashMap<Long, T>()
+
+	fun readUntil(deadline: Long, now: () -> Long = System::nanoTime): Boolean {
+		while (source.hasNext()) {
+			chunks += source.next()
+			if (now() >= deadline) break
+		}
+		return !source.hasNext()
+	}
+}
 
 internal fun <T> packChunks(raw: Map<Long, T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.mapValues { (pos, chunk) ->
 	val bytes = encode(chunk)
@@ -249,7 +263,9 @@ abstract class KeyframeCore {
 
 	protected open fun onChatLine(payload: ByteArray) {}
 
-	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?): (() -> CapturedWorld)? = null
+	internal open fun readChunks(): Iterator<Pair<Long, Packet<*>>>? = null
+
+	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?, chunks: Map<Long, Packet<*>>): (() -> CapturedWorld)? = null
 
 	internal open fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = null
 
@@ -577,16 +593,23 @@ abstract class KeyframeCore {
 		Voice.begin(readers[3], session.export != null)
 		LocalEvents.clearLoops()
 		session.pending = null
+		session.reading = null
 	}
 
-	private fun checkpoint(session: Session) {
+	private fun checkpoint(session: Session, deadline: Long) {
 		if (session.checkpoints.removeAll { it.world.isCompletedExceptionally }) session.captureFailed = true
 		// One at a time, as each one holds every loaded chunk uncompressed until it is packed.
-		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) return
+		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) {
+			session.reading = null
+			return
+		}
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
 		val pack = try {
-			captureWorld(session.channel, previous?.world?.join())
+			val reading = session.reading ?: ChunkReading(readChunks() ?: return).also { session.reading = it }
+			if (!reading.readUntil(deadline)) return
+			session.reading = null
+			captureWorld(session.channel, previous?.world?.join(), reading.chunks)
 		} catch (e: Exception) {
 			logger.warn("Could not capture a checkpoint at tick {}, rewinds will replay from the session start", session.tick, e)
 			session.captureFailed = true
@@ -691,10 +714,10 @@ abstract class KeyframeCore {
 		if (Minecraft.getInstance().level == null) session.connection.tick()
 		ScreenReplay.flush()
 
-		if (session.tick < session.rollTo) {
+		if (session.tick < session.rollTo || session.reading != null) {
 			if (session.preview && loaded && jumpAhead(session)) return
-			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
-			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			val deadline = System.nanoTime() + if (Editor.sweeping) SWEEP_BUDGET_NANOS else ROLL_BUDGET_NANOS
+			do advance(session, deadline) while (session.tick < session.rollTo && System.nanoTime() < deadline)
 			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
 			if (session.scrubbing) ScreenReplay.flush()
 			return
@@ -741,9 +764,9 @@ abstract class KeyframeCore {
 		return !session.exporting && Export.busy
 	}
 
-	private fun advance(session: Session) {
-		advanceRecords(session)
-		if (session.preview) checkpoint(session)
+	private fun advance(session: Session, captureDeadline: Long = Long.MAX_VALUE) {
+		if (session.reading == null) advanceRecords(session)
+		if (session.preview) checkpoint(session, captureDeadline)
 	}
 
 	private fun advanceRecords(session: Session) {
@@ -863,6 +886,7 @@ abstract class KeyframeCore {
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false
+		var reading: ChunkReading<Packet<*>>? = null
 		val checkpoints = ArrayList<Checkpoint>()
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()

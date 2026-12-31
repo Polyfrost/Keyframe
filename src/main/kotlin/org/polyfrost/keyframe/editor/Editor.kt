@@ -272,11 +272,15 @@ object Editor {
 		if (Keyframe.active || mc.level == null) return
 		val connection = mc.connection?.connection
 		val reason = Component.literal("Opened the Keyframe editor")
-		//? if >=1.21.1
+		//? if <1.21.1 {
+		/*if (mc.singleplayerServer != null) {
+			mc.disconnect(EditorScreen(), false)
+			connection?.disconnect(reason)
+			return
+		}
+		*///?}
 		connection?.disconnect(reason)
 		mc.disconnect(EditorScreen(), false)
-		//? if <1.21.1
-		/*connection?.disconnect(reason)*/
 	}
 
 	fun openElsewhere(open: () -> Unit) {

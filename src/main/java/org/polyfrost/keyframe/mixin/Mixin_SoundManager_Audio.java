@@ -17,20 +17,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(SoundManager.class)
 abstract class Mixin_SoundManager_Audio {
-	@Inject(method = "play", at = @At("RETURN"))
-	//? if >=1.21.11 {
-	private void keyframe$recordUiSound(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
-		if (cir.getReturnValue() == SoundEngine.PlayResult.NOT_STARTED) return;
-	//?} else {
-	/*private void keyframe$recordUiSound(SoundInstance instance, CallbackInfo ci) {
-		if (instance.getSound() == null) return;
-	*///?}
-		LocalEvents.uiSound(instance);
-	}
+    @Inject(method = "play", at = @At("RETURN"))
+    //? if >=1.21.11 {
+    private void keyframe$recordUiSound(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
+        if (cir.getReturnValue() == SoundEngine.PlayResult.NOT_STARTED) return;
+    //?} else {
+    /*private void keyframe$recordUiSound(SoundInstance instance, CallbackInfo ci) {
+    if (instance.getSound() == null) return;
+    *///?}
+        LocalEvents.uiSound(instance);
+    }
 
-	@Inject(method = "resume", at = @At("HEAD"), cancellable = true, order = 1100)
-	private void keyframe$keepPaused(CallbackInfo ci) {
-		if (Keyframe.INSTANCE.getActive() && Minecraft.getInstance().isPaused()) ci.cancel();
-	}
+    @Inject(method = "resume", at = @At("HEAD"), cancellable = true, order = 1100)
+    private void keyframe$keepPaused(CallbackInfo ci) {
+        if (Keyframe.INSTANCE.getActive() && Minecraft.getInstance().isPaused()) ci.cancel();
+    }
 }
 //?}

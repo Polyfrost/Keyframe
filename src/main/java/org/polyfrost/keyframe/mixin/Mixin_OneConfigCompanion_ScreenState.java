@@ -15,26 +15,26 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(targets = "org.polyfrost.oneconfig.internal.OneConfig$Companion", remap = false)
 abstract class Mixin_OneConfigCompanion_ScreenState {
-	@ModifyExpressionValue(
-		method = "prepareHud",
-		at = @At(value = "INVOKE", target = "Lorg/polyfrost/oneconfig/api/platform/v1/ScreenPlatform;current()Ljava/lang/Object;"),
-		require = 0
-	)
-	private @Nullable Object keyframe$recordedScreen(@Nullable Object screen) {
-		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
-	}
+    @ModifyExpressionValue(
+            method = "prepareHud",
+            at = @At(value = "INVOKE", target = "Lorg/polyfrost/oneconfig/api/platform/v1/ScreenPlatform;current()Ljava/lang/Object;"),
+            require = 0
+    )
+    private @Nullable Object keyframe$recordedScreen(@Nullable Object screen) {
+        return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
+    }
 
-	//? if >1.8.9 {
-	@ModifyVariable(method = "submitHudLayer", at = @At("HEAD"), argsOnly = true, require = 0)
-	private int keyframe$unfitHudLayer(int layer) {
-		PreviewFrame.INSTANCE.unfit();
-		return layer;
-	}
+    //? if >1.8.9 {
+    @ModifyVariable(method = "submitHudLayer", at = @At("HEAD"), argsOnly = true, require = 0)
+    private int keyframe$unfitHudLayer(int layer) {
+        PreviewFrame.INSTANCE.unfit();
+        return layer;
+    }
 
-	@ModifyVariable(method = "submitHudLayer", at = @At("RETURN"), argsOnly = true, require = 0)
-	private int keyframe$refitHudLayer(int layer) {
-		PreviewFrame.INSTANCE.refit();
-		return layer;
-	}
-	//?}
+    @ModifyVariable(method = "submitHudLayer", at = @At("RETURN"), argsOnly = true, require = 0)
+    private int keyframe$refitHudLayer(int layer) {
+        PreviewFrame.INSTANCE.refit();
+        return layer;
+    }
+    //?}
 }

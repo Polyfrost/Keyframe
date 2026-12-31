@@ -14,23 +14,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 abstract class Mixin_LocalClientPlayerEntity_Puppet {
-	@Inject(method = "tick", at = @At("HEAD"))
-	private void keyframe$beforeTick(CallbackInfo ci) {
-		Puppet.beforeTick((LocalPlayer) (Object) this);
-	}
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void keyframe$beforeTick(CallbackInfo ci) {
+        Puppet.beforeTick((LocalPlayer) (Object) this);
+    }
 
-	@Inject(method = "tick", at = @At("TAIL"))
-	private void keyframe$afterTick(CallbackInfo ci) {
-		Puppet.afterTick((LocalPlayer) (Object) this);
-	}
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void keyframe$afterTick(CallbackInfo ci) {
+        Puppet.afterTick((LocalPlayer) (Object) this);
+    }
 
-	@WrapWithCondition(
-		method = "playSound",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(DDDLjava/lang/String;FFZ)V")
-	)
-	private boolean keyframe$recordOwnSound(Level world, double x, double y, double z, String sound, float volume, float pitch, boolean ignoreDistance) {
-		LocalEvents.sound(x, y, z, sound, volume, pitch);
-		return !Keyframe.INSTANCE.getActive();
-	}
+    @WrapWithCondition(
+        method = "playSound",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;playSound(DDDLjava/lang/String;FFZ)V")
+    )
+    private boolean keyframe$recordOwnSound(Level world, double x, double y, double z, String sound, float volume, float pitch, boolean ignoreDistance) {
+        LocalEvents.sound(x, y, z, sound, volume, pitch);
+        return !Keyframe.INSTANCE.getActive();
+    }
 }
 *///?}

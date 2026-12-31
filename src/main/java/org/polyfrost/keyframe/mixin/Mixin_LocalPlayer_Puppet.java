@@ -10,19 +10,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LocalPlayer.class)
 abstract class Mixin_LocalPlayer_Puppet {
-	@Inject(method = "tick", at = @At("HEAD"))
-	private void keyframe$beforeTick(CallbackInfo ci) {
-		Puppet.INSTANCE.beforeTick((LocalPlayer) (Object) this);
-	}
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void keyframe$beforeTick(CallbackInfo ci) {
+        Puppet.INSTANCE.beforeTick((LocalPlayer) (Object) this);
+    }
 
-	@Inject(method = "tick", at = @At("TAIL"))
-	private void keyframe$afterTick(CallbackInfo ci) {
-		Puppet.INSTANCE.afterTick((LocalPlayer) (Object) this);
-	}
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void keyframe$afterTick(CallbackInfo ci) {
+        Puppet.INSTANCE.afterTick((LocalPlayer) (Object) this);
+    }
 
-	@Inject(method = "rideTick", at = @At("TAIL"))
-	private void keyframe$afterRide(CallbackInfo ci) {
-		Puppet.INSTANCE.afterRide((LocalPlayer) (Object) this);
-	}
+    @Inject(method = "rideTick", at = @At("TAIL"))
+    private void keyframe$afterRide(CallbackInfo ci) {
+        Puppet.INSTANCE.afterRide((LocalPlayer) (Object) this);
+    }
 }
 //?}

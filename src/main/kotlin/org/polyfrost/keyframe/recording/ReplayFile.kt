@@ -24,38 +24,38 @@ import java.util.zip.DeflaterOutputStream
 import java.util.zip.InflaterInputStream
 
 object ReplayFile {
-	const val CONFIG_FRAME = 0
-	const val PLAY_FRAME = 1
-	const val TABLES = 2
-	const val SNAPSHOT = 3
-	const val EVENT = 4
-	const val CAMERA = 5
-	const val MARKER = 6
-	const val INPUT = 7
-	const val SCREEN_TRANSITION = 8
-	const val CLIP = 9
-	const val HIGHLIGHT = 10
-	const val SESSION_BREAK = 11
-	const val SCREEN_STATE = 12
-	const val CHANNEL = 13
-	const val THUMBNAIL = 14
-	const val CHAT_HISTORY = 15
-	const val VOICE = 16
-	const val WINDOW_SIZE = 17
-	const val CHAT_LINE = 18
-	const val WORLD = 19
-	const val RESOURCE_PACKS = 20
-	const val WORLD_STATE = 21
-	const val CONFIG_CHANGE = 22
-	const val LAST_TYPE = CONFIG_CHANGE
+    const val CONFIG_FRAME = 0
+    const val PLAY_FRAME = 1
+    const val TABLES = 2
+    const val SNAPSHOT = 3
+    const val EVENT = 4
+    const val CAMERA = 5
+    const val MARKER = 6
+    const val INPUT = 7
+    const val SCREEN_TRANSITION = 8
+    const val CLIP = 9
+    const val HIGHLIGHT = 10
+    const val SESSION_BREAK = 11
+    const val SCREEN_STATE = 12
+    const val CHANNEL = 13
+    const val THUMBNAIL = 14
+    const val CHAT_HISTORY = 15
+    const val VOICE = 16
+    const val WINDOW_SIZE = 17
+    const val CHAT_LINE = 18
+    const val WORLD = 19
+    const val RESOURCE_PACKS = 20
+    const val WORLD_STATE = 21
+    const val CONFIG_CHANGE = 22
+    const val LAST_TYPE = CONFIG_CHANGE
 
-	const val MARKER_STOP: Byte = 0
-	const val MARKER_START: Byte = 1
-	const val MARKER_PAUSE: Byte = 2
-	const val MARKER_RESUME: Byte = 3
-	const val MARKER_CANCEL: Byte = 4
+    const val MARKER_STOP: Byte = 0
+    const val MARKER_START: Byte = 1
+    const val MARKER_PAUSE: Byte = 2
+    const val MARKER_RESUME: Byte = 3
+    const val MARKER_CANCEL: Byte = 4
 
-	const val EXTENSION = "pbrm"
+    const val EXTENSION = "pbrm"
 }
 
 private val MAGIC = "PBRM".toByteArray(Charsets.US_ASCII)
@@ -73,12 +73,12 @@ private const val BATCH_NANOS = 50_000_000L
 private val EMPTY = ByteArray(0)
 
 data class ReplayHeader(
-	val protocol: Int,
-	val gameVersion: String,
-	val uuid: UUID,
-	val name: String,
-	val isLocalServer: Boolean,
-	val world: String = "",
+    val protocol: Int,
+    val gameVersion: String,
+    val uuid: UUID,
+    val name: String,
+    val isLocalServer: Boolean,
+    val world: String = "",
 )
 
 class ReplayRecord(val type: Int, val tick: Int, val payload: ByteArray)
@@ -101,369 +101,375 @@ private const val VOICE_LOCATED = 2
 private const val VOICE_ENTITY = 3
 
 internal fun encodeVoice(frame: VoiceFrame): ByteArray {
-	val position = frame.position
-	val bytes = ByteArrayOutputStream()
-	DataOutputStream(bytes).run {
-		writeInt(frame.stream)
-		writeUTF(frame.track)
-		writeByte(
-			when {
-				position?.entity != null -> VOICE_ENTITY
-				position != null -> VOICE_LOCATED
-				frame.stereo -> VOICE_STEREO
-				else -> VOICE_MONO
-			},
-		)
-		position?.entity?.let {
-			writeLong(it.mostSignificantBits)
-			writeLong(it.leastSignificantBits)
-		}
-		position?.let {
-			writeDouble(it.x)
-			writeDouble(it.y)
-			writeDouble(it.z)
-			writeFloat(it.distance)
-		}
-		write(frame.opus)
-	}
-	return bytes.toByteArray()
+    val position = frame.position
+    val bytes = ByteArrayOutputStream()
+    DataOutputStream(bytes).run {
+        writeInt(frame.stream)
+        writeUTF(frame.track)
+        writeByte(
+            when {
+                position?.entity != null -> VOICE_ENTITY
+                position != null -> VOICE_LOCATED
+                frame.stereo -> VOICE_STEREO
+                else -> VOICE_MONO
+            },
+        )
+        position?.entity?.let {
+            writeLong(it.mostSignificantBits)
+            writeLong(it.leastSignificantBits)
+        }
+        position?.let {
+            writeDouble(it.x)
+            writeDouble(it.y)
+            writeDouble(it.z)
+            writeFloat(it.distance)
+        }
+        write(frame.opus)
+    }
+    return bytes.toByteArray()
 }
 
 internal fun decodeVoice(payload: ByteArray): VoiceFrame = DataInputStream(ByteArrayInputStream(payload)).run {
-	val stream = readInt()
-	val track = readUTF()
-	val kind = readByte().toInt()
-	val entity = if (kind == VOICE_ENTITY) UUID(readLong(), readLong()) else null
-	val position = if (kind == VOICE_ENTITY || kind == VOICE_LOCATED) VoicePosition(entity, readDouble(), readDouble(), readDouble(), readFloat()) else null
-	VoiceFrame(stream, track, kind == VOICE_STEREO, position, readAllBytes())
+    val stream = readInt()
+    val track = readUTF()
+    val kind = readByte().toInt()
+    val entity = if (kind == VOICE_ENTITY) UUID(readLong(), readLong()) else null
+    val position = if (kind == VOICE_ENTITY || kind == VOICE_LOCATED) VoicePosition(entity, readDouble(), readDouble(), readDouble(), readFloat()) else null
+    VoiceFrame(stream, track, kind == VOICE_STEREO, position, readAllBytes())
 }
 
 internal fun voiceTrack(payload: ByteArray): String = DataInputStream(ByteArrayInputStream(payload)).run {
-	readInt()
-	readUTF()
+    readInt()
+    readUTF()
 }
 
 internal fun encodeHighlight(colour: Int, description: String): ByteArray {
-	val bytes = ByteArrayOutputStream()
-	DataOutputStream(bytes).run {
-		writeInt(colour)
-		writeUTF(description)
-	}
-	return bytes.toByteArray()
+    val bytes = ByteArrayOutputStream()
+    DataOutputStream(bytes).run {
+        writeInt(colour)
+        writeUTF(description)
+    }
+    return bytes.toByteArray()
 }
 
 internal fun decodeHighlight(tick: Int, payload: ByteArray): Highlight =
-	DataInputStream(ByteArrayInputStream(payload)).run { Highlight(tick, readInt(), readUTF()) }
+    DataInputStream(ByteArrayInputStream(payload)).run { Highlight(tick, readInt(), readUTF()) }
 
 class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VALUE) : Closeable {
-	private val queue = LinkedBlockingQueue<Any>(capacity)
-	private val batches = capacity == Int.MAX_VALUE
-	private val output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
-	private val raw = ByteArrayOutputStream()
-	private val thread = Thread(::drain, "Keyframe Recorder")
-	private var firstTick = 0
-	private var lastTick = 0
+    private val queue = LinkedBlockingQueue<Any>(capacity)
+    private val batches = capacity == Int.MAX_VALUE
+    private val output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+    private val raw = ByteArrayOutputStream()
+    private val thread = Thread(::drain, "Keyframe Recorder")
+    private var firstTick = 0
+    private var lastTick = 0
 
-	@Volatile
-	var failure: IOException? = null
-		private set
+    @Volatile
+    var failure: IOException? = null
+        private set
 
-	init {
-		try {
-			output.write(encodeHeader(header))
-		} catch (e: IOException) {
-			output.close()
-			throw e
-		}
-		thread.isDaemon = true
-		thread.start()
-	}
+    init {
+        try {
+            output.write(encodeHeader(header))
+        } catch (e: IOException) {
+            output.close()
+            throw e
+        }
+        thread.isDaemon = true
+        thread.start()
+    }
 
-	fun write(type: Int, tick: Int, payload: ByteArray) {
-		if (failure == null && payload.size <= MAX_PAYLOAD_LEN) {
-			queue.put(ReplayRecord(type, tick, payload))
-		}
-	}
+    fun write(type: Int, tick: Int, payload: ByteArray) {
+        if (failure == null && payload.size <= MAX_PAYLOAD_LEN) {
+            queue.put(ReplayRecord(type, tick, payload))
+        }
+    }
 
-	fun reserve(): CompletableFuture<ReplayRecord?> = CompletableFuture<ReplayRecord?>().also { if (failure == null) queue.put(it) else it.complete(null) }
+    fun reserve(): CompletableFuture<ReplayRecord?> = CompletableFuture<ReplayRecord?>().also { if (failure == null) queue.put(it) else it.complete(null) }
 
-	fun afterFlush(action: Runnable) {
-		if (failure == null) queue.put(action)
-	}
+    fun afterFlush(action: Runnable) {
+        if (failure == null) queue.put(action)
+    }
 
-	override fun close() {
-		queue.put(END)
-		LockSupport.unpark(thread)
-		thread.join()
-	}
+    override fun close() {
+        queue.put(END)
+        LockSupport.unpark(thread)
+        thread.join()
+    }
 
-	private fun drain() {
-		try {
-			output.use {
-				while (true) {
-					when (val item = queue.poll() ?: awaitBatch()) {
-						END -> break
-						is Runnable -> {
-							flushChunk()
-							item.run()
-						}
-						is CompletableFuture<*> -> reserved(item)?.let(::append)
-						else -> append(item as ReplayRecord)
-					}
-				}
-				flushChunk()
-			}
-		} catch (e: IOException) {
-			failure = e
-			queue.clear()
-		}
-	}
+    private fun drain() {
+        try {
+            output.use {
+                while (true) {
+                    when (val item = queue.poll() ?: awaitBatch()) {
+                        END -> break
 
-	// Waking this thread costs the game thread far more than queueing a record, so it naps instead of waiting for each one.
-	private fun awaitBatch(): Any {
-		if (batches) LockSupport.parkNanos(BATCH_NANOS)
-		return queue.take()
-	}
+                        is Runnable -> {
+                            flushChunk()
+                            item.run()
+                        }
 
-	private fun reserved(slot: CompletableFuture<*>): ReplayRecord? = try {
-		slot.get(RESERVED_TIMEOUT_SECONDS, TimeUnit.SECONDS) as ReplayRecord?
-	} catch (_: TimeoutException) {
-		// The game drops queued tasks on some disconnects. Without this the recorder would wait for the slot forever.
-		slot.cancel(false)
-		null
-	} catch (_: Exception) {
-		null
-	}?.takeIf { it.payload.size <= MAX_PAYLOAD_LEN }
+                        is CompletableFuture<*> -> reserved(item)?.let(::append)
 
-	private fun append(record: ReplayRecord) {
-		val tick = maxOf(record.tick, lastTick)
-		if (raw.size() == 0) {
-			firstTick = tick
-			lastTick = tick
-		}
-		raw.write(record.type)
-		raw.writeVarInt(tick - lastTick)
-		raw.writeVarInt(record.payload.size)
-		raw.write(record.payload)
-		lastTick = tick
-		if (raw.size() >= ROLL_BYTES || tick - firstTick >= ROLL_TICKS || record.type == ReplayFile.CLIP) flushChunk()
-	}
+                        else -> append(item as ReplayRecord)
+                    }
+                }
+                flushChunk()
+            }
+        } catch (e: IOException) {
+            failure = e
+            queue.clear()
+        }
+    }
 
-	private fun flushChunk() {
-		if (raw.size() == 0) return
-		val compressed = ByteArrayOutputStream()
-		DeflaterOutputStream(compressed).use(raw::writeTo)
-		val crc = CRC32().apply { update(compressed.toByteArray()) }.value.toInt()
-		val chunk = ByteBuffer.allocate(CHUNK_HEADER_LEN + compressed.size())
-			.putInt(compressed.size())
-			.putInt(crc)
-			.putInt(firstTick)
-			.putInt(raw.size())
-			.put(compressed.toByteArray())
-		output.write(chunk.array())
-		raw.reset()
-	}
+    // Waking this thread costs the game thread far more than queueing a record, so it naps instead of waiting for each one.
+    private fun awaitBatch(): Any {
+        if (batches) LockSupport.parkNanos(BATCH_NANOS)
+        return queue.take()
+    }
 
-	private companion object {
-		val END = ReplayRecord(-1, 0, ByteArray(0))
-	}
+    private fun reserved(slot: CompletableFuture<*>): ReplayRecord? = try {
+        slot.get(RESERVED_TIMEOUT_SECONDS, TimeUnit.SECONDS) as ReplayRecord?
+    } catch (_: TimeoutException) {
+        // The game drops queued tasks on some disconnects. Without this the recorder would wait for the slot forever.
+        slot.cancel(false)
+        null
+    } catch (_: Exception) {
+        null
+    }?.takeIf { it.payload.size <= MAX_PAYLOAD_LEN }
+
+    private fun append(record: ReplayRecord) {
+        val tick = maxOf(record.tick, lastTick)
+        if (raw.size() == 0) {
+            firstTick = tick
+            lastTick = tick
+        }
+        raw.write(record.type)
+        raw.writeVarInt(tick - lastTick)
+        raw.writeVarInt(record.payload.size)
+        raw.write(record.payload)
+        lastTick = tick
+        if (raw.size() >= ROLL_BYTES || tick - firstTick >= ROLL_TICKS || record.type == ReplayFile.CLIP) flushChunk()
+    }
+
+    private fun flushChunk() {
+        if (raw.size() == 0) return
+        val compressed = ByteArrayOutputStream()
+        DeflaterOutputStream(compressed).use(raw::writeTo)
+        val crc = CRC32().apply { update(compressed.toByteArray()) }.value.toInt()
+        val chunk = ByteBuffer.allocate(CHUNK_HEADER_LEN + compressed.size())
+            .putInt(compressed.size())
+            .putInt(crc)
+            .putInt(firstTick)
+            .putInt(raw.size())
+            .put(compressed.toByteArray())
+        output.write(chunk.array())
+        raw.reset()
+    }
+
+    private companion object {
+        val END = ReplayRecord(-1, 0, ByteArray(0))
+    }
 }
 
 internal class EntryTracker {
-	private var lastFrame = -1
+    private var lastFrame = -1
 
-	fun isEntry(record: ReplayRecord): Boolean {
-		if (record.type == ReplayFile.SESSION_BREAK) lastFrame = -1
-		if (record.type != ReplayFile.CONFIG_FRAME && record.type != ReplayFile.PLAY_FRAME) return false
-		val entry = lastFrame < 0 || (record.type == ReplayFile.CONFIG_FRAME && lastFrame == ReplayFile.PLAY_FRAME)
-		lastFrame = record.type
-		return entry
-	}
+    fun isEntry(record: ReplayRecord): Boolean {
+        if (record.type == ReplayFile.SESSION_BREAK) lastFrame = -1
+        if (record.type != ReplayFile.CONFIG_FRAME && record.type != ReplayFile.PLAY_FRAME) return false
+        val entry = lastFrame < 0 || (record.type == ReplayFile.CONFIG_FRAME && lastFrame == ReplayFile.PLAY_FRAME)
+        lastFrame = record.type
+        return entry
+    }
 }
 
 private class ChunkHeader(val compressedLen: Int, val crc: Int, val tick: Int, val rawLen: Int)
 
 class ReplayReader(path: Path, protocol: Int) : Closeable {
-	private val file = Files.newByteChannel(path)
-	// not buffered, so that the channel's position is where the next read starts
-	private val input = DataInputStream(Channels.newInputStream(file))
-	private var chunk: ByteBuffer = ByteBuffer.allocate(0)
-	private var peeked: ChunkHeader? = null
-	private var atEnd = false
-	private var tick = 0
-	private var ended = false
+    private val file = Files.newByteChannel(path)
 
-	val header: ReplayHeader = try {
-		input.readHeader().also {
-			if (it.protocol != protocol) {
-				throw IOException("Recorded with protocol ${it.protocol} (${it.gameVersion}), this game uses $protocol")
-			}
-		}
-	} catch (e: IOException) {
-		input.close()
-		throw e
-	}
+    // not buffered, so that the channel's position is where the next read starts
+    private val input = DataInputStream(Channels.newInputStream(file))
+    private var chunk: ByteBuffer = ByteBuffer.allocate(0)
+    private var peeked: ChunkHeader? = null
+    private var atEnd = false
+    private var tick = 0
+    private var ended = false
 
-	fun next(): ReplayRecord? = next { _, _ -> true }
+    val header: ReplayHeader = try {
+        input.readHeader().also {
+            if (it.protocol != protocol) {
+                throw IOException("Recorded with protocol ${it.protocol} (${it.gameVersion}), this game uses $protocol")
+            }
+        }
+    } catch (e: IOException) {
+        input.close()
+        throw e
+    }
 
-	fun next(keepPayload: (type: Int, tick: Int) -> Boolean): ReplayRecord? {
-		if (ended) return null
-		try {
-			while (true) {
-				while (!chunk.hasRemaining()) chunk = readChunk()
-				val type = chunk.get().toInt() and 0xFF
-				val delta = chunk.readVarInt()
-				val length = chunk.readVarInt()
-				if (delta < 0 || length !in 0..chunk.remaining()) throw IOException("Malformed record")
-				tick += delta
-				if (type > ReplayFile.LAST_TYPE) {
-					chunk.position(chunk.position() + length)
-					continue
-				}
-				if (!keepPayload(type, tick)) {
-					chunk.position(chunk.position() + length)
-					return ReplayRecord(type, tick, EMPTY)
-				}
-				val payload = ByteArray(length)
-				chunk.get(payload)
-				return ReplayRecord(type, tick, payload)
-			}
-		} catch (_: IOException) {
-			ended = true
-			return null
-		}
-	}
+    fun next(): ReplayRecord? = next { _, _ -> true }
 
-	fun skipBefore(target: Int) {
-		if (ended || chunk.hasRemaining() || peeked != null || atEnd) return
-		try {
-			var current = readHeader() ?: return run { atEnd = true }
-			var data = file.position()
-			while (true) {
-				file.position(data + current.compressedLen)
-				val next = readHeader()
-				val nextData = file.position()
-				if (next == null || next.tick >= target) {
-					peeked = next
-					atEnd = next == null
-					file.position(data)
-					chunk = inflate(current, readCompressed(current))
-					file.position(nextData)
-					tick = current.tick
-					return
-				}
-				current = next
-				data = nextData
-			}
-		} catch (_: IOException) {
-			ended = true
-		}
-	}
+    fun next(keepPayload: (type: Int, tick: Int) -> Boolean): ReplayRecord? {
+        if (ended) return null
+        try {
+            while (true) {
+                while (!chunk.hasRemaining()) chunk = readChunk()
+                val type = chunk.get().toInt() and 0xFF
+                val delta = chunk.readVarInt()
+                val length = chunk.readVarInt()
+                if (delta < 0 || length !in 0..chunk.remaining()) throw IOException("Malformed record")
+                tick += delta
+                if (type > ReplayFile.LAST_TYPE) {
+                    chunk.position(chunk.position() + length)
+                    continue
+                }
+                if (!keepPayload(type, tick)) {
+                    chunk.position(chunk.position() + length)
+                    return ReplayRecord(type, tick, EMPTY)
+                }
+                val payload = ByteArray(length)
+                chunk.get(payload)
+                return ReplayRecord(type, tick, payload)
+            }
+        } catch (_: IOException) {
+            ended = true
+            return null
+        }
+    }
 
-	fun lastClip(): Clip? {
-		var start = -1
-		var clip: Clip? = null
-		var last = 0
-		while (true) {
-			val record = next() ?: break
-			last = record.tick
-			if (record.type == ReplayFile.CLIP) clip = decodeClip(record.payload)
-			if (record.type != ReplayFile.MARKER) continue
-			when (record.payload[0]) {
-				ReplayFile.MARKER_START, ReplayFile.MARKER_RESUME -> start = record.tick
-				ReplayFile.MARKER_CANCEL -> start = -1
-				else -> if (start >= 0) {
-					clip = Clip(start, record.tick)
-					start = -1
-				}
-			}
-		}
-		return if (start >= 0) Clip(start, last) else clip
-	}
+    fun skipBefore(target: Int) {
+        if (ended || chunk.hasRemaining() || peeked != null || atEnd) return
+        try {
+            var current = readHeader() ?: return run { atEnd = true }
+            var data = file.position()
+            while (true) {
+                file.position(data + current.compressedLen)
+                val next = readHeader()
+                val nextData = file.position()
+                if (next == null || next.tick >= target) {
+                    peeked = next
+                    atEnd = next == null
+                    file.position(data)
+                    chunk = inflate(current, readCompressed(current))
+                    file.position(nextData)
+                    tick = current.tick
+                    return
+                }
+                current = next
+                data = nextData
+            }
+        } catch (_: IOException) {
+            ended = true
+        }
+    }
 
-	private fun readChunk(): ByteBuffer {
-		val header = peeked ?: (if (atEnd) null else readHeader()) ?: throw EOFException()
-		peeked = null
-		tick = header.tick
-		return inflate(header, readCompressed(header))
-	}
+    fun lastClip(): Clip? {
+        var start = -1
+        var clip: Clip? = null
+        var last = 0
+        while (true) {
+            val record = next() ?: break
+            last = record.tick
+            if (record.type == ReplayFile.CLIP) clip = decodeClip(record.payload)
+            if (record.type != ReplayFile.MARKER) continue
+            when (record.payload[0]) {
+                ReplayFile.MARKER_START, ReplayFile.MARKER_RESUME -> start = record.tick
 
-	private fun readHeader(): ChunkHeader? {
-		val compressedLen = try {
-			input.readInt()
-		} catch (_: EOFException) {
-			return null
-		}
-		val header = ChunkHeader(compressedLen, input.readInt(), input.readInt(), input.readInt())
-		if (header.compressedLen !in 0..MAX_COMPRESSED_LEN || header.rawLen !in 0..MAX_RAW_LEN) throw IOException("Chunk too large")
-		return header
-	}
+                ReplayFile.MARKER_CANCEL -> start = -1
 
-	private fun readCompressed(header: ChunkHeader): ByteArray = ByteArray(header.compressedLen).also(input::readFully)
+                else -> if (start >= 0) {
+                    clip = Clip(start, record.tick)
+                    start = -1
+                }
+            }
+        }
+        return if (start >= 0) Clip(start, last) else clip
+    }
 
-	private fun inflate(header: ChunkHeader, compressed: ByteArray): ByteBuffer {
-		if (CRC32().apply { update(compressed) }.value.toInt() != header.crc) throw IOException("Bad chunk CRC")
-		val raw = InflaterInputStream(ByteArrayInputStream(compressed)).use { it.readNBytes(header.rawLen + 1) }
-		if (raw.size != header.rawLen) throw IOException("Chunk length mismatch")
-		return ByteBuffer.wrap(raw)
-	}
+    private fun readChunk(): ByteBuffer {
+        val header = peeked ?: (if (atEnd) null else readHeader()) ?: throw EOFException()
+        peeked = null
+        tick = header.tick
+        return inflate(header, readCompressed(header))
+    }
 
-	override fun close() = input.close()
+    private fun readHeader(): ChunkHeader? {
+        val compressedLen = try {
+            input.readInt()
+        } catch (_: EOFException) {
+            return null
+        }
+        val header = ChunkHeader(compressedLen, input.readInt(), input.readInt(), input.readInt())
+        if (header.compressedLen !in 0..MAX_COMPRESSED_LEN || header.rawLen !in 0..MAX_RAW_LEN) throw IOException("Chunk too large")
+        return header
+    }
+
+    private fun readCompressed(header: ChunkHeader): ByteArray = ByteArray(header.compressedLen).also(input::readFully)
+
+    private fun inflate(header: ChunkHeader, compressed: ByteArray): ByteBuffer {
+        if (CRC32().apply { update(compressed) }.value.toInt() != header.crc) throw IOException("Bad chunk CRC")
+        val raw = InflaterInputStream(ByteArrayInputStream(compressed)).use { it.readNBytes(header.rawLen + 1) }
+        if (raw.size != header.rawLen) throw IOException("Chunk length mismatch")
+        return ByteBuffer.wrap(raw)
+    }
+
+    override fun close() = input.close()
 }
 
 private fun encodeHeader(header: ReplayHeader): ByteArray {
-	val bytes = ByteArrayOutputStream()
-	DataOutputStream(bytes).run {
-		write(MAGIC)
-		writeShort(FORMAT_VERSION)
-		writeInt(header.protocol)
-		writeUTF(header.gameVersion)
-		writeLong(header.uuid.mostSignificantBits)
-		writeLong(header.uuid.leastSignificantBits)
-		writeUTF(header.name)
-		writeBoolean(header.isLocalServer)
-		writeUTF(header.world)
-	}
-	return bytes.toByteArray()
+    val bytes = ByteArrayOutputStream()
+    DataOutputStream(bytes).run {
+        write(MAGIC)
+        writeShort(FORMAT_VERSION)
+        writeInt(header.protocol)
+        writeUTF(header.gameVersion)
+        writeLong(header.uuid.mostSignificantBits)
+        writeLong(header.uuid.leastSignificantBits)
+        writeUTF(header.name)
+        writeBoolean(header.isLocalServer)
+        writeUTF(header.world)
+    }
+    return bytes.toByteArray()
 }
 
 private fun DataInputStream.readHeader(): ReplayHeader {
-	val magic = ByteArray(MAGIC.size)
-	readFully(magic)
-	if (!magic.contentEquals(MAGIC)) throw IOException("Not a Keyframe recording")
-	val version = readUnsignedShort()
-	if (version != 2 && version != FORMAT_VERSION) throw IOException("Unsupported recording format $version")
-	return ReplayHeader(readInt(), readUTF(), UUID(readLong(), readLong()), readUTF(), readBoolean(), if (version >= 3) readUTF() else "")
+    val magic = ByteArray(MAGIC.size)
+    readFully(magic)
+    if (!magic.contentEquals(MAGIC)) throw IOException("Not a Keyframe recording")
+    val version = readUnsignedShort()
+    if (version != 2 && version != FORMAT_VERSION) throw IOException("Unsupported recording format $version")
+    return ReplayHeader(readInt(), readUTF(), UUID(readLong(), readLong()), readUTF(), readBoolean(), if (version >= 3) readUTF() else "")
 }
 
 private fun ByteArrayOutputStream.writeVarInt(value: Int) {
-	var rest = value
-	while (rest and 0x7F.inv() != 0) {
-		write(rest and 0x7F or 0x80)
-		rest = rest ushr 7
-	}
-	write(rest)
+    var rest = value
+    while (rest and 0x7F.inv() != 0) {
+        write(rest and 0x7F or 0x80)
+        rest = rest ushr 7
+    }
+    write(rest)
 }
 
 private fun ByteBuffer.readVarInt(): Int {
-	var value = 0
-	for (shift in 0..28 step 7) {
-		if (!hasRemaining()) break
-		val byte = get().toInt()
-		value = value or ((byte and 0x7F) shl shift)
-		if (byte >= 0) return value
-	}
-	throw IOException("Malformed varint")
+    var value = 0
+    for (shift in 0..28 step 7) {
+        if (!hasRemaining()) break
+        val byte = get().toInt()
+        value = value or ((byte and 0x7F) shl shift)
+        if (byte >= 0) return value
+    }
+    throw IOException("Malformed varint")
 }
 
 internal fun copyRecords(from: Path, to: Path, protocol: Int, keep: (ReplayRecord) -> Boolean) {
-	val temp = to.resolveSibling("${to.fileName}.tmp")
-	Files.deleteIfExists(temp)
-	ReplayReader(from, protocol).use { reader ->
-		val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
-		generateSequence(reader::next).filter(keep).forEach { writer.write(it.type, it.tick, it.payload) }
-		writer.close()
-		writer.failure?.let { throw it }
-	}
-	Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    val temp = to.resolveSibling("${to.fileName}.tmp")
+    Files.deleteIfExists(temp)
+    ReplayReader(from, protocol).use { reader ->
+        val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
+        generateSequence(reader::next).filter(keep).forEach { writer.write(it.type, it.tick, it.payload) }
+        writer.close()
+        writer.failure?.let { throw it }
+    }
+    Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }

@@ -11,10 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SectionRenderDispatcher.RenderSection.class)
 public abstract class Mixin_RenderSection_Export {
-	@Inject(method = "compileSync", at = @At("TAIL"))
-	private void keyframe$completeSyncTask(CallbackInfo ci) {
-		Export.completeSyncTask((SectionRenderDispatcher.RenderSection) (Object) this);
-	}
+    @Inject(method = "compileSync", at = @At("TAIL"))
+    private void keyframe$completeSyncTask(CallbackInfo ci) {
+        Export.completeSyncTask((SectionRenderDispatcher.RenderSection) (Object) this);
+    }
 }
 *///?}
 //?}

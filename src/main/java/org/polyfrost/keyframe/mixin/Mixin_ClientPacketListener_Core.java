@@ -19,21 +19,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
 abstract class Mixin_ClientPacketListener_Core {
-	@Inject(method = "close", at = @At("HEAD"))
-	private void keyframe$closeRecording(CallbackInfo ci) {
-		Recorder.INSTANCE.close(((ClientPacketListener) (Object) this).getConnection());
-	}
+    @Inject(method = "close", at = @At("HEAD"))
+    private void keyframe$closeRecording(CallbackInfo ci) {
+        Recorder.INSTANCE.close(((ClientPacketListener) (Object) this).getConnection());
+    }
 
-	@Inject(method = "handleAddEntity", at = @At("HEAD"))
-	private void keyframe$rememberSpawnData(ClientboundAddEntityPacket packet, CallbackInfo ci) {
-		WorldCapture.INSTANCE.onAddEntity(packet.getId(), packet.getData());
-	}
+    @Inject(method = "handleAddEntity", at = @At("HEAD"))
+    private void keyframe$rememberSpawnData(ClientboundAddEntityPacket packet, CallbackInfo ci) {
+        WorldCapture.INSTANCE.onAddEntity(packet.getId(), packet.getData());
+    }
 
-	//? if >=1.21.11 {
-	@ModifyExpressionValue(method = "handlePlayerChat", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;nextChatIndex:I", opcode = Opcodes.GETFIELD))
-	private int keyframe$followReplayChatIndex(int expected, @Local(argsOnly = true) ClientboundPlayerChatPacket packet) {
-		return Keyframe.INSTANCE.getActive() ? packet.globalIndex() : expected;
-	}
-	//?}
+    //? if >=1.21.11 {
+    @ModifyExpressionValue(method = "handlePlayerChat", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;nextChatIndex:I", opcode = Opcodes.GETFIELD))
+    private int keyframe$followReplayChatIndex(int expected, @Local(argsOnly = true) ClientboundPlayerChatPacket packet) {
+        return Keyframe.INSTANCE.getActive() ? packet.globalIndex() : expected;
+    }
+    //?}
 }
 //?}

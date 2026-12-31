@@ -36,144 +36,144 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class Mixin_GameRenderer_Core {
-	@Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V"))
-	private void keyframe$camera(float tickDelta, long startTime, CallbackInfo ci) {
-		DeltaTracker deltaTracker = new DeltaTracker(tickDelta);
-		Puppet.INSTANCE.applyCamera(deltaTracker);
-		Puppet.INSTANCE.markView();
-		Recorder.INSTANCE.writeCamera(deltaTracker);
-		Puppet.beginFreeCamera(tickDelta);
-	}
+    @Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V"))
+    private void keyframe$camera(float tickDelta, long startTime, CallbackInfo ci) {
+        DeltaTracker deltaTracker = new DeltaTracker(tickDelta);
+        Puppet.INSTANCE.applyCamera(deltaTracker);
+        Puppet.INSTANCE.markView();
+        Recorder.INSTANCE.writeCamera(deltaTracker);
+        Puppet.beginFreeCamera(tickDelta);
+    }
 
-	@Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))
-	private void keyframe$captureRecordingThumbnail(float tickDelta, long startTime, CallbackInfo ci) {
-		PreviewTexture.captureRecording();
-	}
+    @Inject(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V", shift = At.Shift.AFTER))
+    private void keyframe$captureRecordingThumbnail(float tickDelta, long startTime, CallbackInfo ci) {
+        PreviewTexture.captureRecording();
+    }
 
-	@WrapOperation(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V"))
-	private void keyframe$noClipForFreeCamera(GameRenderer renderer, float tickDelta, long renderTimeLimit, Operation<Void> original) {
-		Entity player = Minecraft.getInstance().player;
-		if (player == null || !Keyframe.INSTANCE.getActive() || !Puppet.getFreeCameraActive()) {
-			original.call(renderer, tickDelta, renderTimeLimit);
-			return;
-		}
-		boolean noClip = player.noClip;
-		player.noClip = true;
-		try {
-			original.call(renderer, tickDelta, renderTimeLimit);
-		} finally {
-			player.noClip = noClip;
-		}
-	}
+    @WrapOperation(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderWorld(FJ)V"))
+    private void keyframe$noClipForFreeCamera(GameRenderer renderer, float tickDelta, long renderTimeLimit, Operation<Void> original) {
+        Entity player = Minecraft.getInstance().player;
+        if (player == null || !Keyframe.INSTANCE.getActive() || !Puppet.getFreeCameraActive()) {
+            original.call(renderer, tickDelta, renderTimeLimit);
+            return;
+        }
+        boolean noClip = player.noClip;
+        player.noClip = true;
+        try {
+            original.call(renderer, tickDelta, renderTimeLimit);
+        } finally {
+            player.noClip = noClip;
+        }
+    }
 
-	@Inject(method = "renderWorld(FJ)V", at = @At("RETURN"))
-	private void keyframe$restoreCamera(float tickDelta, long renderTimeLimit, CallbackInfo ci) {
-		Puppet.endFreeCamera();
-	}
+    @Inject(method = "renderWorld(FJ)V", at = @At("RETURN"))
+    private void keyframe$restoreCamera(float tickDelta, long renderTimeLimit, CallbackInfo ci) {
+        Puppet.endFreeCamera();
+    }
 
-	@WrapWithCondition(method = "renderWorld(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;pick(F)V"))
-	private boolean keyframe$noFreeCameraTarget(GameRenderer renderer, float tickDelta) {
-		if (!Puppet.getFreeCameraActive()) return true;
-		Minecraft.getInstance().hitResult = null;
-		return false;
-	}
+    @WrapWithCondition(method = "renderWorld(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;pick(F)V"))
+    private boolean keyframe$noFreeCameraTarget(GameRenderer renderer, float tickDelta) {
+        if (!Puppet.getFreeCameraActive()) return true;
+        Minecraft.getInstance().hitResult = null;
+        return false;
+    }
 
-	@WrapOperation(
-		method = "render(IFJ)V",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/world/entity/Entity;DLnet/minecraft/client/renderer/culling/Frustum;IZ)V")
-	)
-	private void keyframe$cullForReplayCamera(LevelRenderer renderer, Entity camera, double tickDelta, Frustum culler, int frame, boolean spectator, Operation<Void> original) {
-		if (!Keyframe.INSTANCE.getActive()) {
-			original.call(renderer, camera, tickDelta, culler, frame, spectator);
-			return;
-		}
-		renderer.onViewChanged();
-		original.call(renderer, camera, tickDelta, culler, frame, spectator || Puppet.getFreeCameraActive());
-		ArgentumCompat.finishCulling(renderer);
-	}
+    @WrapOperation(
+        method = "render(IFJ)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/world/entity/Entity;DLnet/minecraft/client/renderer/culling/Frustum;IZ)V")
+    )
+    private void keyframe$cullForReplayCamera(LevelRenderer renderer, Entity camera, double tickDelta, Frustum culler, int frame, boolean spectator, Operation<Void> original) {
+        if (!Keyframe.INSTANCE.getActive()) {
+            original.call(renderer, camera, tickDelta, culler, frame, spectator);
+            return;
+        }
+        renderer.onViewChanged();
+        original.call(renderer, camera, tickDelta, culler, frame, spectator || Puppet.getFreeCameraActive());
+        ArgentumCompat.finishCulling(renderer);
+    }
 
-	// Zoom mods change the return value, and only a method wrapper is sure to run after them.
-	@WrapMethod(method = "getFov")
-	private float keyframe$fov(float tickDelta, boolean worldPass, Operation<Float> original) {
-		float fov = original.call(tickDelta, worldPass);
-		return worldPass ? ViewCapture.fov(fov) : fov;
-	}
+    // Zoom mods change the return value, and only a method wrapper is sure to run after them.
+    @WrapMethod(method = "getFov")
+    private float keyframe$fov(float tickDelta, boolean worldPass, Operation<Float> original) {
+        float fov = original.call(tickDelta, worldPass);
+        return worldPass ? ViewCapture.fov(fov) : fov;
+    }
 
-	@Inject(method = "transformCamera", at = @At("HEAD"))
-	private void keyframe$freeCameraRoll(float tickDelta, CallbackInfo ci) {
-		float roll = Puppet.freeCameraRoll();
-		if (roll != 0f) GlStateManager.rotatef(roll, 0f, 0f, 1f);
-	}
+    @Inject(method = "transformCamera", at = @At("HEAD"))
+    private void keyframe$freeCameraRoll(float tickDelta, CallbackInfo ci) {
+        float roll = Puppet.freeCameraRoll();
+        if (roll != 0f) GlStateManager.rotatef(roll, 0f, 0f, 1f);
+    }
 
-	@WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderItemInHand(FI)V"))
-	private boolean keyframe$hideHandInFreeCamera(GameRenderer renderer, float tickDelta, int anaglyphRenderPass) {
-		return !Puppet.getFreeCameraActive();
-	}
+    @WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderItemInHand(FI)V"))
+    private boolean keyframe$hideHandInFreeCamera(GameRenderer renderer, float tickDelta, int anaglyphRenderPass) {
+        return !Puppet.getFreeCameraActive();
+    }
 
-	@WrapWithCondition(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;render(IIF)V"))
-	private boolean keyframe$hideScreenInFreeCamera(Screen screen, int mouseX, int mouseY, float tickDelta) {
-		return ScreenReplay.showsReplayedScreen();
-	}
+    @WrapWithCondition(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;render(IIF)V"))
+    private boolean keyframe$hideScreenInFreeCamera(Screen screen, int mouseX, int mouseY, float tickDelta) {
+        return ScreenReplay.showsReplayedScreen();
+    }
 
-	@ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRot:F", opcode = Opcodes.GETFIELD))
-	private float keyframe$cameraYaw(float yaw, @Local Entity entity) {
-		return Puppet.cameraYaw(entity, yaw);
-	}
+    @ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRot:F", opcode = Opcodes.GETFIELD))
+    private float keyframe$cameraYaw(float yaw, @Local Entity entity) {
+        return Puppet.cameraYaw(entity, yaw);
+    }
 
-	@ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRot:F", opcode = Opcodes.GETFIELD))
-	private float keyframe$cameraPitch(float pitch, @Local Entity entity) {
-		return Puppet.cameraPitch(entity, pitch);
-	}
+    @ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRot:F", opcode = Opcodes.GETFIELD))
+    private float keyframe$cameraPitch(float pitch, @Local Entity entity) {
+        return Puppet.cameraPitch(entity, pitch);
+    }
 
-	@ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRotO:F", opcode = Opcodes.GETFIELD))
-	private float keyframe$cameraLastYaw(float yaw, @Local Entity entity) {
-		return Puppet.cameraLastYaw(entity, yaw);
-	}
+    @ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRotO:F", opcode = Opcodes.GETFIELD))
+    private float keyframe$cameraLastYaw(float yaw, @Local Entity entity) {
+        return Puppet.cameraLastYaw(entity, yaw);
+    }
 
-	@ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRotO:F", opcode = Opcodes.GETFIELD))
-	private float keyframe$cameraLastPitch(float pitch, @Local Entity entity) {
-		return Puppet.cameraLastPitch(entity, pitch);
-	}
+    @ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRotO:F", opcode = Opcodes.GETFIELD))
+    private float keyframe$cameraLastPitch(float pitch, @Local Entity entity) {
+        return Puppet.cameraLastPitch(entity, pitch);
+    }
 
-	@WrapWithCondition(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/PostChain;process(F)V"))
-	private boolean keyframe$skipPreviewPostChain(PostChain chain, float tickDelta) {
-		return !Keyframe.INSTANCE.getPreviewing();
-	}
+    @WrapWithCondition(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/PostChain;process(F)V"))
+    private boolean keyframe$skipPreviewPostChain(PostChain chain, float tickDelta) {
+        return !Keyframe.INSTANCE.getPreviewing();
+    }
 
-	@WrapOperation(
-		method = "render(FJ)V",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;render(F)V")
-	)
-	private void keyframe$fitHud(Gui gui, float tickDelta, Operation<Void> original) {
-		PreviewFrame.fitGui(() -> {
-			if (Export.renderHud()) original.call(gui, tickDelta);
-			else Minecraft.getInstance().gameRenderer.setupGuiState();
-			TitleOverlay.draw();
-		});
-	}
+    @WrapOperation(
+        method = "render(FJ)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;render(F)V")
+    )
+    private void keyframe$fitHud(Gui gui, float tickDelta, Operation<Void> original) {
+        PreviewFrame.fitGui(() -> {
+            if (Export.renderHud()) original.call(gui, tickDelta);
+            else Minecraft.getInstance().gameRenderer.setupGuiState();
+            TitleOverlay.draw();
+        });
+    }
 
-	@WrapOperation(
-		method = "render(FJ)V",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;render(IIF)V")
-	)
-	private void keyframe$replayCursor(Screen screen, int mouseX, int mouseY, float tickDelta, Operation<Void> original) {
-		DeltaTracker deltaTracker = new DeltaTracker(tickDelta);
-		Recorder.INSTANCE.writeCursor(deltaTracker);
-		CursorSample cursor = ScreenReplay.cursor(deltaTracker);
-		if (cursor == null) {
-			ScreenReplay.drawPreview(deltaTracker);
-			ScreenReplay.drawPreviewToasts();
-			original.call(screen, mouseX, mouseY, tickDelta);
-		} else {
-			ScreenReplay.aim(screen, cursor);
-			try {
-				original.call(screen, cursor.getMouseX(), cursor.getMouseY(), tickDelta);
-			} catch (RuntimeException e) {
-				ScreenReplay.INSTANCE.drop(e);
-			}
-			ScreenReplay.drawCursorOver(screen, cursor);
-		}
-	}
+    @WrapOperation(
+        method = "render(FJ)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;render(IIF)V")
+    )
+    private void keyframe$replayCursor(Screen screen, int mouseX, int mouseY, float tickDelta, Operation<Void> original) {
+        DeltaTracker deltaTracker = new DeltaTracker(tickDelta);
+        Recorder.INSTANCE.writeCursor(deltaTracker);
+        CursorSample cursor = ScreenReplay.cursor(deltaTracker);
+        if (cursor == null) {
+            ScreenReplay.drawPreview(deltaTracker);
+            ScreenReplay.drawPreviewToasts();
+            original.call(screen, mouseX, mouseY, tickDelta);
+        } else {
+            ScreenReplay.aim(screen, cursor);
+            try {
+                original.call(screen, cursor.getMouseX(), cursor.getMouseY(), tickDelta);
+            } catch (RuntimeException e) {
+                ScreenReplay.INSTANCE.drop(e);
+            }
+            ScreenReplay.drawCursorOver(screen, cursor);
+        }
+    }
 }
 *///?} elif >=1.21.11 {
 import net.minecraft.client.renderer.GameRenderer;
@@ -185,14 +185,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 abstract class Mixin_GameRenderer_Core {
-	// Owner-qualified because Stonecutter turns a bare "render" into "extractRenderState" on 26.1 to 26.3.
-	// The released 1.21.11 jar can't find an owner-qualified method without a descriptor.
-	//? if >=26.1 {
-	@Inject(method = "Lnet/minecraft/client/renderer/GameRenderer;render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render"))
-	//?} else
-	//@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
-	private void keyframe$captureRecordingThumbnail(CallbackInfo ci) {
-		PreviewTexture.captureRecording();
-	}
+    // Owner-qualified because Stonecutter turns a bare "render" into "extractRenderState" on 26.1 to 26.3.
+    // The released 1.21.11 jar can't find an owner-qualified method without a descriptor.
+    //? if >=26.1 {
+    @Inject(method = "Lnet/minecraft/client/renderer/GameRenderer;render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render"))
+    //?} else
+    //@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
+    private void keyframe$captureRecordingThumbnail(CallbackInfo ci) {
+        PreviewTexture.captureRecording();
+    }
 }
 //?}

@@ -10,13 +10,13 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(Window.class)
 abstract class Mixin_Window_Export {
-	@Shadow
-	public abstract int getHeight();
+    @Shadow
+    public abstract int getHeight();
 
-	@ModifyVariable(method = "calculateScale", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-	private int keyframe$normalizeGuiScale(int guiScale) {
-		return Export.guiScale(guiScale, this.getHeight());
-	}
+    @ModifyVariable(method = "calculateScale", at = @At("HEAD"), argsOnly = true, ordinal = 0)
+    private int keyframe$normalizeGuiScale(int guiScale) {
+        return Export.guiScale(guiScale, this.getHeight());
+    }
 }
 //?} else {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -28,9 +28,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Window.class)
 abstract class Mixin_Window_Export {
-	@ModifyExpressionValue(method = "<init>", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;guiScale:I"))
-	private int keyframe$normalizeGuiScale(int guiScale) {
-		return Export.guiScale(guiScale, Minecraft.getInstance().height);
-	}
+    @ModifyExpressionValue(method = "<init>", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;guiScale:I"))
+    private int keyframe$normalizeGuiScale(int guiScale) {
+        return Export.guiScale(guiScale, Minecraft.getInstance().height);
+    }
 }
 *///?}

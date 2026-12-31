@@ -19,15 +19,15 @@ import org.spongepowered.asm.mixin.injection.At;
 *///?} else
 /*@Mixin(Gui.class)*/
 abstract class Mixin_Hud_ScreenState {
-	@ModifyExpressionValue(
-		//? if >=26.4 {
-		method = "extractRenderState",
-		//?} else
-		//method = "extractTabList",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z")
-	)
-	private boolean keyframe$replayTabList(boolean down) {
-		return ScreenReplay.INSTANCE.tabListDown(down);
-	}
+    @ModifyExpressionValue(
+            //? if >=26.4 {
+            method = "extractRenderState",
+            //?} else
+            //method = "extractTabList",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z")
+    )
+    private boolean keyframe$replayTabList(boolean down) {
+        return ScreenReplay.INSTANCE.tabListDown(down);
+    }
 }
 //?}

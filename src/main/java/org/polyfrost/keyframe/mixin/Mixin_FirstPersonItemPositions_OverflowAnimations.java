@@ -19,32 +19,32 @@ import org.spongepowered.asm.mixin.injection.At;
 //?} else
 /*@Mixin(value = ItemInHandRenderer.class, priority = 1500)*/
 abstract class Mixin_FirstPersonItemPositions_OverflowAnimations {
-	//? if >=26.3 {
-	@TargetHandler(
-		mixin = "org.polyfrost.overflowanimations.mixins.v1.rendering.items.MixinFirstPersonHandsAndItemsRenderer_FirstPersonItemPositions",
-		name = "overflowanimations$fixDoubleBlockingVisual$itemUsageVisualInGUI"
-	)
-	//?} else {
-	/*@TargetHandler(
-		mixin = "org.polyfrost.overflowanimations.mixins.v1.rendering.items.MixinItemInHandRenderer_FirstPersonItemPositions",
-		name = "overflowanimations$fixDoubleBlockingVisual$itemUsageVisualInGUI"
-	)
-	*///?}
-	//? if >=26.2 {
-	@ModifyExpressionValue(
-		method = "@MixinSquared:Handler",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;screen()Lnet/minecraft/client/gui/screens/Screen;"),
-		require = 0
-	)
-	//?} else {
-	/*@ModifyExpressionValue(
-		method = "@MixinSquared:Handler",
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"),
-		require = 0
-	)
-	*///?}
-	private @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
-		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
-	}
+    //? if >=26.3 {
+    @TargetHandler(
+            mixin = "org.polyfrost.overflowanimations.mixins.v1.rendering.items.MixinFirstPersonHandsAndItemsRenderer_FirstPersonItemPositions",
+            name = "overflowanimations$fixDoubleBlockingVisual$itemUsageVisualInGUI"
+    )
+    //?} else {
+    /*@TargetHandler(
+        mixin = "org.polyfrost.overflowanimations.mixins.v1.rendering.items.MixinItemInHandRenderer_FirstPersonItemPositions",
+        name = "overflowanimations$fixDoubleBlockingVisual$itemUsageVisualInGUI"
+    )
+    *///?}
+    //? if >=26.2 {
+    @ModifyExpressionValue(
+            method = "@MixinSquared:Handler",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;screen()Lnet/minecraft/client/gui/screens/Screen;"),
+            require = 0
+    )
+    //?} else {
+    /*@ModifyExpressionValue(
+        method = "@MixinSquared:Handler",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"),
+        require = 0
+    )
+    *///?}
+    private @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
+        return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
+    }
 }
 //?}

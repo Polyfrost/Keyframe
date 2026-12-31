@@ -19,39 +19,39 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SoundEngine.class)
 abstract class Mixin_SoundEngine_Audio {
-	@Shadow
-	@Final
-	private SoundEngineExecutor executor;
+    @Shadow
+    @Final
+    private SoundEngineExecutor executor;
 
-	@Inject(method = "loadLibrary", at = @At("HEAD"))
-	private void keyframe$shareExecutor(CallbackInfo ci) {
-		AudioCapture.setExecutor(this.executor);
-	}
+    @Inject(method = "loadLibrary", at = @At("HEAD"))
+    private void keyframe$shareExecutor(CallbackInfo ci) {
+        AudioCapture.setExecutor(this.executor);
+    }
 
-	@ModifyReturnValue(method = "shouldChangeDevice", at = @At("RETURN"))
-	private boolean keyframe$holdLoopback(boolean change) {
-		return change && !AudioCapture.getArmed();
-	}
+    @ModifyReturnValue(method = "shouldChangeDevice", at = @At("RETURN"))
+    private boolean keyframe$holdLoopback(boolean change) {
+        return change && !AudioCapture.getArmed();
+    }
 
-	@Inject(method = "tick", at = @At("TAIL"))
-	private void keyframe$drainLoopback(boolean paused, CallbackInfo ci) {
-		AudioCapture.tick();
-	}
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void keyframe$drainLoopback(boolean paused, CallbackInfo ci) {
+        AudioCapture.tick();
+    }
 
-	@ModifyExpressionValue(
-		method = "play",
-		at = @At(value = "INVOKE", target = "Ljava/util/concurrent/CompletableFuture;thenAccept(Ljava/util/function/Consumer;)Ljava/util/concurrent/CompletableFuture;")
-	)
-	private CompletableFuture<?> keyframe$trackLoad(CompletableFuture<?> load) {
-		return AudioCapture.trackLoad(load);
-	}
+    @ModifyExpressionValue(
+            method = "play",
+            at = @At(value = "INVOKE", target = "Ljava/util/concurrent/CompletableFuture;thenAccept(Ljava/util/function/Consumer;)Ljava/util/concurrent/CompletableFuture;")
+    )
+    private CompletableFuture<?> keyframe$trackLoad(CompletableFuture<?> load) {
+        return AudioCapture.trackLoad(load);
+    }
 
-	@ModifyExpressionValue(
-		method = "play",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;canPlaySound()Z")
-	)
-	private boolean keyframe$muteDoubledUi(boolean canPlay, @Local(argsOnly = true) SoundInstance instance) {
-		return canPlay && !LocalEvents.mutes(instance);
-	}
+    @ModifyExpressionValue(
+            method = "play",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/sounds/SoundInstance;canPlaySound()Z")
+    )
+    private boolean keyframe$muteDoubledUi(boolean canPlay, @Local(argsOnly = true) SoundInstance instance) {
+        return canPlay && !LocalEvents.mutes(instance);
+    }
 }
 //?}

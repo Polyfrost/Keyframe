@@ -13,33 +13,33 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Window.class)
 abstract class Mixin_Window_Editor {
-	@Shadow
-	private int width;
+    @Shadow
+    private int width;
 
-	@Shadow
-	private int height;
+    @Shadow
+    private int height;
 
-	@Shadow
-	private int scale;
+    @Shadow
+    private int scale;
 
-	@Shadow
-	@Final
-	@Mutable
-	private double scaledWidth;
+    @Shadow
+    @Final
+    @Mutable
+    private double scaledWidth;
 
-	@Shadow
-	@Final
-	@Mutable
-	private double scaledHeight;
+    @Shadow
+    @Final
+    @Mutable
+    private double scaledHeight;
 
-	@Inject(method = "<init>", at = @At("TAIL"))
-	private void keyframe$fitPreview(CallbackInfo ci) {
-		if (PreviewFrame.getGuiWidth() == 0) return;
-		this.width = PreviewFrame.getGuiWidth();
-		this.height = PreviewFrame.getGuiHeight();
-		this.scale = PreviewFrame.getGuiScale();
-		this.scaledWidth = this.width;
-		this.scaledHeight = this.height;
-	}
+    @Inject(method = "<init>", at = @At("TAIL"))
+    private void keyframe$fitPreview(CallbackInfo ci) {
+        if (PreviewFrame.getGuiWidth() == 0) return;
+        this.width = PreviewFrame.getGuiWidth();
+        this.height = PreviewFrame.getGuiHeight();
+        this.scale = PreviewFrame.getGuiScale();
+        this.scaledWidth = this.width;
+        this.scaledHeight = this.height;
+    }
 }
 *///?}

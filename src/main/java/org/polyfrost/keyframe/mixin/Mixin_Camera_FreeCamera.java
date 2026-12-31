@@ -10,14 +10,14 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Camera.class)
 abstract class Mixin_Camera_FreeCamera {
-	@ModifyExpressionValue(method = "setup", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Player;yRot:F", opcode = Opcodes.GETFIELD))
-	private static float keyframe$billboardYaw(float yaw) {
-		return Puppet.billboardYaw(yaw);
-	}
+    @ModifyExpressionValue(method = "setup", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Player;yRot:F", opcode = Opcodes.GETFIELD))
+    private static float keyframe$billboardYaw(float yaw) {
+        return Puppet.billboardYaw(yaw);
+    }
 
-	@ModifyExpressionValue(method = "setup", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Player;xRot:F", opcode = Opcodes.GETFIELD))
-	private static float keyframe$billboardPitch(float pitch) {
-		return Puppet.billboardPitch(pitch);
-	}
+    @ModifyExpressionValue(method = "setup", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Player;xRot:F", opcode = Opcodes.GETFIELD))
+    private static float keyframe$billboardPitch(float pitch) {
+        return Puppet.billboardPitch(pitch);
+    }
 }
 *///?}

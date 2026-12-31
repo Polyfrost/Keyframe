@@ -16,22 +16,22 @@ internal fun PacketProcessor.runInOrder(task: Runnable) = scheduleIfPossible(Tas
 private val TASK_TYPE = PacketType<TaskPacket>(PacketFlow.CLIENTBOUND, Identifier.fromNamespaceAndPath("keyframe", "task"))
 
 private class TaskPacket(private val task: Runnable) : Packet<PacketListener> {
-	override fun type() = TASK_TYPE
+    override fun type() = TASK_TYPE
 
-	override fun handle(listener: PacketListener) = task.run()
+    override fun handle(listener: PacketListener) = task.run()
 }
 
 // The connection's own listener drops queued packets after a disconnect, which would leave the reserved slot open.
 private object TaskListener : PacketListener /*? if >=26.4 {*/, PacketProcessor.Handler /*?}*/ {
-	override fun flow() = PacketFlow.CLIENTBOUND
+    override fun flow() = PacketFlow.CLIENTBOUND
 
-	override fun protocol() = ConnectionProtocol.PLAY
+    override fun protocol() = ConnectionProtocol.PLAY
 
-	override fun onDisconnect(details: DisconnectionDetails) {}
+    override fun onDisconnect(details: DisconnectionDetails) {}
 
-	override fun isAcceptingMessages() = true
+    override fun isAcceptingMessages() = true
 
-	//? if >=26.4
-	override fun onPacketError(packet: Packet<*>, error: Exception) = throw error
+    //? if >=26.4
+    override fun onPacketError(packet: Packet<*>, error: Exception) = throw error
 }
 //?}

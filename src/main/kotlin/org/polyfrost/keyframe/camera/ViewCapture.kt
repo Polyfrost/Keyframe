@@ -11,99 +11,100 @@ import org.polyfrost.keyframe.editor.DEFAULT_FOV
 import org.polyfrost.keyframe.playback.FreeCamera
 
 object ViewCapture {
-	private var fovScale = Float.NaN
-	private var playbackFovScale = Float.NaN
-	private var lastFov = DEFAULT_FOV
-	//? if >1.8.9 {
-	private var yawOffset = 0f
-	private var pitchOffset = 0f
-	private var playbackYawOffset = 0f
-	private var playbackPitchOffset = 0f
+    private var fovScale = Float.NaN
+    private var playbackFovScale = Float.NaN
+    private var lastFov = DEFAULT_FOV
 
-	@JvmStatic
-	fun capture(camera: Camera, partialTick: Float) {
-		val minecraft = Minecraft.getInstance()
-		val player = minecraft.player
-		//? if >=1.21.11 {
-		if (player == null || player != camera.entity()) {
-		//?} else
-		/*if (player == null || player != camera.getEntity()) {*/
-			yawOffset = 0f
-			pitchOffset = 0f
-			return
-		}
-		//? if >=1.21.11 {
-		var yaw = camera.yRot()
-		var pitch = camera.xRot()
-		//?} else {
-		/*var yaw = camera.getYRot()
-		var pitch = camera.getXRot()
-		*///?}
-		if (minecraft.options.cameraType.isMirrored) {
-			yaw -= 180f
-			pitch = -pitch
-		}
-		yawOffset = Mth.wrapDegrees(yaw - player.getViewYRot(partialTick))
-		pitchOffset = pitch - player.getViewXRot(partialTick)
-	}
+    //? if >1.8.9 {
+    private var yawOffset = 0f
+    private var pitchOffset = 0f
+    private var playbackYawOffset = 0f
+    private var playbackPitchOffset = 0f
 
-	@JvmStatic
-	fun yaw(player: LocalPlayer, partialTick: Float): Float = player.getViewYRot(partialTick) + yawOffset
+    @JvmStatic
+    fun capture(camera: Camera, partialTick: Float) {
+        val minecraft = Minecraft.getInstance()
+        val player = minecraft.player
+        //? if >=1.21.11 {
+        if (player == null || player != camera.entity()) {
+        //?} else
+        /*if (player == null || player != camera.getEntity()) {*/
+            yawOffset = 0f
+            pitchOffset = 0f
+            return
+        }
+        //? if >=1.21.11 {
+        var yaw = camera.yRot()
+        var pitch = camera.xRot()
+        //?} else {
+        /*var yaw = camera.getYRot()
+        var pitch = camera.getXRot()
+        *///?}
+        if (minecraft.options.cameraType.isMirrored) {
+            yaw -= 180f
+            pitch = -pitch
+        }
+        yawOffset = Mth.wrapDegrees(yaw - player.getViewYRot(partialTick))
+        pitchOffset = pitch - player.getViewXRot(partialTick)
+    }
 
-	@JvmStatic
-	fun pitch(player: LocalPlayer, partialTick: Float): Float = player.getViewXRot(partialTick) + pitchOffset
+    @JvmStatic
+    fun yaw(player: LocalPlayer, partialTick: Float): Float = player.getViewYRot(partialTick) + yawOffset
 
-	@JvmStatic
-	fun yawOffset(): Float = yawOffset
+    @JvmStatic
+    fun pitch(player: LocalPlayer, partialTick: Float): Float = player.getViewXRot(partialTick) + pitchOffset
 
-	@JvmStatic
-	fun pitchOffset(): Float = pitchOffset
+    @JvmStatic
+    fun yawOffset(): Float = yawOffset
 
-	@JvmStatic
-	fun playOffset(yaw: Float, pitch: Float) {
-		playbackYawOffset = yaw
-		playbackPitchOffset = pitch
-	}
+    @JvmStatic
+    fun pitchOffset(): Float = pitchOffset
 
-	@JvmStatic
-	fun playYaw(yaw: Float): Float = yaw + playbackYawOffset
+    @JvmStatic
+    fun playOffset(yaw: Float, pitch: Float) {
+        playbackYawOffset = yaw
+        playbackPitchOffset = pitch
+    }
 
-	@JvmStatic
-	fun playPitch(pitch: Float): Float = pitch + playbackPitchOffset
-	//?}
+    @JvmStatic
+    fun playYaw(yaw: Float): Float = yaw + playbackYawOffset
 
-	@JvmStatic
-	fun fov(fov: Float): Float {
-		val base = baseFov()
-		fovScale = fov / base
-		val free = FreeCamera.current
-		lastFov = when {
-			free != null -> free.fov
-			playbackFovScale.isNaN() -> fov
-			else -> playbackFovScale * base
-		}
-		return lastFov
-	}
+    @JvmStatic
+    fun playPitch(pitch: Float): Float = pitch + playbackPitchOffset
+    //?}
 
-	@JvmStatic
-	fun playerFov(): Float {
-		val base = baseFov()
-		return if (playbackFovScale.isNaN()) base else playbackFovScale * base
-	}
+    @JvmStatic
+    fun fov(fov: Float): Float {
+        val base = baseFov()
+        fovScale = fov / base
+        val free = FreeCamera.current
+        lastFov = when {
+            free != null -> free.fov
+            playbackFovScale.isNaN() -> fov
+            else -> playbackFovScale * base
+        }
+        return lastFov
+    }
 
-	@JvmStatic
-	fun lastFov(): Float = lastFov
+    @JvmStatic
+    fun playerFov(): Float {
+        val base = baseFov()
+        return if (playbackFovScale.isNaN()) base else playbackFovScale * base
+    }
 
-	@JvmStatic
-	fun fovScale(): Float = fovScale
+    @JvmStatic
+    fun lastFov(): Float = lastFov
 
-	@JvmStatic
-	fun playFov(scale: Float) {
-		playbackFovScale = scale
-	}
+    @JvmStatic
+    fun fovScale(): Float = fovScale
 
-	//? if >1.8.9 {
-	private fun baseFov(): Float = Minecraft.getInstance().options.fov().get().toFloat()
-	//?} else
-	//private fun baseFov(): Float = Minecraft.getInstance().options.fov
+    @JvmStatic
+    fun playFov(scale: Float) {
+        playbackFovScale = scale
+    }
+
+    //? if >1.8.9 {
+    private fun baseFov(): Float = Minecraft.getInstance().options.fov().get().toFloat()
+    //?} else
+    //private fun baseFov(): Float = Minecraft.getInstance().options.fov
 }

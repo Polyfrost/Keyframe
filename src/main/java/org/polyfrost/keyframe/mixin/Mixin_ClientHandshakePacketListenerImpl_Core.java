@@ -15,17 +15,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientHandshakePacketListenerImpl.class)
 abstract class Mixin_ClientHandshakePacketListenerImpl_Core {
-	@Shadow
-	@Final
-	private Connection connection;
+    @Shadow
+    @Final
+    private Connection connection;
 
-	@Shadow
-	@Final
-	private ServerData serverData;
+    @Shadow
+    @Final
+    private ServerData serverData;
 
-	@Inject(method = "handleLoginFinished", at = @At("HEAD"))
-	private void keyframe$openRecording(ClientboundLoginFinishedPacket packet, CallbackInfo ci) {
-		Recorder.INSTANCE.open(connection, packet.gameProfile(), serverData != null ? serverData.name : null);
-	}
+    @Inject(method = "handleLoginFinished", at = @At("HEAD"))
+    private void keyframe$openRecording(ClientboundLoginFinishedPacket packet, CallbackInfo ci) {
+        Recorder.INSTANCE.open(connection, packet.gameProfile(), serverData != null ? serverData.name : null);
+    }
 }
 //?}

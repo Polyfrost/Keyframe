@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ToastGui.class)
 abstract class Mixin_ToastGui_Editor {
-	@WrapWithCondition(method = "setupToastsState", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;viewport(IIII)V"))
-	private boolean keyframe$keepPreviewViewport(int x, int y, int width, int height) {
-		return PreviewFrame.getGuiWidth() == 0;
-	}
+    @WrapWithCondition(method = "setupToastsState", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/platform/GlStateManager;viewport(IIII)V"))
+    private boolean keyframe$keepPreviewViewport(int x, int y, int width, int height) {
+        return PreviewFrame.getGuiWidth() == 0;
+    }
 }
 *///?}

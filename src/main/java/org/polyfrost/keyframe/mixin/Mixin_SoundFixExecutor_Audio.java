@@ -12,9 +12,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "io.github.moehreag.soundfix.sounds.SoundEngineExecutor", remap = false)
 abstract class Mixin_SoundFixExecutor_Audio {
-	@Inject(method = "<init>", at = @At("RETURN"))
-	private void keyframe$shareExecutor(CallbackInfo ci) {
-		AudioCapture.setSoundFixExecutor((Executor) (Object) this);
-	}
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void keyframe$shareExecutor(CallbackInfo ci) {
+        AudioCapture.setSoundFixExecutor((Executor) (Object) this);
+    }
 }
 *///?}

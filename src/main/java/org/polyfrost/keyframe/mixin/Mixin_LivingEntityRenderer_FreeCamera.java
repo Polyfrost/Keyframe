@@ -12,12 +12,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(LivingEntityRenderer.class)
 abstract class Mixin_LivingEntityRenderer_FreeCamera {
-	@ModifyExpressionValue(
-		method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z",
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;camera:Lnet/minecraft/world/entity/Entity;", opcode = Opcodes.GETFIELD)
-	)
-	private @Nullable Entity keyframe$hideLocalNameTag(@Nullable Entity camera) {
-		return Puppet.viewedEntity(camera);
-	}
+    @ModifyExpressionValue(
+        method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;camera:Lnet/minecraft/world/entity/Entity;", opcode = Opcodes.GETFIELD)
+    )
+    private @Nullable Entity keyframe$hideLocalNameTag(@Nullable Entity camera) {
+        return Puppet.viewedEntity(camera);
+    }
 }
 *///?}

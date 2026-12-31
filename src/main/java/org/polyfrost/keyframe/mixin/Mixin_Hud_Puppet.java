@@ -19,26 +19,26 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //?} else
 /*@Mixin(Gui.class)*/
 abstract class Mixin_Hud_Puppet {
-	@Shadow
-	private long healthBlinkTime;
+    @Shadow
+    private long healthBlinkTime;
 
-	@ModifyExpressionValue(
-		//? if >=1.21.11 {
-		method = {"extractPlayerHealth", "extractAirBubbles", "extractFood"},
-		//?} else
-		/*method = {"extractPlayerHealth", "extractFood"},*/
-		//? if >=26.2 {
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Hud;tickCount:I", opcode = Opcodes.GETFIELD)
-		//?} else
-		/*at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;tickCount:I", opcode = Opcodes.GETFIELD)*/
-	)
-	private int keyframe$recordedGuiTicks(int tickCount) {
-		return Puppet.INSTANCE.guiTicks(tickCount);
-	}
+    @ModifyExpressionValue(
+            //? if >=1.21.11 {
+            method = {"extractPlayerHealth", "extractAirBubbles", "extractFood"},
+            //?} else
+            /*method = {"extractPlayerHealth", "extractFood"},*/
+            //? if >=26.2 {
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Hud;tickCount:I", opcode = Opcodes.GETFIELD)
+            //?} else
+            /*at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;tickCount:I", opcode = Opcodes.GETFIELD)*/
+    )
+    private int keyframe$recordedGuiTicks(int tickCount) {
+        return Puppet.INSTANCE.guiTicks(tickCount);
+    }
 
-	@Inject(method = "onDisconnected", at = @At("TAIL"))
-	private void keyframe$forgetHealthBlink(CallbackInfo ci) {
-		this.healthBlinkTime = 0L;
-	}
+    @Inject(method = "onDisconnected", at = @At("TAIL"))
+    private void keyframe$forgetHealthBlink(CallbackInfo ci) {
+        this.healthBlinkTime = 0L;
+    }
 }
 //?}

@@ -12,18 +12,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Timer.class)
 abstract class Mixin_TickTimer_Export {
-	@Shadow
-	public int ticksThisFrame;
+    @Shadow
+    public int ticksThisFrame;
 
-	@Shadow
-	public float partialTick;
+    @Shadow
+    public float partialTick;
 
-	@Inject(method = "advance", at = @At("TAIL"))
-	private void keyframe$schedule(CallbackInfo ci) {
-		if (!Export.getActive()) return;
-		this.ticksThisFrame = Export.beginFrame();
-		this.partialTick = Export.partialTick();
-		ArgentumCompat.keepMainFramebuffer();
-	}
+    @Inject(method = "advance", at = @At("TAIL"))
+    private void keyframe$schedule(CallbackInfo ci) {
+        if (!Export.getActive()) return;
+        this.ticksThisFrame = Export.beginFrame();
+        this.partialTick = Export.partialTick();
+        ArgentumCompat.keepMainFramebuffer();
+    }
 }
 *///?}

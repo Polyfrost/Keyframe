@@ -12,12 +12,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(PlayerRenderer.class)
 abstract class Mixin_PlayerRenderer_FreeCamera {
-	@ModifyExpressionValue(
-		method = "render(Lnet/minecraft/client/player/AbstractClientPlayer;DDDFF)V",
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;camera:Lnet/minecraft/world/entity/Entity;", opcode = Opcodes.GETFIELD)
-	)
-	private @Nullable Entity keyframe$showLocalPlayer(@Nullable Entity camera) {
-		return Puppet.viewedEntity(camera);
-	}
+    @ModifyExpressionValue(
+        method = "render(Lnet/minecraft/client/player/AbstractClientPlayer;DDDFF)V",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;camera:Lnet/minecraft/world/entity/Entity;", opcode = Opcodes.GETFIELD)
+    )
+    private @Nullable Entity keyframe$showLocalPlayer(@Nullable Entity camera) {
+        return Puppet.viewedEntity(camera);
+    }
 }
 *///?}

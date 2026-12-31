@@ -14,17 +14,17 @@ import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(Screen.class)
 abstract class Mixin_Screen_ScreenState implements ScreenWidgets {
-	@Unique
-	private final List<Object> keyframe$widgets = new ArrayList<>();
+    @Unique
+    private final List<Object> keyframe$widgets = new ArrayList<>();
 
-	@Override
-	public List<Object> keyframe$getWidgets() {
-		return keyframe$widgets;
-	}
+    @Override
+    public List<Object> keyframe$getWidgets() {
+        return keyframe$widgets;
+    }
 
-	@WrapMethod(method = "init(Lnet/minecraft/client/Minecraft;II)V")
-	private void keyframe$trackWidgets(Minecraft minecraft, int width, int height, Operation<Void> original) {
-		WidgetTracker.init((Screen) (Object) this, () -> original.call(minecraft, width, height));
-	}
+    @WrapMethod(method = "init(Lnet/minecraft/client/Minecraft;II)V")
+    private void keyframe$trackWidgets(Minecraft minecraft, int width, int height, Operation<Void> original) {
+        WidgetTracker.init((Screen) (Object) this, () -> original.call(minecraft, width, height));
+    }
 }
 *///?}

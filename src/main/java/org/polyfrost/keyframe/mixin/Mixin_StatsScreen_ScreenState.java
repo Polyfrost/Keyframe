@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(StatsScreen.class)
 abstract class Mixin_StatsScreen_ScreenState {
-	@WrapMethod(method = "onStatsReady")
-	private void keyframe$trackWidgets(Operation<Void> original) {
-		WidgetTracker.init((StatsScreen) (Object) this, original::call);
-	}
+    @WrapMethod(method = "onStatsReady")
+    private void keyframe$trackWidgets(Operation<Void> original) {
+        WidgetTracker.init((StatsScreen) (Object) this, original::call);
+    }
 }
 *///?}

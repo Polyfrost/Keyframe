@@ -15,15 +15,15 @@ import java.util.List;
 
 @Mixin(value = SoundSystem.class, remap = false)
 abstract class Mixin_SoundSystem_Audio {
-	@Shadow
-	protected List<CommandObject> commandQueue;
+    @Shadow
+    protected List<CommandObject> commandQueue;
 
-	@Shadow
-	protected Library soundLibrary;
+    @Shadow
+    protected Library soundLibrary;
 
-	@Inject(method = "CommandQueue", at = @At("HEAD"))
-	private void keyframe$shareQueue(CommandObject command, CallbackInfoReturnable<Boolean> cir) {
-		AudioCapture.attach(this.commandQueue, this.soundLibrary);
-	}
+    @Inject(method = "CommandQueue", at = @At("HEAD"))
+    private void keyframe$shareQueue(CommandObject command, CallbackInfoReturnable<Boolean> cir) {
+        AudioCapture.attach(this.commandQueue, this.soundLibrary);
+    }
 }
 *///?}

@@ -10,9 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ConnectScreen.class)
 abstract class Mixin_ConnectScreen_Core {
-	@Inject(method = "startConnecting", at = @At("HEAD"), cancellable = true, order = 1100)
-	private static void keyframe$gateConnect(CallbackInfo ci) {
-		if (Keyframe.INSTANCE.getActive()) ci.cancel();
-	}
+    @Inject(method = "startConnecting", at = @At("HEAD"), cancellable = true, order = 1100)
+    private static void keyframe$gateConnect(CallbackInfo ci) {
+        if (Keyframe.INSTANCE.getActive()) ci.cancel();
+    }
 }
 //?}

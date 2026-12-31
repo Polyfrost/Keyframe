@@ -14,18 +14,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(TitleScreen.class)
 abstract class Mixin_TitleScreen_Editor extends Screen {
-	@Unique
-	private static final int EDIT_BUTTON = 0x4B46;
+    @Unique
+    private static final int EDIT_BUTTON = 0x4B46;
 
-	@Inject(method = "init", at = @At("TAIL"))
-	private void keyframe$addEditButton(CallbackInfo ci) {
-		if (!KeyframeConfig.INSTANCE.getEnabled()) return;
-		this.buttons.add(new Button(EDIT_BUTTON, 4, 4, 60, 20, "Edit"));
-	}
+    @Inject(method = "init", at = @At("TAIL"))
+    private void keyframe$addEditButton(CallbackInfo ci) {
+        if (!KeyframeConfig.INSTANCE.getEnabled()) return;
+        this.buttons.add(new Button(EDIT_BUTTON, 4, 4, 60, 20, "Edit"));
+    }
 
-	@Inject(method = "buttonClicked", at = @At("HEAD"))
-	private void keyframe$openEditor(Button button, CallbackInfo ci) {
-		if (button.id == EDIT_BUTTON) Editor.INSTANCE.open();
-	}
+    @Inject(method = "buttonClicked", at = @At("HEAD"))
+    private void keyframe$openEditor(Button button, CallbackInfo ci) {
+        if (button.id == EDIT_BUTTON) Editor.INSTANCE.open();
+    }
 }
 *///?}

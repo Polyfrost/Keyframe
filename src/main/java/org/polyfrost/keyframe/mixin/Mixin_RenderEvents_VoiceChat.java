@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "de.maxhenkel.voicechat.voice.client.RenderEvents", remap = false)
 abstract class Mixin_RenderEvents_VoiceChat {
-	@Inject(method = "renderIcon", at = @At("HEAD"), cancellable = true, require = 0)
-	private void keyframe$hideOwnIcon(CallbackInfo ci) {
-		if (Keyframe.INSTANCE.getActive()) ci.cancel();
-	}
+    @Inject(method = "renderIcon", at = @At("HEAD"), cancellable = true, require = 0)
+    private void keyframe$hideOwnIcon(CallbackInfo ci) {
+        if (Keyframe.INSTANCE.getActive()) ci.cancel();
+    }
 }
 //?}

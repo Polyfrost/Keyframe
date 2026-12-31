@@ -10,14 +10,14 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(ComposeScreen.class)
 abstract class Mixin_ComposeScreen_Core {
-	@WrapOperation(method = "handleInputs", at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;next()Z"))
-	private boolean keyframe$gateMouse(Operation<Boolean> original) {
-		return InputGate.mouse(original);
-	}
+    @WrapOperation(method = "handleInputs", at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Mouse;next()Z"))
+    private boolean keyframe$gateMouse(Operation<Boolean> original) {
+        return InputGate.mouse(original);
+    }
 
-	@WrapOperation(method = "handleInputs", at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Keyboard;next()Z"))
-	private boolean keyframe$gateKeyboard(Operation<Boolean> original) {
-		return InputGate.keyboard(original);
-	}
+    @WrapOperation(method = "handleInputs", at = @At(value = "INVOKE", target = "Lorg/lwjgl/input/Keyboard;next()Z"))
+    private boolean keyframe$gateKeyboard(Operation<Boolean> original) {
+        return InputGate.keyboard(original);
+    }
 }
 *///?}

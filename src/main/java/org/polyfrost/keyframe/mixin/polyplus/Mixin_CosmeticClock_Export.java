@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(targets = "org.polyfrost.polyplus.client.utils.CosmeticClock", remap = false)
 abstract class Mixin_CosmeticClock_Export {
-	@ModifyExpressionValue(method = "seconds", at = @At(value = "INVOKE", target = "Ljava/lang/System;nanoTime()J"), require = 0)
-	private static long keyframe$exportClock(long nanos) {
-		return Export.nanos();
-	}
+    @ModifyExpressionValue(method = "seconds", at = @At(value = "INVOKE", target = "Ljava/lang/System;nanoTime()J"), require = 0)
+    private static long keyframe$exportClock(long nanos) {
+        return Export.nanos();
+    }
 }

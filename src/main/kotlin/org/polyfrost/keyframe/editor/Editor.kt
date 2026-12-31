@@ -271,7 +271,7 @@ object Editor {
 	fun open(recording: Path, startTick: Int) {
 		if (startTick < 0) return open(recording)
 		open()
-		val parts = (cachedScan(recording) ?: scanRecording(recording, protocol())).splitClips()
+		val parts = (cachedScan(recording) ?: scan(recording, protocol())).splitClips()
 		val info = parts.find { it.playable && it.startTick == startTick }
 		if (info == null) {
 			Notifications.error("Keyframe", "This clip is gone or can't be played on this version")

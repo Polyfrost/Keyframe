@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Language screen now shows in replays and exports.
 - On 1.8.9, buttons and sliders in replayed option screens now show the settings from the recording instead of your current ones. Key binds and recordings made before this update still show your current settings.
 - Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
+- Right-clicking the editor timeline now opens its menu, and dragging with the middle mouse button moves it.
 - A server's resource pack no longer stays on after you close a replay of that server.
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.

@@ -455,7 +455,7 @@ class ReplayFileTest {
 			for (clip in listOf(Clip(0, 50), Clip(51, 150), Clip(300, 350))) writer.write(ReplayFile.CLIP, clip.end, encodeClip(clip))
 		}
 		val firstTick = scanRecording(path, header.protocol).firstTick
-		copyRecords(path, path, header.protocol) { isUnlisted(it, firstTick) || it.tick != 150 && it.tick != 50 }
+		copyRecords(path, path, header.protocol) { isUnlisted(it, firstTick) || it.type != ReplayFile.CLIP || decodeClip(it.payload).end > 150 }
 		val left = scanRecording(path, header.protocol)
 		assertEquals(listOf(Clip(300, 350)), left.clips)
 		assert(holdsOtherClips(left, Clip(300, 350)))

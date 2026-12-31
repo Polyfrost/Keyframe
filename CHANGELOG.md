@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
+- On 1.21.11 to 26.3, sounds that only follow the master volume no longer stop when the preview moves on to the next clip.
 - Recordings no longer save the Simple Voice Chat connection secret.
 - Turning the HUD off for an export now also hides OneConfig HUDs.
 - The hotbar, hearts and food are at the bottom of the replay editor and export previews again with OneConfig 1.13.0 and newer.

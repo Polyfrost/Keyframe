@@ -30,6 +30,7 @@ import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
 //?}
 import net.minecraft.client.Minecraft
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val BLACK = 0xFF000000.toInt()
@@ -46,12 +47,12 @@ internal fun fit(sourceWidth: Int, sourceHeight: Int, width: Int, height: Int): 
 
 internal fun statusLines(frame: Int, total: Int, fps: Double, framesLeftFps: Double, renderMs: Double, readbackMs: Double, ffmpegMs: Double): List<String> {
 	val percent = frame * 100L / total
-	val lines = mutableListOf("%.1f fps".format(fps), "$percent% done ($frame/$total frames)")
+	val lines = mutableListOf("%.1f fps".format(Locale.ROOT, fps), "$percent% done ($frame/$total frames)")
 	if (framesLeftFps > 0) {
 		val seconds = ((total - frame) / framesLeftFps).roundToInt()
-		lines += "%d:%02d left".format(seconds / 60, seconds % 60)
+		lines += "%d:%02d left".format(Locale.ROOT, seconds / 60, seconds % 60)
 	}
-	lines += "render %.0f ms, readback %.0f ms, ffmpeg %.0f ms".format(renderMs, readbackMs, ffmpegMs)
+	lines += "render %.0f ms, readback %.0f ms, ffmpeg %.0f ms".format(Locale.ROOT, renderMs, readbackMs, ffmpegMs)
 	return lines
 }
 

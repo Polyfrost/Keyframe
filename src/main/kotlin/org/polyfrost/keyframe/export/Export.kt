@@ -68,6 +68,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.util.Locale
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -623,10 +624,10 @@ object Export {
 			LOGGER.info(
 				"Rendered {} frames in {} s, {} fps: readback {} ms, ffmpeg wait {} ms per frame",
 				session.totalFrames,
-				"%.1f".format(seconds),
-				"%.1f".format(session.totalFrames / seconds),
-				"%.1f".format(session.totalReadbackNanos / 1e6 / session.totalFrames),
-				"%.1f".format(session.totalFfmpegNanos / 1e6 / session.totalFrames),
+				"%.1f".format(Locale.ROOT, seconds),
+				"%.1f".format(Locale.ROOT, session.totalFrames / seconds),
+				"%.1f".format(Locale.ROOT, session.totalReadbackNanos / 1e6 / session.totalFrames),
+				"%.1f".format(Locale.ROOT, session.totalFfmpegNanos / 1e6 / session.totalFrames),
 			)
 			busy = false
 			LOGGER.info("Exported {}", session.output.fileName)

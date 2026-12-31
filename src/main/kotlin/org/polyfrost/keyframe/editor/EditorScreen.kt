@@ -129,6 +129,7 @@ import org.polyfrost.keyframe.recording.Thumbnails
 import org.polyfrost.keyframe.recording.dayLabel
 import java.nio.file.Path
 import java.time.LocalDate
+import java.util.Locale
 //? if >=1.21.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor
 //?} else {
@@ -782,7 +783,7 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 			AnimatedVisibility(Editor.flying, Modifier.align(Alignment.BottomCenter).padding(8.dp), fadeIn(tween(FADE_MILLIS)), fadeOut(tween(FADE_MILLIS))) {
 				PreviewMessage(
 					if (!Editor.steering) "Click the preview to keep flying. F exits the free camera"
-					else "WASD to fly, mouse to look, scroll for speed (%.1f blocks/s)\nI adds a keyframe · ? shows all keys · Esc frees the mouse".format(Editor.flySpeed),
+					else "WASD to fly, mouse to look, scroll for speed (%.1f blocks/s)\nI adds a keyframe · ? shows all keys · Esc frees the mouse".format(Locale.ROOT, Editor.flySpeed),
 				)
 			}
 		}

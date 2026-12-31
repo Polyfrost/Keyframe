@@ -45,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When a replay fails, the editor stays open and tells you, instead of showing a disconnect screen and opening again when you join a server.
 - Closing the editor while in a world goes back to the game instead of the title screen.
 - Simple Voice Chat's disconnected icon no longer shows in replays and exports.
-- Times in the editor no longer use Arabic, Persian or similar digits when your system language does.
+- Times in the editor and numbers in the export preview no longer use Arabic, Persian or similar digits when your system language does.
 - Replays no longer close with "The server sent an invalid packet" when a player chat message refers to one from before the clip or skip.
 - New Shadow Replay clips no longer load scoreboards and teams twice.
 - The game no longer crashes when a part of an export is deleted before all of it is done. The editor tells you which part is missing.

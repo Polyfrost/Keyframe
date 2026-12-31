@@ -24,6 +24,15 @@ class ScrubPicturesTest {
 	}
 
 	@Test
+	fun `a picture from further away does not stand in for the preview`() {
+		val picture = strip(100).nearest(104, plain)!!
+		assertTrue(picture.closeTo(104))
+		assertTrue(picture.closeTo(96))
+		assertFalse(picture.closeTo(105))
+		assertFalse(picture.closeTo(80))
+	}
+
+	@Test
 	fun `only wants pictures away from the ones it has`() {
 		val strip = strip(100)
 		assertFalse(strip.wants(103, plain))

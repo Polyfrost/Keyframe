@@ -564,7 +564,7 @@ object Editor {
 		if (!backward) return run { scrubPicture = null }
 		val (index, file, tick) = target() ?: return
 		val picture = ScrubPictures.nearest(file, tick, Look.at(project, index, playhead)) ?: return
-		pictureClose = true
+		pictureClose = picture.closeTo(tick)
 		pictureTime = timeOf(index, picture.tick)
 		scrubPicture = picture.jpeg
 	}

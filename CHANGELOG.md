@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opening, exporting and skipping around long recordings in the editor is much faster.
 - Playing back a recording in the editor stutters less every 10 seconds.
 - Dragging forward along the editor timeline now shows the footage under the cursor as you drag, instead of freezing until you slow down.
-- Dragging backward along the editor timeline now shows small pictures of the footage on the way, instead of freezing until you slow down.
+- Dragging backward along the editor timeline now shows small pictures of footage you have already watched, instead of freezing until you slow down.
 
 ### Fixed
 

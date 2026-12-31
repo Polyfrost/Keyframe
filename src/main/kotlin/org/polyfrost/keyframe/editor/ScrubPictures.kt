@@ -26,7 +26,9 @@ internal data class Look(val titles: List<TimelineTitle>, val camera: List<Camer
 	}
 }
 
-internal class ScrubPicture(val tick: Int, val look: Look, val jpeg: ByteArray)
+internal class ScrubPicture(val tick: Int, val look: Look, val jpeg: ByteArray) {
+	fun closeTo(tick: Int): Boolean = abs(this.tick - tick) <= SPACING_TICKS
+}
 
 /** Keeps one picture per stretch of a recording. When it is full, the stretches get twice as long. */
 internal class PictureStrip(private val limit: Int = MAX_PICTURES) {

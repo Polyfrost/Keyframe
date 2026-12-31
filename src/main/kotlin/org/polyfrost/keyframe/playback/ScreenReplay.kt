@@ -498,7 +498,7 @@ abstract class ScreenReplayCore {
 		if (screen == null) PolyPlusCompat.skip(screenAge)
 	}
 
-	private fun applyState() {
+	protected fun applyState() {
 		val state = state ?: return
 		if (Keyframe.rolling) return
 		tabList = state.tabList
@@ -1166,7 +1166,10 @@ object ScreenReplay : ScreenReplayCore() {
 			val scale = window.width.toFloat() / guiWidth
 			val pointer = cursor?.let { CursorSample(it.time, it.x * scale, it.y * scale, it.guiScale) }
 			try {
-				if (screen.width != window.width || screen.height != window.height) init(screen, mc, window.width, window.height)
+				if (screen.width != window.width || screen.height != window.height) {
+					init(screen, mc, window.width, window.height)
+					applyState()
+				}
 				drawingPreview = screen
 				BlockEntityRenderDispatcher.INSTANCE.let { if (it.textRenderer == null) it.textRenderer = mc.font }
 				try {

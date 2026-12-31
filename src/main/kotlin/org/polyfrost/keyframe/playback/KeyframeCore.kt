@@ -99,7 +99,13 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 	}
 }
 
-internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
+internal class SavedWorld(
+	val players: Set<UUID>,
+	val chunks: Map<Long, SavedChunk>,
+	val frames: List<ByteArray>,
+	val titleTime: Int = 0,
+	val waypoints: Set<String>? = null,
+) : CapturedWorld
 
 internal fun <T> packChunks(raw: Map<Long, T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.mapValues { (pos, chunk) ->
 	val bytes = encode(chunk)
@@ -159,6 +165,20 @@ internal fun DataInputStream.readSavedWorld(): SavedWorld {
 	val chunks = HashMap<Long, SavedChunk>()
 	repeat(readInt()) { chunks[readLong()] = SavedChunk(readLong(), readInt(), readBlob()) }
 	return SavedWorld(players, chunks, List(readInt()) { readBlob() }, readInt())
+}
+
+internal fun DataOutputStream.writeModernWorld(world: SavedWorld) {
+	writeSavedWorld(world)
+	world.waypoints?.let {
+		writeInt(it.size)
+		it.forEach(::writeUTF)
+	}
+}
+
+internal fun DataInputStream.readModernWorld(): SavedWorld {
+	val world = readSavedWorld()
+	if (available() == 0) return world
+	return SavedWorld(world.players, world.chunks, world.frames, world.titleTime, List(readInt()) { readUTF() }.toSet())
 }
 
 internal class WorldRecord(val key: String, val latest: Map<Int, ByteArray>, val transition: ByteArray?, val chat: ByteArray?, val world: ByteArray) {
@@ -234,6 +254,8 @@ abstract class KeyframeCore {
 	protected abstract fun frame(payload: ByteArray, skips: (Int) -> Boolean): Any?
 
 	internal abstract fun clearWorld(level: ClientLevel, player: LocalPlayer)
+
+	internal open fun resetToOrigin() {}
 
 	internal abstract fun scaleTicks(session: Session, rate: Float)
 
@@ -423,10 +445,10 @@ abstract class KeyframeCore {
 		Puppet.begin(sideReader(session))
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
+		started()
 		skipToOrigin(session)
 		ServerPacks.replay(setupRecords, clip.start)
 		ConfigReplay.begin(setupRecords)
-		started()
 	}
 
 	fun moveTo(tick: Int, scrubbing: Boolean = false): Boolean {
@@ -469,6 +491,7 @@ abstract class KeyframeCore {
 		session.latest.clear()
 		session.carried.clear()
 		clearWorld(level, player)
+		resetToOrigin()
 		skipToOrigin(session)
 		return true
 	}
@@ -755,13 +778,13 @@ abstract class KeyframeCore {
 			Minecraft.getInstance().gui.hud.tick(false)
 			Puppet.ageWhileRolling()
 		}
-		while (true) {
-			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return
-			if (record.tick > session.tick) {
-				session.pending = record
-				return
+		val records = tickRecords(session)
+		var stale = records.any { it.type == ReplayFile.WORLD_STATE }
+		for (record in records) {
+			if (stale && record.type == ReplayFile.PLAY_FRAME && packetId(record.payload).let { it >= 0 && chunkPlay[it] }) {
+				stale = false
+				clearJoinState(session)
 			}
-			session.pending = null
 			when (record.type) {
 				ReplayFile.CONFIG_FRAME -> blockedConfig?.let { blocked -> if (!session.rewound) feed(record, null) { blocked[it] } }
 				ReplayFile.PLAY_FRAME -> {
@@ -779,6 +802,25 @@ abstract class KeyframeCore {
 				ReplayFile.WORLD_STATE -> seedState(record)
 			}
 		}
+	}
+
+	private fun tickRecords(session: Session): List<ReplayRecord> {
+		val records = ArrayList<ReplayRecord>()
+		while (true) {
+			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return records
+			if (record.tick > session.tick) {
+				session.pending = record
+				return records
+			}
+			session.pending = null
+			records += record
+		}
+	}
+
+	private fun clearJoinState(session: Session) {
+		val mc = Minecraft.getInstance()
+		clearWorld(mc.level ?: return, mc.player ?: return)
+		session.latest.values.forEach(::feedFrame)
 	}
 
 	private fun seedState(record: ReplayRecord) {

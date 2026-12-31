@@ -36,6 +36,18 @@ class CheckpointTest {
 	}
 
 	@Test
+	fun `saved waypoints survive a round trip and stay unknown in files without them`() {
+		fun reread(waypoints: Set<String>?): Set<String>? {
+			val saved = SavedWorld(emptySet(), emptyMap(), emptyList(), 0, waypoints)
+			val bytes = ByteArrayOutputStream().also { out -> DataOutputStream(out).use { it.writeModernWorld(saved) } }.toByteArray()
+			return DataInputStream(bytes.inputStream()).use { it.readModernWorld() }.waypoints
+		}
+		assertEquals(setOf("beacon"), reread(setOf("beacon")))
+		assertEquals(emptySet(), reread(emptySet()))
+		assertNull(reread(null))
+	}
+
+	@Test
 	fun packingReusesOnlyUnchangedChunks() {
 		val first = SavedWorld(emptySet(), packChunks(mapOf(1L to "same", 2L to "old"), null, String::toByteArray), emptyList())
 		val second = packChunks(mapOf(1L to "same", 2L to "new"), first, String::toByteArray)

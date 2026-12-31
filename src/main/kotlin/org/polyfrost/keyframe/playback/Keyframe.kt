@@ -18,7 +18,8 @@ import io.netty.handler.flow.FlowControlHandler
 import io.netty.util.ReferenceCountUtil
 import net.minecraft.client.Minecraft
 //? if 1.8.9 {
-/*import net.minecraft.client.world.chunk.ClientChunkCache
+/*import net.minecraft.client.gui.BossBar
+import net.minecraft.client.world.chunk.ClientChunkCache
 import net.minecraft.client.player.LocalPlayer
 *///?}
 import net.minecraft.client.multiplayer.ClientLevel
@@ -51,6 +52,7 @@ import net.minecraft.network.protocol.configuration.ConfigurationProtocols
 import net.minecraft.network.protocol.cookie.CookiePacketTypes
 import net.minecraft.network.protocol.game.GamePacketTypes
 import net.minecraft.network.protocol.game.GameProtocols
+import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.ServerLinks
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.flag.FeatureFlags
@@ -183,15 +185,18 @@ object Keyframe : KeyframeCore() {
 	override fun worldKey(): String? = Minecraft.getInstance().level?.dimension()?.toString()
 
 	override fun encodeWorld(world: CapturedWorld): ByteArray =
-		ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { it.writeSavedWorld(world as SavedWorld) } }.toByteArray()
+		ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { it.writeModernWorld(world as SavedWorld) } }.toByteArray()
 
-	override fun decodeWorld(bytes: ByteArray): CapturedWorld = DataInputStream(bytes.inputStream()).use { it.readSavedWorld() }
+	override fun decodeWorld(bytes: ByteArray): CapturedWorld = DataInputStream(bytes.inputStream()).use { it.readModernWorld() }
 
 	override fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld> = (world as SavedWorld).let { saved ->
-		saved.chunks.values.map(SavedChunk::inflate) + saved.frames to SavedWorld(saved.players, emptyMap(), emptyList(), saved.titleTime)
+		saved.chunks.values.map(SavedChunk::inflate) + saved.frames to SavedWorld(saved.players, emptyMap(), emptyList(), saved.titleTime, saved.waypoints)
 	}
 
-	override fun started() = WorldCapture.reset()
+	override fun started() {
+		WorldCapture.reset()
+		clearHud()
+	}
 
 	//? if >=1.21.11 {
 	override val hidesLoadingScreen = true
@@ -240,9 +245,39 @@ object Keyframe : KeyframeCore() {
 		scoreboard.objectives.toList().forEach(scoreboard::removeObjective)
 		scoreboard.playerTeams.toList().forEach(scoreboard::removePlayerTeam)
 		player.activeEffectsMap.clear()
+		resetSyncedData(player)
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
-		Minecraft.getInstance().gui.hud.onDisconnected()
+		val hud = Minecraft.getInstance().gui.hud
+		val (fadeIn, stay, fadeOut) = listOf(hud.titleFadeInTime, hud.titleStayTime, hud.titleFadeOutTime)
+		clearHud()
+		hud.setTimes(fadeIn, stay, fadeOut)
 	}
+
+	override fun resetToOrigin() {
+		Minecraft.getInstance().gui.hud.resetTitleTimes()
+		//? if >=1.21.11
+		WorldCapture.clearWaypoints()
+	}
+
+	private fun clearHud() {
+		val hud = Minecraft.getInstance().gui.hud
+		hud.onDisconnected()
+		//? if <1.21.11 {
+		/*hud.clear()
+		hud.resetTitleTimes()
+		*///?}
+		hud.overlayMessageTime = 0
+	}
+
+	private fun resetSyncedData(player: LocalPlayer) {
+		val health = player.health
+		val changed = player.entityData.itemsById.filterNot { it.isSetToDefault }
+		player.entityData.assignValues(changed.map { initialValue(it) })
+		player.health = health
+	}
+
+	private fun <T : Any> initialValue(item: SynchedEntityData.DataItem<T>): SynchedEntityData.DataValue<T> =
+		SynchedEntityData.DataValue.create(item.accessor, item.initialValue)
 
 	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
 		if (!session.scaled && rate == 1f) return
@@ -489,11 +524,6 @@ object Keyframe : KeyframeCore() {
 
 	override fun seedWorld(world: CapturedWorld) = WorldCapture.seed(world as LegacyWorld)
 
-	override fun seeded(world: CapturedWorld) {
-		WorldCapture.applyHud(world as LegacyWorld)
-		restored(world)
-	}
-
 	override fun observeRecorded(payload: ByteArray, id: Int) {
 		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
 		if (mapPlay[id]) WorldCapture.onMap(payload)
@@ -536,11 +566,24 @@ object Keyframe : KeyframeCore() {
 		val scoreboard = level.scoreboard
 		scoreboard.objectives.toList().forEach(scoreboard::removeObjective)
 		scoreboard.teams.toList().forEach(scoreboard::removePlayerTeam)
-		player.clearStatusEffects()
+		player.activeEffects.map { it.id }.forEach(player::removeStatusEffect)
+		resetSyncedData(player)
 		LocalEvents.clearPredictions()
 		val gui = Minecraft.getInstance().gui
 		gui.resetPlayerTabOverlay()
 		gui.chat.clearMessages()
+		clearHud()
+	}
+
+	private fun resetSyncedData(player: LocalPlayer) {
+		val data = player.syncedData
+		data.update(0, 0.toByte())
+		data.update(1, 300.toShort())
+		data.update(7, 0)
+		data.update(8, 0.toByte())
+		data.update(9, 0.toByte())
+		data.update(17, 0f)
+		data.update(18, 0)
 	}
 
 	var tickScale = 1f
@@ -554,6 +597,15 @@ object Keyframe : KeyframeCore() {
 		WorldCapture.reset()
 		ArgentumCompat.forceUnbatchedFont(true)
 		Minecraft.getInstance().gui.chat.clearMessages()
+		clearHud()
+	}
+
+	private fun clearHud() {
+		BossBar.name = null
+		BossBar.timer = 0
+		val gui = Minecraft.getInstance().gui
+		gui.setTitles(null, null, -1, -1, -1)
+		gui.overlayMessageCooldown = 0
 	}
 
 	override fun stopped() {

@@ -53,6 +53,8 @@ import net.minecraft.network.protocol.game.ClientboundSetScorePacket
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket
+//? if >=1.21.11
+import net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket
 import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket
 import net.minecraft.world.entity.EquipmentSlot
@@ -60,6 +62,8 @@ import net.minecraft.world.entity.Leashable
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.GameType
+//? if >=1.21.11
+import net.minecraft.world.waypoints.TrackedWaypoint
 //? if <1.21.11
 //import net.minecraft.world.entity.ExperienceOrb
 //?} else {
@@ -95,16 +99,22 @@ import net.minecraft.world.scores.DisplaySlot
 import org.polyfrost.keyframe.recording.Recorder
 import java.util.EnumSet
 import java.util.Optional
+//? if >=1.21.11
+import java.util.UUID
 import java.util.function.IntPredicate
 
 object WorldCapture {
 	private val spawnData = Int2IntOpenHashMap()
+	private var waypointsKnown = true
 
 	fun onAddEntity(id: Int, data: Int) {
 		if ((Keyframe.previewing || Recorder.writing) && Minecraft.getInstance().isSameThread) spawnData.put(id, data)
 	}
 
-	fun reset() = spawnData.clear()
+	fun reset() {
+		spawnData.clear()
+		waypointsKnown = true
+	}
 
 	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): (() -> SavedWorld)? = encoder(channel)?.let { capture(it, previous) }
 
@@ -312,16 +322,24 @@ object WorldCapture {
 		for (event in (mc.gui.hud.bossOverlay).events.values) {
 			add(ClientboundBossEventPacket.createAddPacket(event))
 		}
+		val waypoints = HashSet<String>()
+		//? if >=1.21.11 {
+		connection.waypointManager.forEachWaypoint(player) {
+			waypoints += waypointId(it)
+			add(ClientboundTrackedWaypointPacket(ClientboundTrackedWaypointPacket.Operation.TRACK, it))
+		}
+		//?}
 		val hud = mc.gui.hud
 		val titleTime = hud.titleTime
+		add(ClientboundSetTitlesAnimationPacket(hud.titleFadeInTime, hud.titleStayTime, hud.titleFadeOutTime))
 		if (titleTime > 0) {
-			add(ClientboundSetTitlesAnimationPacket(hud.titleFadeInTime, hud.titleStayTime, hud.titleFadeOutTime))
 			hud.subtitle?.let { add(ClientboundSetSubtitleTextPacket(it)) }
 			hud.title?.let { add(ClientboundSetTitleTextPacket(it)) }
 		}
 		// entities that left would otherwise pile up for as long as the game records
 		spawnData.keys.removeIf(IntPredicate { level.getEntity(it) == null })
-		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime) }
+		val savedWaypoints = waypoints.takeIf { waypointsKnown }
+		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime, savedWaypoints) }
 	}
 
 	internal fun restore(channel: EmbeddedChannel, world: SavedWorld): List<ByteArray>? {
@@ -353,11 +371,28 @@ object WorldCapture {
 		val mc = Minecraft.getInstance()
 		if (world.titleTime > 0) (mc.gui.hud).titleTime = world.titleTime
 		val connection = mc.connection ?: return
-		val npcs = mc.level?.players()?.filter { it.uuid !in world.players }.orEmpty()
-		if (npcs.isEmpty()) return
-		npcs.forEach { it.skin }
-		connection.handlePlayerInfoRemove(ClientboundPlayerInfoRemovePacket(npcs.map { it.uuid }))
+		mc.level?.players()?.filter { it.uuid !in world.players }?.forEach { it.skin }
+		val gone = connection.onlinePlayerIds.filter { it !in world.players }
+		if (gone.isNotEmpty()) connection.handlePlayerInfoRemove(ClientboundPlayerInfoRemovePacket(gone))
+		waypointsKnown = world.waypoints != null
+		//? if >=1.21.11
+		world.waypoints?.let(::keepWaypoints)
 	}
+
+	//? if >=1.21.11 {
+	internal fun clearWaypoints() {
+		waypointsKnown = true
+		keepWaypoints(emptySet())
+	}
+
+	private fun keepWaypoints(ids: Set<String>) {
+		val mc = Minecraft.getInstance()
+		val waypoints = mc.connection?.waypointManager ?: return
+		waypoints.forEachWaypoint(mc.player ?: return) { if (waypointId(it) !in ids) waypoints.untrackWaypoint(it) }
+	}
+
+	private fun waypointId(waypoint: TrackedWaypoint) = waypoint.id().map(UUID::toString) { it }
+	//?}
 
 	//? if <1.21.11 {
 	/*private fun experienceOrb(orb: ExperienceOrb, base: net.minecraft.world.phys.Vec3): Packet<*> {
@@ -471,7 +506,6 @@ object WorldCapture {
 		}
 		for ((pos, saved) in world.chunks) if (pos !in loaded) frames += loadable(saved.inflate())
 		frames += world.frames
-		applyHud(legacy)
 		return frames
 	}
 
@@ -480,7 +514,7 @@ object WorldCapture {
 			LegacyWorld(SavedWorld(world.players, emptyMap(), emptyList()), bossHealth, bossTimer, bossName, bossSky, titles)
 	}
 
-	internal fun applyHud(legacy: LegacyWorld) {
+	private fun applyHud(legacy: LegacyWorld) {
 		BossBar.health = legacy.bossHealth
 		BossBar.timer = legacy.bossTimer
 		BossBar.name = legacy.bossName
@@ -497,13 +531,11 @@ object WorldCapture {
 	}
 
 	internal fun restored(legacy: LegacyWorld) {
+		applyHud(legacy)
 		val mc = Minecraft.getInstance()
 		val handler = mc.connection ?: return
-		val npcs = mc.level?.players?.filterIsInstance<AbstractClientPlayer>()?.filter { it.gameProfile.id !in legacy.world.players }.orEmpty()
-		if (npcs.isEmpty()) return
-		npcs.forEach { it.hasInfo() }
-		val ids = npcs.map { it.gameProfile.id }.toSet()
-		handler.onlinePlayers.removeIf { it.profile.id in ids }
+		mc.level?.players?.filterIsInstance<AbstractClientPlayer>()?.filter { it.gameProfile.id !in legacy.world.players }?.forEach { it.hasInfo() }
+		handler.onlinePlayers.removeIf { it.profile.id !in legacy.world.players }
 	}
 
 	private fun loadable(bytes: ByteArray): ByteArray {

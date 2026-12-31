@@ -422,7 +422,7 @@ object Recorder {
 			Files.createDirectories(target.parent)
 			if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(target), StandardCopyOption.REPLACE_EXISTING)
 			trimClips(path, target, protocol, clips, tick, Keyframe.clipBoot)
-			ShadowReplay.announceSaved()
+			ShadowReplay.announceSaved(target, clips.last().start)
 		} catch (e: IOException) {
 			LOGGER.warn("Could not save clip from {}", path, e)
 		}

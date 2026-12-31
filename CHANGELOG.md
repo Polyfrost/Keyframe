@@ -10,9 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - "Save highlights automatically" option for Shadow Replay. It saves clips of the highlight kinds you have turned on without asking first.
+- Replays screen with every recording and clip as a card. Watch, export, rename, favorite or delete a replay right there.
+- Simple player for watching a replay, with a button to export it as a video.
 
 ### Changed
 
+- The "Edit" button on the title screen is now "Replays" and opens the Replays screen. The timeline editor is behind "Edit" on each replay.
+- The "Saved a clip" popup now lets you watch the clip instead of opening its folder. In a world, watching leaves the world first.
+- The popup after an export now has "Play" and "Show in folder" buttons.
+- The export page shows fewer options at first. The rest are under "More settings".
 - The editor's "Video settings" button is now an "Options" button.
 - Recording costs a little less on every frame.
 - Opening, exporting and skipping around long recordings in the editor is much faster.

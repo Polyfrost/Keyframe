@@ -171,7 +171,7 @@ import org.polyfrost.oneconfig.api.ui.v1.theme.ProvideOneConfigTheme
 import org.polyfrost.oneconfig.api.ui.v1.theme.concentric
 import org.polyfrost.compose.minecraft.screen.ComposeScreen
 
-private const val PLAY_ICON = "/assets/keyframe/ico/play.svg"
+internal const val PLAY_ICON = "/assets/keyframe/ico/play.svg"
 private const val PAUSE_ICON = "/assets/keyframe/ico/pause.svg"
 private const val CAMERA_ICON = "/assets/keyframe/ico/camera.svg"
 private const val GRID_ICON = "/assets/keyframe/ico/grid.svg"
@@ -183,6 +183,12 @@ private val FLY_KEYS = setOf(
 	InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL,
 	InputConstants.KEY_Q, InputConstants.KEY_E, InputConstants.KEY_Z, InputConstants.KEY_X,
 )
+private val WATCH_KEYS = setOf(
+	InputConstants.KEY_SPACE, InputConstants.KEY_J, InputConstants.KEY_K, InputConstants.KEY_L,
+	InputConstants.KEY_LEFT, InputConstants.KEY_RIGHT, InputConstants.KEY_COMMA, InputConstants.KEY_PERIOD,
+	InputConstants.KEY_HOME, InputConstants.KEY_END,
+)
+private val WATCH_CTRL_KEYS = setOf(InputConstants.KEY_M, InputConstants.KEY_E)
 internal val FLY_INPUTS = mapOf(
 	Key.W to FlyInput.FORWARD,
 	Key.S to FlyInput.BACK,
@@ -208,9 +214,9 @@ private val SHAPES = listOf(
 	Shape("Classic", 4, 3),
 )
 private val SIZES = mapOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K")
-private val SETTINGS = listOf("sizeTarget", "motionBlur", "audio", "hud", "hand")
-private val MORE_SETTINGS = listOf("blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "normalizeGuiScale", "outputFolder", "extraArgs", "ffmpegPath", "freeCameraCollision")
-private const val MAX_NAME_LENGTH = 64
+private val SETTINGS = listOf("sizeTarget", "audio")
+private val MORE_SETTINGS = listOf("hud", "hand", "motionBlur", "blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "normalizeGuiScale", "outputFolder", "extraArgs", "ffmpegPath", "freeCameraCollision")
+internal const val MAX_NAME_LENGTH = 64
 
 internal val PANEL_PADDING = 12.dp
 internal val PANEL_GAP = 8.dp
@@ -222,6 +228,8 @@ private const val PRESS_SCALE = 0.97f
 private val DANGER = Color(0xFFE35B5B)
 private val DIALOG_WIDTH = 340.dp
 private var focusedInput: () -> Rect = { Rect.Zero }
+
+internal const val REVEAL_TIP = "Show the replay file. It only plays in Keyframe: export it to get a video"
 
 internal fun <T> panelMotion(threshold: T? = null): FiniteAnimationSpec<T> =
 	if (!Motion.reduced) spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow, threshold) else snap()
@@ -303,6 +311,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			return true
 		}
 		if (TextInputFocus.isTyping) return false
+		if (Editor.page == EditorPage.REPLAYS && key != InputConstants.KEY_ESCAPE) return false
 		if (key == InputConstants.KEY_ESCAPE && Editor.picked.isNotEmpty()) {
 			Editor.picked = emptySet()
 			return true
@@ -322,14 +331,13 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 				return true
 			}
 		}
-		//? if <1.21.1 {
-		/*if (key == InputConstants.KEY_ESCAPE) {
-			Editor.close()
+		if (key == InputConstants.KEY_ESCAPE) {
+			Editor.back()
 			return true
 		}
-		*///?}
 		val ctrl = modifiers and (InputConstants.MOD_CONTROL or InputConstants.MOD_SUPER) != 0
 		val shift = modifiers and InputConstants.MOD_SHIFT != 0
+		if (Editor.page == EditorPage.WATCH && !(if (ctrl) key in WATCH_CTRL_KEYS else key in WATCH_KEYS)) return false
 		if (ctrl) {
 			when (key) {
 				InputConstants.KEY_Z -> if (shift) Editor.redo() else Editor.undo()
@@ -497,34 +505,41 @@ internal fun ActionButton(
 }
 
 @Composable
-internal fun ColumnScope.RecordingList() {
-	TabRow(
-		LibraryTab.entries.map { TabItem(it, it.title) },
-		Editor.libraryTab,
-		{ Editor.libraryTab = it },
-		Modifier.padding(bottom = PANEL_GAP),
-		style = TabStyle.Segmented,
-	)
-	if (Editor.libraryTab == LibraryTab.CLIPS) {
+internal fun LibraryFilters(modifier: Modifier = Modifier) {
+	Column(modifier) {
 		TabRow(
-			ClipFilter.entries.map { TabItem(it, it.title) },
-			Editor.clipFilter,
-			{ Editor.clipFilter = it },
+			LibraryTab.entries.map { TabItem(it, it.title) },
+			Editor.libraryTab,
+			{ Editor.libraryTab = it },
 			Modifier.padding(bottom = PANEL_GAP),
-			style = TabStyle.Chips,
-			fill = false,
+			style = TabStyle.Segmented,
 		)
+		if (Editor.libraryTab == LibraryTab.CLIPS) {
+			TabRow(
+				ClipFilter.entries.map { TabItem(it, it.title) },
+				Editor.clipFilter,
+				{ Editor.clipFilter = it },
+				Modifier.padding(bottom = PANEL_GAP),
+				style = TabStyle.Chips,
+				fill = false,
+			)
+		}
+		val worlds = Editor.worlds
+		if (worlds.size > 1) {
+			Select(
+				Editor.activeWorld,
+				listOf(null) + worlds,
+				{ Editor.worldFilter = it },
+				Modifier.fillMaxWidth().padding(bottom = PANEL_GAP),
+				label = { it ?: "All worlds and servers" },
+			)
+		}
 	}
-	val worlds = Editor.worlds
-	if (worlds.size > 1) {
-		Select(
-			Editor.activeWorld,
-			listOf(null) + worlds,
-			{ Editor.worldFilter = it },
-			Modifier.fillMaxWidth().padding(bottom = PANEL_GAP),
-			label = { it ?: "All worlds and servers" },
-		)
-	}
+}
+
+@Composable
+internal fun ColumnScope.RecordingList() {
+	LibraryFilters()
 	val shown = Editor.shown(Editor.libraryTab)
 	val today = LocalDate.now()
 	when {
@@ -542,21 +557,19 @@ internal fun ColumnScope.RecordingList() {
 			}
 			VerticalScrollbar(rememberScrollbarAdapter(list), Modifier.align(Alignment.CenterEnd).fillMaxHeight())
 		}
-		Editor.scanning -> Label("Reading your recordings", color = muted())
-		Editor.library.isNotEmpty() -> Label(emptyTab(Editor.libraryTab), color = muted(), wrap = true)
-		else -> Label(
-			"No recordings yet. Join a world and press your Toggle recording key (F9 by default) to start one.",
-			color = muted(),
-			wrap = true,
-		)
+		else -> Label(emptyLibrary(), color = muted(), wrap = true)
 	}
 	AnimatedVisibility(Editor.picked.isNotEmpty()) { PickedBar() }
 }
 
-private fun emptyTab(tab: LibraryTab): String = if (Editor.activeWorld != null) "Nothing here from ${Editor.activeWorld}." else when (tab) {
-	LibraryTab.STARRED -> "No favorites yet. Favorite a recording or clip to keep it here."
-	LibraryTab.CLIPS -> if (Editor.clipFilter == ClipFilter.ALL) "No clips yet. Save one with the Shadow Replay key." else "No ${Editor.clipFilter.title.lowercase()} clips yet."
-	else -> "No recordings yet."
+internal fun emptyLibrary(): String = when {
+	Editor.scanning -> "Looking for your replays"
+	Editor.library.isEmpty() -> "No replays yet. In a world, ${KeyframeConfig.saveKey.displayName()} saves the last few seconds as a clip and ${KeyframeConfig.recordKey.displayName()} starts a recording."
+	Editor.activeWorld != null -> "Nothing here from ${Editor.activeWorld}."
+	Editor.libraryTab == LibraryTab.STARRED -> "No favorites yet. Favorite a replay to keep it here."
+	Editor.libraryTab == LibraryTab.CLIPS && Editor.clipFilter != ClipFilter.ALL -> "No ${Editor.clipFilter.title.lowercase()} clips yet."
+	Editor.libraryTab == LibraryTab.CLIPS -> "No clips yet. ${KeyframeConfig.saveKey.displayName()} saves the last few seconds as one."
+	else -> "No recordings yet. ${KeyframeConfig.recordKey.displayName()} starts one."
 }
 
 @Composable
@@ -629,7 +642,7 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
 			PanelIcon("text-input", "Rename") { renaming = true }
 		}
 		AnimatedVisibility(hovered && !renaming) {
-			PanelIcon("folder", "Show ${info.fileName} in folder") { Editor.reveal(info.path) }
+			PanelIcon("folder", REVEAL_TIP) { Editor.reveal(info.path) }
 		}
 		AnimatedVisibility(hovered && !renaming) {
 			PanelIcon("trash", "Delete (Shift to skip confirmation)") {
@@ -693,7 +706,7 @@ internal fun previewThumbnail(info: RecordingInfo): Thumbnail? {
 }
 
 @Composable
-private fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier) {
+internal fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier) {
 	val image = previewThumbnail(info)?.let { ThumbnailImages[it] }
 	val empty = OneConfigTheme.current.chipBackground
 	Canvas(modifier) {
@@ -714,7 +727,7 @@ private fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier)
 	}
 }
 
-private fun recordingDetail(info: RecordingInfo): String {
+internal fun recordingDetail(info: RecordingInfo): String {
 	val ticks = info.clips.sumOf { it.end - it.start }.takeIf { it > 0 } ?: (info.lastTick - info.firstTick)
 	val count = info.clips.size
 	val length = if (count > 1) "${formatTime(ticks)} in $count clips" else formatTime(ticks)
@@ -770,8 +783,9 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 				},
 			contentAlignment = Alignment.Center,
 		) {
-			if (Editor.guides && Editor.live) FrameGuides(Modifier.fillMaxSize())
-			if (Editor.path && Editor.live) PathOverlay(Modifier.fillMaxSize())
+			val overlays = Editor.live && Editor.page != EditorPage.WATCH
+			if (Editor.guides && overlays) FrameGuides(Modifier.fillMaxSize())
+			if (Editor.path && overlays) PathOverlay(Modifier.fillMaxSize())
 			TitleHandles(crop.aspect, Modifier.fillMaxSize())
 			val message = when {
 				Editor.clips.isEmpty() -> "Add a recording to start editing"

@@ -52,7 +52,7 @@ object KeyframeMod : ClientModInitializer {
 		}
 		ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
 			if (screen is TitleScreen && KeyframeConfig.enabled) {
-				Screens.getWidgets(screen).add(Button.builder(Component.literal("Edit")) { Editor.open() }.bounds(4, 4, 60, 20).build())
+				Screens.getWidgets(screen).add(Button.builder(Component.literal("Replays")) { Editor.open() }.bounds(4, 4, 60, 20).build())
 			}
 			if (screen is PauseScreen && screen.showsPauseMenu() && (Recorder.writing || Keyframe.active)) {
 				val widgets = Screens.getWidgets(screen)

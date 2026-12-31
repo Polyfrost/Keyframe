@@ -25,7 +25,7 @@ It also spots combos and kills by itself and offers you the clip. Press Y to kee
 
 ### Editor
 
-Click "Edit" on the title screen to open your recordings and clips. Clips can be filtered by combos, kills or beds, and anything you like goes in Favorites.
+Click "Replays" on the title screen to watch, export or edit your recordings and clips. In OneClient, use the Replays tab in the lobby. Clips can be filtered by combos, kills or beds, and anything you like goes in Favorites.
 
 - Split clips, or cut out every moment a menu was open
 - Fly around the replay with the free camera (F), with block collision if you want it

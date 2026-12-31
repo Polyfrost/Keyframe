@@ -89,6 +89,13 @@ internal const val DEFAULT_PROJECT = "Untitled"
 internal const val NAME_UNSAFE = "<>:\"/\\|?*"
 internal const val MAX_PROJECT_NAME = 64
 
+enum class EditorPage {
+	REPLAYS,
+	WATCH,
+	EDIT,
+	EXPORT,
+}
+
 enum class LibraryTab(val title: String) {
 	ALL("All"),
 	RECORDINGS("Recordings"),
@@ -130,6 +137,8 @@ object Editor {
 	private val unreachable = HashSet<Pair<Path, Int>>()
 	private var projectLoaded = false
 	private var lastSavedProject: String? = null
+	private var openedOnReplay = false
+	private var watched = false
 
 	var frozen = false
 		private set
@@ -200,7 +209,8 @@ object Editor {
 		private set
 	var zoom by mutableFloatStateOf(1f)
 	var moreSettings by mutableStateOf(false)
-	var exportPage by mutableStateOf(false)
+	var page by mutableStateOf(EditorPage.REPLAYS)
+		private set
 	var blade by mutableStateOf(false)
 	var deleting by mutableStateOf<List<RecordingInfo>?>(null)
 	var shortcuts by mutableStateOf(false)
@@ -245,6 +255,14 @@ object Editor {
 		get() = Minecraft.getInstance().gameDirectory.toPath().resolve("keyframe/editor.json")
 
 	fun open() {
+		openedOnReplay = false
+		watched = false
+		page = EditorPage.REPLAYS
+		reopen()
+	}
+
+	/** Opens the editor on the page it was last on, like after an export. */
+	fun reopen() {
 		Recorder.finish()
 		leaveWorld()
 		opened = true
@@ -252,7 +270,40 @@ object Editor {
 		scanLibrary()
 		probeEncoders()
 		Minecraft.getInstance().gui.setScreen(EditorScreen())
-		seek(playhead)
+		if (page != EditorPage.REPLAYS) seek(playhead)
+	}
+
+	fun show(next: EditorPage) {
+		watched = page == EditorPage.WATCH || watched && next != EditorPage.REPLAYS
+		if (page == EditorPage.REPLAYS && next != EditorPage.REPLAYS) seek(playhead)
+		if (next == EditorPage.REPLAYS) {
+			stop()
+			release()
+		}
+		if (next == EditorPage.REPLAYS || next == EditorPage.WATCH) {
+			FreeCamera.stopFlying()
+			syncFlying()
+		}
+		menu = null
+		picked = emptySet()
+		page = next
+	}
+
+	/** Goes back to the player, then to the list of replays. Closes the editor if it was opened on one replay from elsewhere. */
+	fun back() {
+		when {
+			watched && page != EditorPage.WATCH -> show(EditorPage.WATCH)
+			page == EditorPage.REPLAYS || openedOnReplay -> close()
+			else -> show(EditorPage.REPLAYS)
+		}
+	}
+
+	private fun startOn(next: EditorPage) {
+		page = next
+		watched = false
+		selected = null
+		seek(0)
+		if (next == EditorPage.WATCH) play(true)
 	}
 
 	fun open(recording: Path) {
@@ -260,30 +311,38 @@ object Editor {
 		val file = recording.fileName.toString()
 		val alone = project.isOnly(file) && (projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(file))
 		if (!alone) {
-			val info = cachedScan(recording) ?: scan(recording, protocol())
+			val info = scanNow(recording)
 			if (!info.playable) return
 			watch(info)
 		}
-		selected = 0
-		seek(0)
+		openedOnReplay = true
+		startOn(EditorPage.WATCH)
 	}
 
 	fun open(recording: Path, startTick: Int) {
 		if (startTick < 0) return open(recording)
 		open()
-		val parts = (cachedScan(recording) ?: scan(recording, protocol())).splitClips()
+		val parts = scanNow(recording).splitClips()
 		val info = parts.find { it.playable && it.startTick == startTick }
+			?: parts.find { part -> part.playable && part.clips.any { startTick in it.start..<it.end } }
 		if (info == null) {
 			Notifications.error("Keyframe", "This clip is gone or can't be played on this version")
 			return
 		}
+		openedOnReplay = true
+		openAlone(info, parts, EditorPage.WATCH)
+	}
+
+	/** Opens [info] by itself, without the clips already on the timeline. */
+	fun open(info: RecordingInfo, next: EditorPage) = openAlone(info, scans[info.path]?.splitClips() ?: listOf(info), next)
+
+	private fun openAlone(info: RecordingInfo, parts: List<RecordingInfo>, next: EditorPage) {
 		val within = info.clip?.let { info.clips }
-		val others = (parts - info).flatMap { it.clips }
+		val others = parts.filter { it.key != info.key }.flatMap { it.clips }
 		val alone = project.isOnly(info.fileName, within, others) &&
 			(projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(info.fileName, within, others))
 		if (!alone) watch(info, within, others)
-		selected = 0
-		seek(0)
+		startOn(next)
 	}
 
 	private fun watch(info: RecordingInfo, within: List<Clip>? = null, others: List<Clip> = emptyList()) {
@@ -325,7 +384,6 @@ object Editor {
 	}
 
 	fun close() {
-		exportPage = false
 		leave()
 		val mc = Minecraft.getInstance()
 		if (Keyframe.active) Keyframe.stop() else mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
@@ -993,7 +1051,7 @@ object Editor {
 		picked = emptySet()
 		doomed.forEach(::delete)
 		savePrefs()
-		seek(playhead)
+		if (page != EditorPage.REPLAYS) seek(playhead)
 	}
 
 	private fun delete(info: RecordingInfo) {
@@ -1244,6 +1302,15 @@ object Editor {
 			Files.getLastModifiedTime(it).toMillis() to Files.size(it)
 		} catch (_: IOException) {
 			null
+		}
+	}
+
+	private fun scanNow(path: Path): RecordingInfo = cachedScan(path) ?: run {
+		val stamp = stamp(path)
+		scan(path, protocol()).also {
+			scans[path] = it
+			stamps[path] = stamp
+			Thumbnails.forget(path)
 		}
 	}
 

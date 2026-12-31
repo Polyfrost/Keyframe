@@ -142,8 +142,8 @@ public final class KeyframeApi {
 	}
 
 	/**
-	 * Opens the Keyframe editor. Finishes any recording in progress and leaves the current world first. Call on the
-	 * client thread.
+	 * Opens Keyframe's list of replays, which leads to the player and the editor. Finishes any recording in progress and
+	 * leaves the current world first. Call on the client thread.
 	 *
 	 * @since 1.0.0-rc.24
 	 */
@@ -152,7 +152,7 @@ public final class KeyframeApi {
 	}
 
 	/**
-	 * Opens the Keyframe editor on a recording, in a project that holds only that recording. The open project, or a
+	 * Opens a recording in Keyframe's player, in a project that holds only that recording. The open project, or a
 	 * saved one named after the recording, is used if it holds nothing else; otherwise a new one is started, which is
 	 * saved on its first edit. Other saved projects are left as they are. Finishes any recording in progress and
 	 * leaves the current world first. Call on the client thread.
@@ -165,9 +165,9 @@ public final class KeyframeApi {
 	}
 
 	/**
-	 * Opens the Keyframe editor on one clip of a recording. Works like {@link #openEditor(Path)}, but leaves out the
-	 * other clips in the file. If the file has no playable clip that starts at {@code startTick}, the editor opens on the
-	 * last project and shows an error. A {@code startTick} of {@code -1} opens the whole file, like
+	 * Opens one clip of a recording in Keyframe's player. Works like {@link #openEditor(Path)}, but leaves out the
+	 * other clips in the file. If no playable clip in the file starts at or contains {@code startTick}, the list of
+	 * replays opens with an error instead. A {@code startTick} of {@code -1} opens the whole file, like
 	 * {@link #openEditor(Path)}. Call on the client thread.
 	 *
 	 * @param recording a {@code .pbrm} file from {@link #recordingsDirectory()} or {@link #clipsDirectory()}

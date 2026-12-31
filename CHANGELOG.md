@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
 - Recordings no longer save the Simple Voice Chat connection secret.
 - Turning the HUD off for an export now also hides OneConfig HUDs.
+- The hotbar, hearts and food are at the bottom of the replay editor and export previews again with OneConfig 1.13.0 and newer.
 - Opening the editor while in a world now leaves the world first.
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.

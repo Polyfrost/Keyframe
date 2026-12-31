@@ -53,13 +53,15 @@ class TimelineTest {
 			"Bed" to Project(listOf(a, c)),
 			"Caf\u00e9" to Project(listOf(a, b)),
 		)
-		val pick = { label: String, file: String -> projectNameFor(label, file, projects.keys.toList(), projects::getValue) }
+		val pick = { label: String, file: String -> projectNameFor(label, file, projects.keys.toList(), projects::getValue).first }
 		assertEquals("Nov 3, 23-33 3", pick("Nov 3, 23:33", "a"))
 		assertEquals("Nov 4, 10-00", pick("Nov 4, 10:00", "a"))
 		assertEquals("Bed", pick("bed", "a"))
 		assertEquals("bed 2", pick("bed", "b"))
 		assertEquals("Untitled 2", pick("...", "a"))
 		assertEquals("Cafe\u0301 2", pick("Cafe\u0301", "a"))
+		assertEquals(projects["Bed"], projectNameFor("bed", "a", projects.keys.toList(), projects::getValue).second)
+		assertEquals(null, projectNameFor("Nov 4, 10:00", "a", projects.keys.toList(), projects::getValue).second)
 	}
 
 	@Test
@@ -74,13 +76,13 @@ class TimelineTest {
 		)
 		val range = { clip: TimelineClip -> listOf(Clip(clip.start, clip.end)) }
 		val pick = { wanted: TimelineClip, others: List<TimelineClip> ->
-			projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue, range(wanted), others.flatMap(range))
+			projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue, range(wanted), others.flatMap(range)).first
 		}
 		assertEquals("Clip 4", pick(first, listOf(second)))
 		assertEquals("Clip 5", pick(first, listOf(second, TimelineClip(first.file, 600, 800))))
 		assertEquals("Clip 2", pick(second, listOf(first)))
 		assertEquals("Clip 3", pick(first, emptyList()))
-		assertEquals("Clip", projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue))
+		assertEquals("Clip", projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue).first)
 	}
 
 	@Test

@@ -287,13 +287,9 @@ object Editor {
 	}
 
 	private fun watch(info: RecordingInfo, within: List<Clip>? = null, others: List<Clip> = emptyList()) {
-		val name = projectNameFor(label(info), info.fileName, projects, { readProject(projectFileOf(it), dropMissing = false) }, within, others)
-		if (name in projects) {
-			showProject(name, readProject(projectFileOf(name)))
-			savePrefs()
-		} else {
-			showProject(name, Project(timelineClips(info)))
-		}
+		val (name, saved) = projectNameFor(label(info), info.fileName, projects, { readProject(projectFileOf(it), dropMissing = false) }, within, others)
+		showProject(name, saved ?: Project(timelineClips(info)))
+		if (saved != null) savePrefs()
 	}
 
 	private fun leaveWorld() {
@@ -1051,11 +1047,13 @@ object Editor {
 
 	private fun projectFileOf(name: String): Path = projectsDir.resolve("$name.json")
 
-	private fun nameTaken(name: String) = projects.any { sameProjectName(it, name) && !sameProjectName(it, projectName) }
+	private fun nameTaken(name: String) = projects.any { it.equals(name, ignoreCase = true) && !it.equals(projectName, ignoreCase = true) }
 
 	fun openProject(name: String) {
 		if (name == projectName) return
 		showProject(name, readProject(projectFileOf(name)))
+		afterEdit()
+		projects = listProjects()
 		savePrefs()
 	}
 

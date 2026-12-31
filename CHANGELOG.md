@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A server's resource pack no longer stays on after you close a replay of that server.
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
+- Recordings made on 1.21.11 get timeline thumbnails while you record again.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
 - Recordings no longer save the Simple Voice Chat connection secret.
 - Turning the HUD off for an export now also hides OneConfig HUDs.

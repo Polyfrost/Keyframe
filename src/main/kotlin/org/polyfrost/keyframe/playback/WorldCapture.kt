@@ -563,12 +563,8 @@ object WorldCapture {
 			}
 			val capture = ChunkCapture()
 			changed[key(chunk)] = RawChunk(capture, packet(chunk))
-<<<<<<< HEAD
 			SeekDbg.rebuilt++
-			chunk.`keyframe$setCapture`(capture)
-=======
 			chunk.`keyframe$setCapture`(capture.takeIf { inView(chunk) })
->>>>>>> 115fe6bf31b89987c290e7c03a1b3f71ec46f9fd
 			//? if >=1.21.11 {
 			chunk.tryMarkSaved()
 			//?} else if >1.8.9 {

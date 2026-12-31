@@ -250,7 +250,6 @@ object ShadowReplay {
 	}
 
 	private fun accept(accepted: Offer) {
-		// A replayed click must not save a live clip.
 		if (ScreenReplay.clicking) return
 		if (offer === accepted) offer = null
 		NotificationsManager.remove(accepted.notification)

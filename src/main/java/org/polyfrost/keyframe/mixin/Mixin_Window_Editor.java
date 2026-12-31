@@ -19,17 +19,14 @@ abstract class Mixin_Window_Editor {
 	@Shadow
 	private int height;
 
-	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	private int scale;
 
-	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	@Final
 	@Mutable
 	private double scaledWidth;
 
-	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	@Final
 	@Mutable

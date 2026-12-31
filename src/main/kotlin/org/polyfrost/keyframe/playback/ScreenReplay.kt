@@ -777,11 +777,18 @@ object ScreenReplay : ScreenReplayCore() {
 	private fun slotOf(entry: Slot): Slot = entry
 	*///?}
 
+	// Searchables filters its list from the responder, so it has to run
+	private val searchablesBox: Class<*>? = try {
+		Class.forName("com.blamejared.searchables.api.autcomplete.AutoCompletingEditBox", false, javaClass.classLoader)
+	} catch (_: ClassNotFoundException) {
+		null
+	}
+
 	private fun setText(box: EditBox, text: String) {
 		val responder = box.responder
-		box.setResponder {}
+		if (searchablesBox?.isInstance(box) != true) box.responder = null
 		box.setValue(text)
-		responder?.let(box::setResponder)
+		box.responder = responder
 	}
 
 	private fun widgets(screen: Screen): List<GuiEventListener> =
@@ -893,9 +900,25 @@ object ScreenReplay : ScreenReplayCore() {
 	fun extractPreviewDebugOverlay(graphics: GuiGraphicsExtractor) {
 		//? if >=1.21.11 {
 		if (!Keyframe.previewing || !Export.renderHud()) return
-		PreviewFrame.fitGui(graphics) { Minecraft.getInstance().gui.hud.extractDebugOverlay(graphics) }
+		PreviewFrame.fitGui(graphics) { withPreviewedScreen { Minecraft.getInstance().gui.hud.extractDebugOverlay(graphics) } }
 		//?}
 	}
+
+	//? if >=1.21.11 {
+	private fun withPreviewedScreen(extract: () -> Unit) {
+		//? if >=26.2 {
+		val holder = Minecraft.getInstance().gui
+		//?} else
+		//val holder = Minecraft.getInstance()
+		val editor = holder.screen
+		holder.screen = previewed
+		try {
+			extract()
+		} finally {
+			holder.screen = editor
+		}
+	}
+	//?}
 
 	var extractedPreviewToasts = false
 

@@ -95,6 +95,7 @@ import net.minecraft.world.scores.DisplaySlot
 import org.polyfrost.keyframe.recording.Recorder
 import java.util.EnumSet
 import java.util.Optional
+import java.util.function.IntPredicate
 
 object WorldCapture {
 	private val spawnData = Int2IntOpenHashMap()
@@ -105,7 +106,7 @@ object WorldCapture {
 
 	fun reset() = spawnData.clear()
 
-	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): SavedWorld? = encoder(channel)?.let { capture(it, previous)?.invoke() }
+	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): (() -> SavedWorld)? = encoder(channel)?.let { capture(it, previous) }
 
 	internal fun captureLive(previous: SavedWorld?): (() -> SavedWorld)? = Recorder.playProtocol?.let { capture(encoder(it), previous) }
 
@@ -152,6 +153,7 @@ object WorldCapture {
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.util.UUID
+import java.util.function.IntPredicate
 
 private const val PLAYER_INFO_ADD = 0
 private const val PLAYER_INFO_REMOVE = 4
@@ -172,6 +174,7 @@ internal class LegacyWorld(
 
 object WorldCapture {
 	private val spawns = Int2ObjectOpenHashMap<ByteArray>()
+	private val recentSpawns = IntOpenHashSet()
 	private val playerInfoId by lazy { NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, PlayerInfoS2CPacket()) }
 	private val chunkId by lazy { NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, WorldChunkS2CPacket()) }
 	private val chunksId by lazy { NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, WorldChunksS2CPacket()) }
@@ -180,7 +183,10 @@ object WorldCapture {
 		val buffer = PacketByteBuf(Unpooled.wrappedBuffer(payload))
 		buffer.readVarInt()
 		val id = buffer.readVarInt()
-		synchronized(this) { spawns.put(id, payload) }
+		synchronized(this) {
+			spawns.put(id, payload)
+			recentSpawns.add(id)
+		}
 	}
 
 	private val maps = IntOpenHashSet()
@@ -195,6 +201,7 @@ object WorldCapture {
 	@Synchronized
 	fun reset() {
 		spawns.clear()
+		recentSpawns.clear()
 		maps.clear()
 	}
 
@@ -312,6 +319,8 @@ object WorldCapture {
 			hud.subtitle?.let { add(ClientboundSetSubtitleTextPacket(it)) }
 			hud.title?.let { add(ClientboundSetTitleTextPacket(it)) }
 		}
+		// entities that left would otherwise pile up for as long as the game records
+		spawnData.keys.removeIf(IntPredicate { level.getEntity(it) == null })
 		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime) }
 	}
 
@@ -377,6 +386,10 @@ object WorldCapture {
 	}
 
 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)
+		//? if <1.21.11 {
+		/*// the packet shares its heightmaps with the chunk, which can change before the packet is encoded in the background
+		.also { packet -> packet.chunkData.heightmaps.run { for (key in allKeys.toList()) get(key)?.let { put(key, it.copy()) } } }
+		*///?}
 			//?} else {
 			/*frames += spawns.get(entity.id)
 			add(EntityTeleportS2CPacket(entity.id, entity.lastKnownX, entity.lastKnownY, entity.lastKnownZ, angle(entity.yRot), angle(entity.xRot), entity.onGround))
@@ -427,6 +440,9 @@ object WorldCapture {
 		val bossTimer = BossBar.timer
 		val bossName = BossBar.name
 		val bossSky = BossBar.modifiesSkyColor
+		// entities that left would otherwise pile up for as long as the game records, but recent ones may still wait to be added
+		spawns.keys.removeIf(IntPredicate { it !in recentSpawns && level.getEntity(it) == null })
+		recentSpawns.clear()
 		return { LegacyWorld(SavedWorld(ids, packChunks(chunks, previous) { encode(it) }, frames), bossHealth, bossTimer, bossName, bossSky, titles) }
 	}
 
@@ -523,6 +539,7 @@ object WorldCapture {
 	}
 
 	private fun encoder(protocol: ProtocolInfo<*>): (Packet<*>) -> ByteArray {
+		// world capture only encodes clientbound play packets, matching the protocol's codec
 		@Suppress("UNCHECKED_CAST")
 		val codec = protocol.codec() as StreamCodec<ByteBuf, Packet<*>>
 		return { packet ->

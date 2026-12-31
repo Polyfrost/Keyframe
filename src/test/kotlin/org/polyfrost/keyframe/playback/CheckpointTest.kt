@@ -48,8 +48,10 @@ class CheckpointTest {
 	@Test
 	fun `chunks are read over several passes`() {
 		var clock = 0L
-		val reading = ChunkReading(listOf(1L to "a", 2L to "b", 3L to "c").iterator())
-		assertFalse(reading.readUntil(2) { ++clock })
+		val reading = ChunkReading(listOf(null, 1L to "a", 2L to "b", 3L to "c").iterator())
+		assertFalse(reading.readUntil(1) { ++clock })
+		assertTrue(reading.chunks.isEmpty())
+		assertFalse(reading.readUntil(3) { ++clock })
 		assertEquals(setOf(1L, 2L), reading.chunks.keys)
 		assertTrue(reading.readUntil(0) { ++clock })
 		assertEquals(setOf(1L, 2L, 3L), reading.chunks.keys)

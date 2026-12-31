@@ -106,10 +106,16 @@ object WorldCapture {
 
 	fun reset() = spawnData.clear()
 
-	internal fun readChunks(): Iterator<Pair<Long, Packet<*>>>? {
+	internal fun readChunks(): Iterator<Pair<Long, Packet<*>>?>? {
 		val level = Minecraft.getInstance().level ?: return null
-		settleLight(level)
-		return loadedChunks().asSequence().map { key(it) to chunkPacket(it, level) }.iterator()
+		return iterator {
+			while (true) {
+				(level.lightUpdateQueue.poll() ?: break).run()
+				yield(null)
+			}
+			level.lightEngine.runLightUpdates()
+			for (chunk in loadedChunks()) yield(key(chunk) to chunkPacket(chunk, level))
+		}
 	}
 
 	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?, chunks: Map<Long, Packet<*>>): (() -> SavedWorld)? =
@@ -117,7 +123,7 @@ object WorldCapture {
 
 	internal fun captureLive(previous: SavedWorld?): (() -> SavedWorld)? {
 		val protocol = Recorder.playProtocol ?: return null
-		return capture(encoder(protocol), previous, readChunks()?.asSequence()?.toMap() ?: return null)
+		return capture(encoder(protocol), previous, readChunks()?.asSequence()?.filterNotNull()?.toMap() ?: return null)
 	}
 
 	private fun capture(encode: (Packet<*>) -> ByteArray, previous: SavedWorld?, chunks: Map<Long, Packet<*>>): (() -> SavedWorld)? {
@@ -241,12 +247,12 @@ object WorldCapture {
 		)
 	}
 
-	internal fun readChunks(): Iterator<Pair<Long, Packet<*>>>? {
+	internal fun readChunks(): Iterator<Pair<Long, Packet<*>>?>? {
 		if (Minecraft.getInstance().level == null) return null
 		return loadedChunks().asSequence().map { key(it) to WorldChunkS2CPacket(it, true, ALL_SECTIONS) }.iterator()
 	}
 
-	internal fun captureLive(previous: LegacyWorld?): (() -> LegacyWorld)? = readChunks()?.let { capture(previous, it.asSequence().toMap()) }
+	internal fun captureLive(previous: LegacyWorld?): (() -> LegacyWorld)? = readChunks()?.let { capture(previous, it.asSequence().filterNotNull().toMap()) }
 
 	@Synchronized
 	internal fun capture(previousWorld: LegacyWorld?, chunks: Map<Long, Packet<*>>): (() -> LegacyWorld)? {

@@ -314,13 +314,13 @@ class TimelineTest {
 
 	@Test
 	fun formatsTimesWithTheSameDigitsInEveryLocale() {
-		val locale = Locale.getDefault()
+		val locale = Locale.getDefault(Locale.Category.FORMAT)
 		try {
-			Locale.setDefault(Locale.forLanguageTag("ar-EG"))
+			Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("ar-EG"))
 			assertEquals("1:24", formatTime(1680))
 			assertEquals("1:04.05", formatTimecode(1281))
 		} finally {
-			Locale.setDefault(locale)
+			Locale.setDefault(Locale.Category.FORMAT, locale)
 		}
 	}
 

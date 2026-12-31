@@ -48,6 +48,7 @@ import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.copyRecords
+import org.polyfrost.keyframe.recording.holdsOtherClips
 import org.polyfrost.keyframe.recording.decodeClip
 import org.polyfrost.keyframe.recording.THUMBNAIL_TICKS
 import org.polyfrost.keyframe.recording.recordedTime
@@ -115,6 +116,8 @@ object Editor {
 	var away = false
 		private set
 	private var previewFile: Path? = null
+	private var scanningPreview = false
+	private var previewScan: RecordingInfo? = null
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
@@ -257,7 +260,7 @@ object Editor {
 		val file = recording.fileName.toString()
 		val alone = project.isOnly(file) && (projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(file))
 		if (!alone) {
-			val info = cachedScan(recording) ?: scanRecording(recording, protocol())
+			val info = cachedScan(recording) ?: scan(recording, protocol())
 			if (!info.playable) return
 			val name = projectNameFor(label(info), info.fileName, projects) { readProject(projectFileOf(it), dropMissing = false) }
 			if (name in projects) {
@@ -290,10 +293,20 @@ object Editor {
 		away = true
 	}
 
+	fun replayFailed() {
+		if (!opened) return
+		stop()
+		previewFile = null
+		detour = null
+		frozen = false
+		Notifications.error("Keyframe", "The replay stopped because a recorded packet could not be played back")
+	}
+
 	fun close() {
 		exportPage = false
 		leave()
-		if (Keyframe.active) Keyframe.stop() else Minecraft.getInstance().gui.setScreen(TitleScreen())
+		val mc = Minecraft.getInstance()
+		if (Keyframe.active) Keyframe.stop() else mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
 	}
 
 	fun export() {
@@ -344,6 +357,7 @@ object Editor {
 
 	private fun comeBack() {
 		val mc = Minecraft.getInstance()
+		if (mc.level != null && !Keyframe.active) return leave()
 		when (mc.gui.screen()) {
 			null, is TitleScreen -> mc.gui.setScreen(EditorScreen())
 			!is EditorScreen -> return
@@ -377,7 +391,7 @@ object Editor {
 		if (!Keyframe.settled) return
 		if (detour == null) frozen = false
 		when {
-			scrubbing -> followScrub()
+			scrubbing -> {}
 			reversing -> stepBack()
 			playing -> follow()
 			else -> sweep()
@@ -424,12 +438,13 @@ object Editor {
 		seek(playhead - speed * REVERSE_STEP_TICKS)
 	}
 
-	private fun followScrub() {
+	fun followScrub() {
+		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing || !Keyframe.settled) return
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
 		if (tick < Keyframe.tick && !Keyframe.held) return
-		Keyframe.moveTo(tick)
+		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
 	private fun follow() {
@@ -452,14 +467,30 @@ object Editor {
 	}
 
 	private fun startPreview(file: Path) {
-		val info = cachedScan(file) ?: scanRecording(file, protocol())
+		val info = replayScan(file) ?: previewScan?.takeIf { it.path == file } ?: return scanForPreview(file)
+		previewScan = null
 		pendingFile = null
 		try {
-			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds)
+			// a recording from another version fails to open with a better message
+			if (!info.playable) ReplayReader(file, protocol()).use { throw IOException("The file is damaged") }
+			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds, setup = info.setup)
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
+		}
+	}
+
+	private fun scanForPreview(file: Path) {
+		if (scanningPreview) return
+		scanningPreview = true
+		val protocol = protocol()
+		thread(name = "Keyframe Preview Scan", isDaemon = true) {
+			val info = scan(file, protocol)
+			Minecraft.getInstance().execute {
+				scanningPreview = false
+				previewScan = info
+			}
 		}
 	}
 
@@ -925,10 +956,7 @@ object Editor {
 		savePrefs()
 	}
 
-	private fun keepsFile(info: RecordingInfo): Boolean {
-		val clip = info.clip ?: return false
-		return scans[info.path]?.clips.orEmpty().any { it.start !in clip.start..clip.end }
-	}
+	private fun keepsFile(info: RecordingInfo) = info.clip?.let { holdsOtherClips(scans[info.path], it) } == true
 
 	fun clipsUsing(infos: List<RecordingInfo>): Int {
 		val files = infos.filter { !keepsFile(it) }.mapTo(HashSet()) { it.fileName }
@@ -967,6 +995,7 @@ object Editor {
 		starred -= info.key
 		if (keepFile) return
 		scans.remove(info.path)
+		stamps.remove(info.path)
 		Thumbnails.forget(info.path)
 		history.forget(info.fileName)
 		if (clipboard?.file == info.fileName) clipboard = null
@@ -978,6 +1007,7 @@ object Editor {
 	private fun removeClip(path: Path, clip: Clip) {
 		val file = scans.getValue(path)
 		val span = clip.start..clip.end
+		val upToDate = replayScan(path) != null
 		copyRecords(path, path, protocol()) {
 			when (it.type) {
 				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
@@ -986,6 +1016,8 @@ object Editor {
 			}
 		}
 		scans[path] = file.withClips(file.clips.filter { it.start !in span })
+		// an outdated or failed scan can miss clips, so it has to be replaced by a new one
+		if (upToDate) stamps[path] = stamp(path)
 	}
 
 	private fun savePrefs() {
@@ -1155,11 +1187,15 @@ object Editor {
 			for (path in found) {
 				if (cachedScan(path) != null) continue
 				val stamp = stamp(path)
-				val info = scanRecording(path, protocol)
+				val info = scan(path, protocol)
 				mc.execute {
-					scans[path] = info
-					stamps[path] = stamp
-					Thumbnails.forget(path)
+					val current = stamp(path).first()
+					// deleting a clip rewrites the file and updates its scan, which this older one must not undo
+					if (stamp.first() == current || stamps[path]?.first() != current) {
+						scans[path] = info
+						stamps[path] = stamp
+						Thumbnails.forget(path)
+					}
 					library = libraryOf(found)
 				}
 			}
@@ -1168,6 +1204,13 @@ object Editor {
 				scanning = false
 			}
 		}
+	}
+
+	private fun scan(path: Path, protocol: Int): RecordingInfo = try {
+		scanRecording(path, protocol)
+	} catch (e: Throwable) {
+		LOGGER.warn("Could not scan {}", path, e)
+		RecordingInfo(path, emptyList(), 0, 0, FloatArray(0), emptyList(), emptyList(), false)
 	}
 
 	private fun stamp(path: Path) = listOf(path, thumbnailFile(path)).map {
@@ -1179,6 +1222,9 @@ object Editor {
 	}
 
 	private fun cachedScan(path: Path) = scans[path]?.takeIf { stamps[path] == stamp(path) }
+
+	// Previews save thumbnails next to the recording, which does not change how it plays.
+	internal fun replayScan(path: Path) = scans[path]?.takeIf { it.playable && stamps[path]?.first() == stamp(path).first() }
 
 	private fun libraryOf(found: List<Path>) = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 		.sortedWith(compareBy(nullsLast(reverseOrder())) { it.recordedAt })

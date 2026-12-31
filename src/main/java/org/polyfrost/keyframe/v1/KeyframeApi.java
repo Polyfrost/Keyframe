@@ -15,7 +15,7 @@ import java.util.List;
  *
  * @since 1.0.0-rc.24
  */
-@SuppressWarnings("PreferKotlin")
+@SuppressWarnings("PreferKotlin") // API compatibility
 public final class KeyframeApi {
 	private KeyframeApi() {
 	}

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Crosshair mods that center on the window, like Redy Crosshair with True Center, no longer draw the crosshair off-center in the replay editor.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added
@@ -61,7 +65,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Animated capes from BetterCloaks now play at the right speed in exports, and stop when you pause the preview.
 - Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
 - Keyboard and mouse input now allocates slightly less memory.
-- Crosshair mods that center on the window, like Redy Crosshair with True Center, no longer draw the crosshair off-center in the replay editor.
 
 ## [1.0.2] - 2026-12-26
 

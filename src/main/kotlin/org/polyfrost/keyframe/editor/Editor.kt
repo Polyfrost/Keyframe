@@ -407,6 +407,7 @@ object Editor {
 		FreeCamera.stopFlying()
 		syncFlying()
 		selectedKey = null
+		cameraTools = false
 		opened = false
 		away = false
 		playing = false
@@ -1162,6 +1163,7 @@ object Editor {
 		selected = null
 		selectedTitle = null
 		selectedKey = null
+		cameraTools = false
 		history.clear()
 		canUndo = false
 		canRedo = false

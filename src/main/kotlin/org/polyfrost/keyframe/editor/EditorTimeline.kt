@@ -261,7 +261,8 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 		val zoom by animateFloatAsState(Editor.zoom, panelMotion())
 		val pixelsPerTick = viewportPx / total * zoom
 		val titleLane by animateDpAsState(if (project.titles.isEmpty()) 0.dp else TITLE_LANE, panelMotion(Dp.VisibilityThreshold))
-		val cameraLane by animateDpAsState(if (Editor.showsCamera || project.clips.any { it.camera.isNotEmpty() }) CAMERA_LANE else 0.dp, panelMotion(Dp.VisibilityThreshold))
+		val hasCamera by remember { derivedStateOf { Editor.project.clips.any { clip -> clip.camera.any { it.tick in clip.start..clip.end } } } }
+		val cameraLane by animateDpAsState(if (Editor.showsCamera || hasCamera) CAMERA_LANE else 0.dp, panelMotion(Dp.VisibilityThreshold))
 		val layout = with(density) {
 			Layout(project.clips, project.titles, pixelsPerTick, RULER_HEIGHT.toPx(), titleLane.toPx(), cameraLane.toPx(), EDGE_GRAB.toPx(), GRIP_HEIGHT.toPx(), KEY_GRAB.toPx())
 		}
@@ -748,7 +749,8 @@ private fun DrawScope.drawTrimHandles(width: Float, height: Float, edgeGrab: Flo
 	val handle = Size(HANDLE_WIDTH.toPx(), minOf(HANDLE_HEIGHT.toPx(), height / 2))
 	val inset = (edgeGrab - handle.width) / 2
 	val top = (height - handle.height) / 2
-	for (x in floatArrayOf(inset, width - inset - handle.width)) {
+	repeat(2) { side ->
+		val x = if (side == 0) inset else width - inset - handle.width
 		drawRoundRect(Color.Black.copy(alpha = 0.5f * alpha), Offset(x - 1.dp.toPx(), top - 1.dp.toPx()), Size(handle.width + 2.dp.toPx(), handle.height + 2.dp.toPx()), CornerRadius(handle.width))
 		drawRoundRect(Color.White.copy(alpha = alpha), Offset(x, top), handle, CornerRadius(handle.width / 2))
 	}

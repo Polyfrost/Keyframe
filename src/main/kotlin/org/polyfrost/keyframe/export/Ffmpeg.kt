@@ -6,10 +6,8 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
@@ -17,13 +15,10 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
-import java.time.Duration
 import java.util.HexFormat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import java.util.zip.ZipFile
 import kotlin.math.roundToInt
 
@@ -405,7 +400,10 @@ object Ffmpeg {
 			var written = offset
 			while (true) {
 				val count = input.read(buffer)
-				if (count < 0) break
+				if (count < 0) {
+					if (written < total) throw IOException("the connection closed early")
+					break
+				}
 				written += count
 				if (written > limit) throw IOException("the download is larger than $limit bytes")
 				output.write(buffer, 0, count)
@@ -440,47 +438,35 @@ object Ffmpeg {
 		return false
 	}
 
-	/** A server that answers with an error status is not worth asking again, unlike a connection that broke. */
-	private class HttpStatusException(status: Int) : IOException("the download returned HTTP $status")
-
-	internal fun download(url: String, file: Path, retryMillis: Long = 1000, progress: (Float) -> Unit) {
-		HttpClient.newBuilder()
-			.followRedirects(HttpClient.Redirect.NORMAL)
-			.connectTimeout(Duration.ofSeconds(30))
-			.build()
-			.use { client ->
-				for (attempt in 1..DOWNLOAD_ATTEMPTS) {
-					try {
-						return fetch(client, url, file, progress)
-					} catch (e: IOException) {
-						if (e is HttpStatusException || attempt == DOWNLOAD_ATTEMPTS) throw e
-						LOGGER.warn("The ffmpeg download broke off, attempt {} of {}", attempt, DOWNLOAD_ATTEMPTS, e)
-						Thread.sleep(retryMillis * attempt)
-					}
-				}
+	internal fun download(url: String, file: Path, retryMillis: Long = 1000, stallMillis: Int = 60_000, progress: (Float) -> Unit) {
+		for (attempt in 1..DOWNLOAD_ATTEMPTS) {
+			try {
+				return fetch(url, file, stallMillis, progress)
+			} catch (e: IOException) {
+				if (attempt == DOWNLOAD_ATTEMPTS) throw e
+				LOGGER.warn("The ffmpeg download broke off, attempt {} of {}", attempt, DOWNLOAD_ATTEMPTS, e)
+				Thread.sleep(retryMillis * attempt)
 			}
+		}
 	}
 
-	private fun fetch(client: HttpClient, url: String, file: Path, progress: (Float) -> Unit) {
+	/** Uses [HttpURLConnection] because its read timeout covers every read, so a download that stalls halfway ends too. */
+	private fun fetch(url: String, file: Path, stallMillis: Int, progress: (Float) -> Unit) {
 		val have = if (Files.exists(file)) Files.size(file) else 0L
-		val request = HttpRequest.newBuilder(URI.create(url)).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
-		val pending = client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
-		val response = try {
-			pending.get(60, TimeUnit.SECONDS)
-		} catch (e: ExecutionException) {
-			throw IOException(e.cause?.message ?: "${e.cause}", e)
-		} catch (e: TimeoutException) {
-			pending.cancel(true)
-			throw IOException("the server did not answer", e)
-		}
-		response.body().use { body ->
-			val offset = when (response.statusCode()) {
+		val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
+		connection.connectTimeout = 30_000
+		connection.readTimeout = stallMillis
+		if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
+		try {
+			val offset = when (val status = connection.responseCode) {
 				200 -> 0L
 				206 -> have
-				else -> throw HttpStatusException(response.statusCode())
+				else -> throw IOException("the download returned HTTP $status")
 			}
-			val length = response.headers().firstValueAsLong("content-length").orElse(-1)
-			copyBounded(body, file, if (length < 0) -1 else offset + length, MAX_DOWNLOAD_BYTES, offset, progress)
+			val length = connection.contentLengthLong
+			copyBounded(connection.inputStream, file, if (length < 0) -1 else offset + length, MAX_DOWNLOAD_BYTES, offset, progress)
+		} finally {
+			connection.disconnect()
 		}
 	}
 

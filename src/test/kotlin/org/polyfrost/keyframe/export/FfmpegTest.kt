@@ -11,6 +11,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.createDirectories
@@ -222,6 +225,35 @@ class FfmpegTest {
 			server.stop(0)
 		}
 		assertFailsWith<IOException> { Ffmpeg.download("$url/ok", file, 0) {} }
+	}
+
+	@Test
+	fun `download picks up after the server stops sending`() {
+		val release = CountDownLatch(1)
+		val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+		server.executor = Executors.newCachedThreadPool()
+		server.createContext("/stalls") {
+			if (it.requestHeaders.getFirst("Range") == null) {
+				it.sendResponseHeaders(200, 8)
+				it.responseBody.write("half".toByteArray())
+				it.responseBody.flush()
+				release.await()
+				it.close()
+			} else {
+				it.sendResponseHeaders(206, 4)
+				it.responseBody.use { body -> body.write("done".toByteArray()) }
+			}
+		}
+		server.start()
+		val file = root.resolve("download")
+		try {
+			Ffmpeg.download("http://127.0.0.1:${server.address.port}/stalls", file, 0, 500) {}
+			assertEquals("halfdone", file.readText())
+		} finally {
+			release.countDown()
+			server.stop(0)
+			(server.executor as ExecutorService).shutdownNow()
+		}
 	}
 
 	@Test

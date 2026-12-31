@@ -103,12 +103,13 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
 
-internal class ChunkReading<T>(private val source: Iterator<Pair<Long, T>>) {
+/** [source] gives null for a step that reads no chunk. */
+internal class ChunkReading<T>(private val source: Iterator<Pair<Long, T>?>) {
 	val chunks = LinkedHashMap<Long, T>()
 
 	fun readUntil(deadline: Long, now: () -> Long = System::nanoTime): Boolean {
 		while (source.hasNext()) {
-			chunks += source.next()
+			source.next()?.let { chunks += it }
 			if (now() >= deadline) break
 		}
 		return !source.hasNext()
@@ -263,7 +264,7 @@ abstract class KeyframeCore {
 
 	protected open fun onChatLine(payload: ByteArray) {}
 
-	internal open fun readChunks(): Iterator<Pair<Long, Packet<*>>>? = null
+	internal open fun readChunks(): Iterator<Pair<Long, Packet<*>>?>? = null
 
 	internal open fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?, chunks: Map<Long, Packet<*>>): (() -> CapturedWorld)? = null
 
@@ -716,8 +717,9 @@ abstract class KeyframeCore {
 
 		if (session.tick < session.rollTo || session.reading != null) {
 			if (session.preview && loaded && jumpAhead(session)) return
-			val deadline = System.nanoTime() + if (Editor.sweeping) SWEEP_BUDGET_NANOS else ROLL_BUDGET_NANOS
-			do advance(session, deadline) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			val deadline = System.nanoTime() + if (Editor.frozen) SWEEP_BUDGET_NANOS else ROLL_BUDGET_NANOS
+			val captureDeadline = if (Editor.frozen) deadline else Long.MAX_VALUE
+			do advance(session, captureDeadline) while (session.tick < session.rollTo && System.nanoTime() < deadline)
 			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
 			if (session.scrubbing) ScreenReplay.flush()
 			return

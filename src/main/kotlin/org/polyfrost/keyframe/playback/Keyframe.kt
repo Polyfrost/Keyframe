@@ -173,7 +173,7 @@ object Keyframe : KeyframeCore() {
 		)
 	}
 
-	override fun readChunks(): Iterator<Pair<Long, Packet<*>>>? = WorldCapture.readChunks()
+	override fun readChunks(): Iterator<Pair<Long, Packet<*>>?>? = WorldCapture.readChunks()
 
 	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?, chunks: Map<Long, Packet<*>>): (() -> CapturedWorld)? =
 		WorldCapture.capture(channel, previous as SavedWorld?, chunks)
@@ -476,7 +476,7 @@ object Keyframe : KeyframeCore() {
 	override val positionPlay by lazy { playIds { it is PlayerMoveS2CPacket } }
 	private var keepChunks = false
 
-	override fun readChunks(): Iterator<Pair<Long, Packet<*>>>? = WorldCapture.readChunks()
+	override fun readChunks(): Iterator<Pair<Long, Packet<*>>?>? = WorldCapture.readChunks()
 
 	override fun captureWorld(channel: EmbeddedChannel, previous: CapturedWorld?, chunks: Map<Long, Packet<*>>): (() -> CapturedWorld)? =
 		WorldCapture.capture(previous as LegacyWorld?, chunks)

@@ -54,6 +54,7 @@ import net.minecraft.network.protocol.game.GameProtocols
 import net.minecraft.server.ServerLinks
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.flag.FeatureFlags
+import net.minecraft.world.scores.Scoreboard
 import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import com.mojang.serialization.DynamicOps
@@ -233,6 +234,10 @@ object Keyframe : KeyframeCore() {
 		return if (skips(id)) null else frame
 	}
 
+	fun clearExistingObjective(scoreboard: Scoreboard, name: String) {
+		if (active) scoreboard.getObjective(name)?.let(scoreboard::removeObjective)
+	}
+
 	override fun clearWorld(level: ClientLevel, player: LocalPlayer) {
 		level.entitiesForRendering().filter { it !== player }.forEach { level.removeEntity(it.id, Entity.RemovalReason.DISCARDED) }
 		player.inventory.clearContent()
@@ -396,6 +401,7 @@ object Keyframe : KeyframeCore() {
 /*import net.minecraft.network.NetworkProtocol
 import net.minecraft.network.PacketByteBuf
 import net.minecraft.network.PacketFlow
+import net.minecraft.world.scores.Scoreboard
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.packet.s2c.play.AddEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.AddExperienceOrbS2CPacket
@@ -520,6 +526,14 @@ object Keyframe : KeyframeCore() {
 		val packet = NetworkProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, id) ?: error("Unknown packet $id")
 		packet.read(frame)
 		return packet
+	}
+
+	fun clearExistingObjective(scoreboard: Scoreboard, name: String) {
+		if (active) scoreboard.getObjective(name)?.let(scoreboard::removeObjective)
+	}
+
+	fun clearExistingTeam(scoreboard: Scoreboard, name: String) {
+		if (active) scoreboard.getTeam(name)?.let(scoreboard::removePlayerTeam)
 	}
 
 	override fun clearWorld(level: ClientLevel, player: LocalPlayer) {

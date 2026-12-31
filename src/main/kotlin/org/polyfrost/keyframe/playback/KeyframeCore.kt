@@ -296,7 +296,7 @@ abstract class KeyframeCore {
 		null
 	}
 
-	private var session: Session? = null
+	internal var session: Session? = null
 	private var tickEnded = 0L
 	private var burst = 0
 
@@ -694,7 +694,7 @@ abstract class KeyframeCore {
 		if (session.tick < session.rollTo) {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
-			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			do advance(session) while (session.channel.isOpen && session.tick < session.rollTo && System.nanoTime() < deadline)
 			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
 			if (session.scrubbing) ScreenReplay.flush()
 			return
@@ -741,12 +741,12 @@ abstract class KeyframeCore {
 		return !session.exporting && Export.busy
 	}
 
-	private fun advance(session: Session) {
+	internal fun advance(session: Session) {
 		advanceRecords(session)
-		if (session.preview) checkpoint(session)
+		if (session.preview && session.channel.isOpen) checkpoint(session)
 	}
 
-	private fun advanceRecords(session: Session) {
+	internal fun advanceRecords(session: Session) {
 		session.tick++
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
@@ -755,7 +755,7 @@ abstract class KeyframeCore {
 			Minecraft.getInstance().gui.hud.tick(false)
 			Puppet.ageWhileRolling()
 		}
-		while (true) {
+		while (session.channel.isOpen) {
 			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return
 			if (record.tick > session.tick) {
 				session.pending = record
@@ -823,11 +823,12 @@ abstract class KeyframeCore {
 
 	private fun feed(record: ReplayRecord, chat: BitSet?, skips: (Int) -> Boolean) {
 		try {
+			val channel = session?.channel?.takeIf { it.isOpen } ?: return
 			var isChat = false
 			val packet = frame(record.payload) { id -> isChat = chat?.get(id) == true; skips(id) } ?: return
 			replayingChat = isChat
 			try {
-				session?.channel?.writeInbound(packet)
+				channel.writeInbound(packet)
 			} finally {
 				replayingChat = false
 			}

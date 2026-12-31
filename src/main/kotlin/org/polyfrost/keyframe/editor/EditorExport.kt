@@ -79,6 +79,7 @@ object EditorExport {
 		val file = Recorder.replayFile(clip.file)
 		try {
 			if (job.clips.size > 1) Notifications.info("Keyframe", "Rendering part ${index + 1} of ${job.clips.size}")
+			clearFinished(partDir(job, index), job.settings.container.extension)
 			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty(), setup = Editor.replayScan(file)?.setup)
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
@@ -165,11 +166,7 @@ object EditorExport {
 
 	private fun partDir(job: Job, index: Int) = job.parts.resolve("$index")
 
-	private fun partFile(job: Job, index: Int): Path? = try {
-		partDir(job, index).listDirectoryEntries().firstOrNull { it.extension == job.settings.container.extension }
-	} catch (_: IOException) {
-		null
-	}
+	private fun partFile(job: Job, index: Int): Path? = finishedPart(partDir(job, index), job.settings.container.extension)
 
 	private fun failedWithLog(job: Job): Boolean = try {
 		partDir(job, job.next - 1).listDirectoryEntries("*.log").isNotEmpty()
@@ -190,4 +187,15 @@ object EditorExport {
 		val clips: List<TimelineClip> get() = project.clips
 		var next = 0
 	}
+}
+
+internal fun finishedPart(dir: Path, extension: String): Path? = try {
+	dir.listDirectoryEntries().firstOrNull { it.extension == extension }
+} catch (_: IOException) {
+	null
+}
+
+/** Deletes what an earlier export that failed left here, so that it can't be taken for the new part. */
+internal fun clearFinished(dir: Path, extension: String) {
+	while (true) Files.delete(finishedPart(dir, extension) ?: return)
 }

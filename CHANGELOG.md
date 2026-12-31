@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-31
+
 ### Added
 
 - "Save highlights automatically" option for Shadow Replay. It saves clips of the highlight kinds you have turned on without asking first.

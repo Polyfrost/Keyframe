@@ -539,6 +539,7 @@ object WorldCapture {
 	}
 
 	private fun encoder(protocol: ProtocolInfo<*>): (Packet<*>) -> ByteArray {
+		// world capture only encodes clientbound play packets, matching the protocol's codec
 		@Suppress("UNCHECKED_CAST")
 		val codec = protocol.codec() as StreamCodec<ByteBuf, Packet<*>>
 		return { packet ->

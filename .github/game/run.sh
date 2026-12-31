@@ -14,7 +14,7 @@ curl -sfLo "mods-extra/$mmcp" "https://maven.deftu.dev/releases/dev/deftu/mmcp-$
 for url in "$@"; do curl -sfLO --output-dir mods-extra "$url" || exit 1; done
 mods=$(ls -d "$PWD"/mods-extra/*.jar | paste -sd:)
 export JAVA_TOOL_OPTIONS="-Dfabric.noGui=true -Dfabric.addMods=$mods -Dmmcp.port=25599"
-case $node in 1.8.9*|26.3*) export SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1 ;; esac
+case $node in 1.8.9*|26.3*|26.4*) export SDL_VIDEO_DRIVER=x11 SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1 ;; esac
 xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" ./gradlew ":$node:runClient" -x :polyfrostSuppressionReasons > client.log 2>&1 &
 unset JAVA_TOOL_OPTIONS
 timeout 9000 python3 -u "$here/$scenario.py" 2>&1 | tee "$SHOTS/result.txt"

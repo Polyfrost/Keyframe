@@ -4,15 +4,16 @@ root=$PWD
 here=$root/check/.github/game
 node=1.21.11-fabric
 export SHOTS=$root/shots LIBGL_ALWAYS_SOFTWARE=1 MESA_GL_VERSION_OVERRIDE=4.5
-mkdir -p "$SHOTS" mods-extra base/run
+first=${SIDES%% *}
+mkdir -p "$SHOTS" mods-extra "$first/run"
 v=1.4.2
 mmcp=mmcp-${node}-${v}.jar
 curl -sfLo "mods-extra/$mmcp" "https://maven.deftu.dev/releases/dev/deftu/mmcp-${node}/${v}/${mmcp}" || exit 1
-for side in base head; do
-  git -C "$side" apply "$here/timing.patch" || exit 1
+for side in $SIDES; do
+  git -C "$side" apply "$here/$PATCH" || exit 1
   (cd "$side" && ./gradlew ":$node:classes" -x :polyfrostSuppressionReasons) > "$SHOTS/build-$side.log" 2>&1 || { tail -50 "$SHOTS/build-$side.log"; exit 1; }
 done
-printf 'onboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:16\nsimulationDistance:5\ngraphicsPreset:"custom"\nmaxFps:60\nenableVsync:false\npauseOnLostFocus:false\ntutorialStep:none\nsoundCategory_master:0.0\nfullscreen:false\n' > base/run/options.txt
+printf 'onboardAccessibility:false\nskipMultiplayerWarning:true\nrenderDistance:16\nsimulationDistance:5\ngraphicsPreset:"custom"\nmaxFps:60\nenableVsync:false\npauseOnLostFocus:false\ntutorialStep:none\nsoundCategory_master:0.0\nfullscreen:false\n' > "$first/run/options.txt"
 
 client() {
   side=$1; script=$2; label=$3
@@ -23,9 +24,9 @@ client() {
   cp "$side/run/logs/latest.log" "$SHOTS/$label-latest.log"
 }
 
-client base record.py record
+client "$first" record.py record
 template=$root/template
-cp -r base/run "$template"
+cp -r "$first/run" "$template"
 find "$template" -name '*.thumbs' -delete
 mkdir -p used
 mv "$template/logs" used/logs-record
@@ -33,7 +34,7 @@ mv "$template/logs" used/logs-record
 [ -f "$template/keyframe/editor.json" ] && mv "$template/keyframe/editor.json" used/editor-record.json
 ls -l "$template/keyframe/recordings"
 
-for run in A1:base B1:head A2:base B2:head; do
+for run in $RUNS; do
   label=${run%:*}; side=${run#*:}
   mv "$side/run" "used/$label" 2>/dev/null
   cp -r "$template" "$side/run"

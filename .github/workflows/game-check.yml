@@ -8,6 +8,10 @@ jobs:
   ab:
     runs-on: ubuntu-latest
     timeout-minutes: 355
+    env:
+      SIDES: head
+      RUNS: B1:head B2:head
+      PATCH: detail.patch
     steps:
       - uses: actions/checkout@v4
         with:

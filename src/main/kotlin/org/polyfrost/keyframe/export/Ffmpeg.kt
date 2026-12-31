@@ -14,6 +14,7 @@ import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.time.Duration
@@ -94,6 +95,7 @@ object Ffmpeg {
 	private const val BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59"
 	private const val RIEDL = "https://ffmpeg.martin-riedl.de/download"
 	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
+	private const val DOWNLOAD_ATTEMPTS = 5
 	private const val MAX_DOWNLOAD_BYTES = 512L * 1024 * 1024
 	private val HASH_DIRECTORY = Regex("[0-9a-f]{64}")
 
@@ -150,7 +152,7 @@ object Ffmpeg {
 		val pin = pinFor(System.getProperty("os.name"), System.getProperty("os.arch"))
 			?: return systemFfmpeg ?: throw IOException("No ffmpeg build is available for this platform. Set ffmpegPath to your own ffmpeg install.")
 		return synchronized(this) {
-			fallback ?: installOr(systemFfmpeg) { install(pin, installRoot) { download(pin.url, it, progress) } }
+			fallback ?: installOr(systemFfmpeg) { install(pin, installRoot) { download(pin.url, it, progress = progress) } }
 		}
 	}
 
@@ -396,10 +398,11 @@ object Ffmpeg {
 		return binary
 	}
 
-	internal fun copyBounded(input: InputStream, file: Path, total: Long, limit: Long, progress: (Float) -> Unit) {
-		Files.newOutputStream(file).use { output ->
+	internal fun copyBounded(input: InputStream, file: Path, total: Long, limit: Long, offset: Long = 0, progress: (Float) -> Unit) {
+		val mode = if (offset > 0) StandardOpenOption.APPEND else StandardOpenOption.TRUNCATE_EXISTING
+		Files.newOutputStream(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, mode).use { output ->
 			val buffer = ByteArray(1 shl 16)
-			var written = 0L
+			var written = offset
 			while (true) {
 				val count = input.read(buffer)
 				if (count < 0) break
@@ -437,27 +440,48 @@ object Ffmpeg {
 		return false
 	}
 
-	internal fun download(url: String, file: Path, progress: (Float) -> Unit) {
+	/** A server that answers with an error status is not worth asking again, unlike a connection that broke. */
+	private class HttpStatusException(status: Int) : IOException("the download returned HTTP $status")
+
+	internal fun download(url: String, file: Path, retryMillis: Long = 1000, progress: (Float) -> Unit) {
 		HttpClient.newBuilder()
 			.followRedirects(HttpClient.Redirect.NORMAL)
 			.connectTimeout(Duration.ofSeconds(30))
 			.build()
 			.use { client ->
-				val pending = client.sendAsync(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofInputStream())
-				val response = try {
-					pending.get(60, TimeUnit.SECONDS)
-				} catch (e: ExecutionException) {
-					throw IOException(e.cause?.message ?: "${e.cause}", e)
-				} catch (e: TimeoutException) {
-					pending.cancel(true)
-					throw IOException("the server did not answer", e)
-				}
-				response.body().use { body ->
-					if (response.statusCode() != 200) throw IOException("the download returned HTTP ${response.statusCode()}")
-					val total = response.headers().firstValueAsLong("content-length").orElse(-1)
-					copyBounded(body, file, total, MAX_DOWNLOAD_BYTES, progress)
+				for (attempt in 1..DOWNLOAD_ATTEMPTS) {
+					try {
+						return fetch(client, url, file, progress)
+					} catch (e: IOException) {
+						if (e is HttpStatusException || attempt == DOWNLOAD_ATTEMPTS) throw e
+						LOGGER.warn("The ffmpeg download broke off, attempt {} of {}", attempt, DOWNLOAD_ATTEMPTS, e)
+						Thread.sleep(retryMillis * attempt)
+					}
 				}
 			}
+	}
+
+	private fun fetch(client: HttpClient, url: String, file: Path, progress: (Float) -> Unit) {
+		val have = if (Files.exists(file)) Files.size(file) else 0L
+		val request = HttpRequest.newBuilder(URI.create(url)).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
+		val pending = client.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
+		val response = try {
+			pending.get(60, TimeUnit.SECONDS)
+		} catch (e: ExecutionException) {
+			throw IOException(e.cause?.message ?: "${e.cause}", e)
+		} catch (e: TimeoutException) {
+			pending.cancel(true)
+			throw IOException("the server did not answer", e)
+		}
+		response.body().use { body ->
+			val offset = when (response.statusCode()) {
+				200 -> 0L
+				206 -> have
+				else -> throw HttpStatusException(response.statusCode())
+			}
+			val length = response.headers().firstValueAsLong("content-length").orElse(-1)
+			copyBounded(body, file, if (length < 0) -1 else offset + length, MAX_DOWNLOAD_BYTES, offset, progress)
+		}
 	}
 
 	private fun verify(archive: Path, sha256: String) {

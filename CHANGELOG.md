@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keyboard and mouse input now allocates slightly less memory.
 - If installing ffmpeg fails, Keyframe now uses the ffmpeg on your PATH.
 - Installing ffmpeg no longer times out after a minute on Java 26 and newer.
+- If the ffmpeg download breaks off, Keyframe now picks it up again instead of failing the export.
 
 ## [1.0.2] - 2026-12-26
 

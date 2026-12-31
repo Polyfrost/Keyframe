@@ -169,7 +169,7 @@ class FfmpegTest {
 		val file = root.resolve("download")
 		val progress = mutableListOf<Float>()
 
-		Ffmpeg.copyBounded(ByteArrayInputStream(ByteArray(8)), file, 8, 8, progress::add)
+		Ffmpeg.copyBounded(ByteArrayInputStream(ByteArray(8)), file, 8, 8, progress = progress::add)
 		assertEquals(1f, progress.last())
 
 		assertFailsWith<IOException> {
@@ -215,13 +215,43 @@ class FfmpegTest {
 		val file = root.resolve("download")
 		val url = "http://127.0.0.1:${server.address.port}"
 		try {
-			Ffmpeg.download("$url/ok", file) {}
+			Ffmpeg.download("$url/ok", file, 0) {}
 			assertEquals("data", file.readText())
-			assertContains(assertNotNull(assertFailsWith<IOException> { Ffmpeg.download("$url/missing", file) {} }.message), "404")
+			assertContains(assertNotNull(assertFailsWith<IOException> { Ffmpeg.download("$url/missing", file, 0) {} }.message), "404")
 		} finally {
 			server.stop(0)
 		}
-		assertFailsWith<IOException> { Ffmpeg.download("$url/ok", file) {} }
+		assertFailsWith<IOException> { Ffmpeg.download("$url/ok", file, 0) {} }
+	}
+
+	@Test
+	fun `download picks up where a broken connection left off`() {
+		val ranges = mutableListOf<String?>()
+		val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+		server.createContext("/resumes") {
+			val range = it.requestHeaders.getFirst("Range")
+			ranges += range
+			if (range == null) {
+				it.sendResponseHeaders(200, 8)
+				it.responseBody.write("half".toByteArray())
+				it.responseBody.flush()
+				it.close()
+			} else {
+				it.sendResponseHeaders(206, 4)
+				it.responseBody.use { body -> body.write("done".toByteArray()) }
+			}
+		}
+		server.start()
+		val file = root.resolve("download")
+		try {
+			val seen = mutableListOf<Float>()
+			Ffmpeg.download("http://127.0.0.1:${server.address.port}/resumes", file, 0) { seen += it }
+			assertEquals("halfdone", file.readText())
+			assertEquals(listOf(null, "bytes=4-"), ranges)
+			assertEquals(1f, seen.last())
+		} finally {
+			server.stop(0)
+		}
 	}
 
 	@Test

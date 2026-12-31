@@ -271,7 +271,7 @@ object Recorder {
 			lastWorld = world
 			// the player may have left this world while it was packed
 			if (this.writer !== writer || this.connection !== connection) lastWorld = null
-			Keyframe.encodeWorld(world)?.let { ReplayRecord(ReplayFile.WORLD, tick, WorldRecord(key, latest, transition, chat, it).encode()) }
+			ReplayRecord(ReplayFile.WORLD, tick, WorldRecord(key, latest, transition, chat, Keyframe.encodeWorld(world)).encode())
 		}
 	}
 
@@ -481,7 +481,7 @@ object Recorder {
 		pendingWorld?.complete(null)
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
-		val path = path!!
+		val path = checkNotNull(path) { "A running recording has no file" }
 		val lastClipTick = lastClipTick
 		val clips = savedClips
 		val hasRecording = hasRecording

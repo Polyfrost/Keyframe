@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.v1
 
+import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,7 +10,7 @@ class KeyframeApiTest {
 		(type.declaredMethods.toList() + type.declaredConstructors)
 			.filter { Modifier.isPublic(it.modifiers) }
 			.map { member ->
-				val returns = (member as? java.lang.reflect.Method)?.returnType?.typeName ?: "<init>"
+				val returns = (member as? Method)?.returnType?.typeName ?: "<init>"
 				"${if (Modifier.isStatic(member.modifiers)) "static " else ""}$returns ${member.name}(${member.parameterTypes.joinToString { it.typeName }})"
 			}
 			.sorted()

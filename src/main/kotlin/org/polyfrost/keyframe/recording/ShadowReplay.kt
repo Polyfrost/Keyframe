@@ -67,8 +67,9 @@ private fun clipWindows(from: Path, protocol: Int, clips: List<Clip>, boot: Clip
 	var next = 0
 	fun assign() {
 		val end = targets[next++].second
-		val expanded = world?.let { boot.expand(it.payload, it.tick) }
-		windows += if (expanded != null) ClipWindow(worldOrdinal, world!!.tick, end, expanded) else ClipWindow(boundary, boundaryTick, end, null)
+		val start = world
+		val expanded = start?.let { boot.expand(it.payload, it.tick) }
+		windows += if (start != null && expanded != null) ClipWindow(worldOrdinal, start.tick, end, expanded) else ClipWindow(boundary, boundaryTick, end, null)
 	}
 	ReplayReader(from, protocol).use { reader ->
 		while (next < targets.size) {
@@ -183,7 +184,7 @@ private const val MARKER_COLOUR = 0xFFFFFF
 
 object ShadowReplay {
 	private class Offer(val label: String, val clip: Clip) {
-		lateinit var notification: Notification
+		var notification: Notification? = null
 	}
 
 	private var offer: Offer? = null
@@ -245,7 +246,7 @@ object ShadowReplay {
 	fun acceptOffer() {
 		val accepted = offer ?: return
 		offer = null
-		accepted.notification.dismiss()
+		accepted.notification?.dismiss()
 		if (Recorder.requestClip(accepted.clip.start, accepted.clip.end)) {
 			Minecraft.getInstance().player?.sendOverlayMessage("Saving the ${accepted.label}")
 		}

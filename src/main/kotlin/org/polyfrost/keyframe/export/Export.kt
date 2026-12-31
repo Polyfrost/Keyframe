@@ -7,6 +7,7 @@ import com.mojang.blaze3d.systems.RenderSystem
 //? if >=1.21.11 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.commands.GpuFence
+import com.mojang.renderpearl.api.textures.GpuTexture
 //?}
 //? if >=26.2
 import com.mojang.renderpearl.api.textures.GpuTextureView
@@ -36,6 +37,7 @@ import org.polyfrost.keyframe.compat.tickRateManager
 //? if <1.21.11 {
 /*import org.polyfrost.keyframe.compat.GpuBuffer
 import org.polyfrost.keyframe.compat.GpuFence
+import org.polyfrost.keyframe.compat.GpuTexture
 import org.polyfrost.keyframe.compat.colorTexture
 *///?}
 //? if <26.1 {
@@ -157,7 +159,7 @@ object Export {
 		screenWidth = mc.window.width
 		screenHeight = mc.window.height
 		val nv12 = if (settings.colorFormat == ColorFormat.YUV420) {
-			Nv12Converter.create(settings.width, settings.height, mc.gameRenderer.mainRenderTarget().colorTexture!!)
+			Nv12Converter.create(settings.width, settings.height, mainColorTexture())
 		} else {
 			null
 		}
@@ -205,7 +207,7 @@ object Export {
 			window.height = session.settings.height
 			mc.resizeGui()
 		}
-		val target = mc.gameRenderer.mainRenderTarget().colorTexture!!
+		val target = mainColorTexture()
 		if (target.getWidth(0) != session.settings.width || target.getHeight(0) != session.settings.height) {
 			resizeRenderTargets(session.settings.width, session.settings.height)
 		}
@@ -373,6 +375,9 @@ object Export {
 		}
 	}
 
+	private fun mainColorTexture(): GpuTexture =
+		checkNotNull(Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture) { "The main render target has no color texture" }
+
 	private fun freeHeap(): Long = Runtime.getRuntime().let { it.maxMemory() - it.totalMemory() + it.freeMemory() }
 
 	private fun heapNeeded(settings: ExportSettings): Long = settings.width.toLong() * settings.height * 4 * 2 + HEAP_HEADROOM
@@ -513,7 +518,7 @@ object Export {
 
 		val slot = session.idle.removeFirst()
 		val encoder = RenderSystem.getDevice().createCommandEncoder()
-		val texture = Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture!!
+		val texture = mainColorTexture()
 		if (session.nv12 != null) {
 			session.nv12.convert(texture, slot.buffer)
 		} else {
@@ -535,16 +540,17 @@ object Export {
 		while (true) {
 			val slot = session.inFlight.firstOrNull() ?: return
 			val start = System.nanoTime()
-			val fence = slot.fence!!
+			val fence = checkNotNull(slot.fence) { "A slot in flight has no fence" }
 			if (!fence.awaitCompletion(if (waits-- > 0) FENCE_NO_TIMEOUT else 0L)) return
 			val view = slot.buffer.map(true, false)
 			slot.view = view
-			slot.data = view.data()
+			val data = view.data()
+			slot.data = data
 			fence.close()
 			slot.fence = null
 			session.inFlight.removeFirst()
 			if (session.previewDue) {
-				slot.data!!.get(0, session.pixels, 0, session.frameBytes)
+				data.get(0, session.pixels, 0, session.frameBytes)
 				session.previewDue = false
 				session.previewFrame = true
 			}
@@ -557,7 +563,7 @@ object Export {
 	private fun reclaim(session: Session, wait: Boolean) {
 		var slot = if (wait) awaitWritten(session) else session.written.poll()
 		while (slot != null) {
-			slot.view!!.close()
+			slot.view?.close()
 			slot.view = null
 			slot.data = null
 			session.idle.addLast(slot)
@@ -578,7 +584,7 @@ object Export {
 			val chunk = ByteArray(WRITE_CHUNK)
 			repeat(session.renderFrames) {
 				val slot = session.queue.take()
-				val data = slot.data!!.duplicate().clear()
+				val data = checkNotNull(slot.data) { "A queued slot is not mapped" }.duplicate().clear()
 				while (data.hasRemaining()) {
 					val length = minOf(chunk.size, data.remaining())
 					data.get(chunk, 0, length)

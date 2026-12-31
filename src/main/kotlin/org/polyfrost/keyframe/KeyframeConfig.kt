@@ -207,6 +207,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 		).forEach { hideIf(it) { true } }
 	}
 
+	// OneConfig has no stable way to refresh an option
 	@OptIn(ExperimentalOneConfigUiApi::class)
 	private fun setOption(name: String, set: () -> Unit) {
 		set()
@@ -230,11 +231,12 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Transient
 	private var supportedEncoders = emptyList<VideoEncoder>()
 
+	// OneConfig has no stable way to refresh an option
 	@OptIn(ExperimentalOneConfigUiApi::class)
 	fun limitEncoders(supported: List<VideoEncoder>) {
 		supportedEncoders = supported
 		val property = getTree().getProp("encoder")
-		val labels = property.getMetadata<Array<String>>("options")!!
+		val labels = checkNotNull(property.getMetadata<Array<String>>("options")) { "The encoder option has no labels" }
 		property.addMetadata("optionValues", supported)
 		property.addMetadata("optionLabels", supported.map { labels[it.ordinal] })
 		if (encoder !in supported) encoder = supported.first()

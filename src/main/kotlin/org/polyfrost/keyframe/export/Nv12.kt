@@ -216,7 +216,7 @@ internal class Nv12Converter private constructor(
 
 		GL13.glActiveTexture(GL13.GL_TEXTURE0)
 		val boundTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
-		GL11.glBindTexture(GL11.GL_TEXTURE_2D, glTextureId(texture)!!)
+		GL11.glBindTexture(GL11.GL_TEXTURE_2D, checkNotNull(glTextureId(texture)) { "The frame is not an OpenGL texture" })
 		TOGGLES.forEach(GL11::glDisable)
 		GL11.glColorMask(true, true, true, true)
 		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, framebuffer)
@@ -225,7 +225,7 @@ internal class Nv12Converter private constructor(
 		GL30.glBindVertexArray(this.vertexArray)
 		GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3)
 
-		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, glBufferId(buffer)!!)
+		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, checkNotNull(glBufferId(buffer)) { "The readback buffer is not an OpenGL buffer" })
 		GL11.glPixelStorei(GL12.GL_PACK_ROW_LENGTH, 0)
 		GL11.glPixelStorei(GL12.GL_PACK_SKIP_ROWS, 0)
 		GL11.glPixelStorei(GL12.GL_PACK_SKIP_PIXELS, 0)
@@ -268,7 +268,7 @@ internal class Nv12Converter private constructor(
 
 		private fun ints(name: Int) = BufferUtils.createIntBuffer(16).also { GL11.glGetIntegerv(name, it) }
 
-		private fun source(name: String) = Nv12Converter::class.java.getResource("/assets/keyframe/shaders/$name")!!.readText()
+		private fun source(name: String) = checkNotNull(Nv12Converter::class.java.getResource("/assets/keyframe/shaders/$name")) { "The shader $name is missing" }.readText()
 
 		private fun compile(type: Int, name: String): Int? {
 			val shader = GL20.glCreateShader(type)

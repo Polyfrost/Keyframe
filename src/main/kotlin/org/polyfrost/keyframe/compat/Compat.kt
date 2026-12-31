@@ -38,6 +38,7 @@ import com.mojang.renderpearl.api.textures.GpuTextureView
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 //?} elif >=1.21.11 {
 /*import com.mojang.blaze3d.opengl.GlTexture
+import org.lwjgl.opengl.GL11
 *///?}
 import net.minecraft.client.Minecraft
 import java.nio.file.Path
@@ -271,7 +272,7 @@ internal fun GameRenderer.mainRenderTarget(): RenderTarget = Minecraft.getInstan
 	RenderSystem.getDevice().createCommandEncoder().mapBuffer(this, read, write)
 
 internal fun CommandEncoder.submit() {
-	if (Minecraft.getInstance().mainRenderTarget.colorTexture is GlTexture) org.lwjgl.opengl.GL11.glFlush()
+	if (Minecraft.getInstance().mainRenderTarget.colorTexture is GlTexture) GL11.glFlush()
 }
 *///?}
 
@@ -593,8 +594,12 @@ internal object RenderSystem.getDevice() {
 internal fun glBufferId(buffer: GpuBuffer): Int? = buffer.id
 *///?}
 
+// 1.8.9 has to check, newer versions always need OpenGL 3.2
+@Suppress("FunctionOnlyReturningConstant")
 internal fun supportsGl32() = true
 
+// only 1.8.9 can draw without framebuffers
+@Suppress("FunctionOnlyReturningConstant", "UnusedParameter")
 internal fun backBufferProblem(width: Int, height: Int): String? = null
 
 internal fun identifier(namespace: String, path: String): Identifier = Identifier.fromNamespaceAndPath(namespace, path)

@@ -1,3 +1,4 @@
+// OneConfig only offers its components through this API, and Compose has no stable FlowRow
 @file:OptIn(ExperimentalOneConfigUiApi::class, ExperimentalLayoutApi::class)
 
 package org.polyfrost.keyframe.editor
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -111,7 +113,8 @@ import org.polyfrost.keyframe.compat.hasControlDown
 import org.polyfrost.keyframe.compat.hasShiftDown
 *///?}
 //? if >=1.21.1 <1.21.11 {
-/*import org.polyfrost.keyframe.compat.scale
+/*import org.lwjgl.glfw.GLFW
+import org.polyfrost.keyframe.compat.scale
 *///?}
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
@@ -442,6 +445,8 @@ internal fun SmallHeading(text: String) {
 	Label(text, Modifier.padding(top = 12.dp, bottom = 6.dp), OneConfigTheme.current.textColorSecondary, 12.sp, FontWeight.Medium)
 }
 
+// onClick is last so that calls can pass it as a trailing lambda, like for every other button in the editor
+@Suppress("LambdaParameterEventTrailing")
 @Composable
 internal fun ActionButton(
 	label: String,
@@ -829,7 +834,7 @@ private suspend fun PointerInputScope.flyGestures(focus: FocusRequester) {
 }
 
 @Composable
-private fun FrameGuides(modifier: Modifier) {
+private fun FrameGuides(modifier: Modifier = Modifier) {
 	Canvas(modifier) {
 		val line = 1.dp.toPx()
 		val third = Color.White.copy(alpha = 0.4f)
@@ -905,7 +910,7 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 }
 
 @Composable
-internal fun ExportFooter() {
+internal fun ColumnScope.ExportFooter() {
 	val theme = OneConfigTheme.current
 	val problem = Editor.exportProblem
 	Crossfade(problem, Modifier.padding(vertical = PANEL_GAP), tween(FADE_MILLIS)) {
@@ -943,7 +948,7 @@ private fun Setting(id: String) {
 				value.toFloat(),
 				{ write(property, if (value is Int) it.roundToInt() else it) },
 				Modifier.focusArea(),
-				range = property[MetaKeys.MIN]!!.toFloat()..property[MetaKeys.MAX]!!.toFloat(),
+				range = checkNotNull(property[MetaKeys.MIN]) { "$id has no minimum" }.toFloat()..checkNotNull(property[MetaKeys.MAX]) { "$id has no maximum" }.toFloat(),
 				step = if (value is Int) 1f else 0.1f,
 				decimals = if (value is Int) 0 else 1,
 				unit = property[MetaKeys.UNIT],
@@ -1056,7 +1061,7 @@ internal fun Transport() {
 }
 
 @Composable
-internal fun EditTools() {
+internal fun RowScope.EditTools() {
 	BarGroup {
 		Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Split", "scissors", enabled = Editor.clips.isNotEmpty(), primary = Editor.blade) { Editor.cutAt(Editor.playhead) }
@@ -1085,7 +1090,7 @@ internal fun EditTools() {
 }
 
 @Composable
-internal fun ViewTools() {
+internal fun RowScope.ViewTools() {
 	AnimatedVisibility(Editor.hasMenuTime, enter = fadeIn(tween(FADE_MILLIS)), exit = fadeOut(tween(FADE_MILLIS))) {
 		Tooltip({ Label("Remove every moment a menu was open (shown in blue)", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Cut out menus", "eye-off") { Editor.removeMenus() }

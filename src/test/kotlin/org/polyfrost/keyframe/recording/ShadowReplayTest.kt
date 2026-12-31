@@ -13,6 +13,7 @@ class ShadowReplayTest {
 	private val dir = createTempDirectory("keyframe-clip-test")
 
 	@AfterTest
+	// kotlin.io.path has no stable recursive delete
 	@OptIn(ExperimentalPathApi::class)
 	fun cleanUp() {
 		dir.deleteRecursively()

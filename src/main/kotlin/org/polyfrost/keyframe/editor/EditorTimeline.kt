@@ -1,3 +1,4 @@
+// OneConfig only offers its components through this API, and Compose has no stable way to read mouse buttons
 @file:OptIn(ExperimentalOneConfigUiApi::class, ExperimentalComposeUiApi::class)
 
 package org.polyfrost.keyframe.editor
@@ -11,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -462,7 +464,7 @@ private fun rulerStep(layout: Layout, density: Float): Int {
 }
 
 @Composable
-private fun RulerLabels(layout: Layout, viewportPx: Float) {
+private fun BoxScope.RulerLabels(layout: Layout, viewportPx: Float) {
 	val density = LocalDensity.current.density
 	val step = rulerStep(layout, density)
 	val stepPx = step * TICKS_PER_SECOND * layout.pixelsPerTick

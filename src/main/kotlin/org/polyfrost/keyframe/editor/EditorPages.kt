@@ -1,3 +1,4 @@
+// OneConfig only offers its components through this API
 @file:OptIn(ExperimentalOneConfigUiApi::class)
 
 package org.polyfrost.keyframe.editor

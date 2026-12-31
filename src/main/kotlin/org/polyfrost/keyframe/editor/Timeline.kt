@@ -35,6 +35,8 @@ data class TimelineClip(
 
 	val shownCamera: List<CameraKey> get() = camera.filter { it.tick in start..end }
 
+	// Gson leaves values that an older project file lacks null, whatever their type says
+	@Suppress("UselessCallOnNotNull")
 	internal fun normalized(): TimelineClip = copy(
 		speed = if (speed in SPEEDS) speed else 1f,
 		volumes = volumes ?: emptyMap(),
@@ -87,6 +89,8 @@ data class TimelineTitle(
 }
 
 data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList(), val range: Clip? = null) {
+	// Gson leaves values that an older project file lacks null, whatever their type says
+	@Suppress("UselessCallOnNotNull")
 	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() }, range)
 }
 
@@ -103,8 +107,8 @@ internal fun cropped(project: Project): Project {
 	val range = exportRange(project)
 	if (clips.isEmpty() || range == Clip(0, totalTicks(clips))) return project
 	val starts = starts(clips)
-	val first = locate(clips, range.start)!!.index
-	val last = locate(clips, range.end - 1)!!.index
+	val (first) = locate(clips, range.start) ?: return project
+	val (last) = locate(clips, range.end - 1) ?: return project
 	val kept = (first..last).map { i ->
 		val clip = clips[i]
 		val from = if (i == first) range.start - starts[i] else 0

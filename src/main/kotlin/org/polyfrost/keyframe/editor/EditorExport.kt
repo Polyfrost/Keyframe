@@ -177,6 +177,7 @@ object EditorExport {
 		false
 	}
 
+	// kotlin.io.path has no stable recursive delete
 	@OptIn(ExperimentalPathApi::class)
 	private fun clean(job: Job) {
 		try {

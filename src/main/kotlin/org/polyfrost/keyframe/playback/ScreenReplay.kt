@@ -142,6 +142,8 @@ import java.io.EOFException
 import java.io.IOException
 import java.lang.reflect.Modifier
 import java.nio.ByteBuffer
+//? if 1.8.9
+//import kotlin.math.ceil
 import kotlin.math.floor
 
 private const val CURSOR_PAYLOAD_LEN = 17
@@ -162,7 +164,7 @@ class CursorSample(override val time: Double, val x: Float, val y: Float, val gu
 	//? if >=1.21.1 {
 	val mouseY: Int get() = floor(y).toInt()
 	//?} else
-	//val mouseY: Int get() = kotlin.math.ceil(y).toInt()
+	//val mouseY: Int get() = ceil(y).toInt()
 }
 
 internal fun encodeCursor(partial: Float, x: Float, y: Float, guiScale: Int, buttons: Int = 0): ByteArray =
@@ -662,6 +664,8 @@ object ScreenReplay : ScreenReplayCore() {
 	//? if >=26.4 {
 	private fun selectedTrade(screen: MerchantScreen) = screen.selectedOfferIndex
 
+	// the trade list is a normal scroll area here, which is recorded with the others
+	@Suppress("FunctionOnlyReturningConstant", "UnusedParameter")
 	private fun tradeScroll(screen: MerchantScreen) = 0
 
 	private fun applyTrade(screen: MerchantScreen, state: ScreenState) {

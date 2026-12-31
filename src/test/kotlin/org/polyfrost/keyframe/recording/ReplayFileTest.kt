@@ -30,6 +30,7 @@ class ReplayFileTest {
 	private val dir = createTempDirectory("keyframe-test")
 
 	@AfterTest
+	// kotlin.io.path has no stable recursive delete
 	@OptIn(ExperimentalPathApi::class)
 	fun cleanUp() {
 		dir.deleteRecursively()

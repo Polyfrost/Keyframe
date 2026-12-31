@@ -623,7 +623,7 @@ object Keyframe : KeyframeCore() {
 				val age = input.readInt()
 				val id = input.readInt()
 				val json = String(input.readNBytes(input.readInt()), Charsets.UTF_8)
-				runCatching { Component.Serializer.fromJson(json) }.getOrNull()?.let { messages.add(GuiMessage(gui.guiTicks - age, it, id)) }
+				runCatching { Component.Serializer.fromJson(json) }.getOrNull()?.let { message -> messages.add(GuiMessage(gui.guiTicks - age, message, id)) }
 			}
 		}
 		gui.chat.rescaleChat()

@@ -48,7 +48,8 @@ object PreviewTexture {
 	@JvmStatic
 	fun captureRecording() {
 		if (!Recorder.writing) return
-		Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture?.let(Thumbnails::offerRecording)
+		val source = Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture ?: return
+		Thumbnails.offerRecording(source)
 	}
 
 	@JvmStatic

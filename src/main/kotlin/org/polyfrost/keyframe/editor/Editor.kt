@@ -969,9 +969,9 @@ object Editor {
 			previewFile = null
 			if (Keyframe.active) Keyframe.stop(EditorScreen())
 		}
-		val keepFile = keepsFile(info)
+		val removedClip = info.clip?.takeIf { keepsFile(info) }
 		try {
-			if (keepFile) removeClip(info.path, info.clip!!) else {
+			if (removedClip != null) removeClip(info.path, removedClip) else {
 				Files.deleteIfExists(info.path)
 				Files.deleteIfExists(thumbnailFile(info.path))
 			}
@@ -984,7 +984,7 @@ object Editor {
 		names.remove(info.key)
 		names.remove(takeKey(info))
 		starred -= info.key
-		if (keepFile) return
+		if (removedClip != null) return
 		scans.remove(info.path)
 		stamps.remove(info.path)
 		Thumbnails.forget(info.path)

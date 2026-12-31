@@ -22,7 +22,8 @@ import net.minecraft.network.PacketDecoder
 import net.minecraft.network.ProtocolInfo
 import net.minecraft.network.codec.StreamCodec
 //?} else {
-/*import net.minecraft.client.world.chunk.ClientChunkCache
+/*import net.minecraft.ChatFormatting
+import net.minecraft.client.world.chunk.ClientChunkCache
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.client.gui.BossBar
 import net.minecraft.world.entity.LivingEntity
@@ -60,8 +61,12 @@ import net.minecraft.world.entity.Leashable
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.GameType
-//? if <1.21.11
-//import net.minecraft.world.entity.ExperienceOrb
+//? if <1.21.11 {
+/*import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket
+import net.minecraft.world.entity.ExperienceOrb
+import net.minecraft.world.phys.Vec3
+*///?}
 //?} else {
 /*import net.minecraft.network.packet.s2c.play.AttachEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.EntityAttributesS2CPacket
@@ -360,15 +365,15 @@ object WorldCapture {
 	}
 
 	//? if <1.21.11 {
-	/*private fun experienceOrb(orb: ExperienceOrb, base: net.minecraft.world.phys.Vec3): Packet<*> {
-		val buffer = net.minecraft.network.FriendlyByteBuf(Unpooled.buffer())
+	/*private fun experienceOrb(orb: ExperienceOrb, base: Vec3): Packet<*> {
+		val buffer = FriendlyByteBuf(Unpooled.buffer())
 		buffer.writeVarInt(orb.id)
 		buffer.writeDouble(base.x)
 		buffer.writeDouble(base.y)
 		buffer.writeDouble(base.z)
 		buffer.writeShort(orb.value)
 		return try {
-			net.minecraft.network.protocol.game.ClientboundAddExperienceOrbPacket.STREAM_CODEC.decode(buffer)
+			ClientboundAddExperienceOrbPacket.STREAM_CODEC.decode(buffer)
 		} finally {
 			buffer.release()
 		}
@@ -418,7 +423,7 @@ object WorldCapture {
 		}
 		for (slot in 0 until DISPLAY_SLOTS) scoreboard.getDisplayObjective(slot)?.let { add(ScoreboardDisplayS2CPacket(slot, it)) }
 		for (team in scoreboard.teams) {
-			if (team.color == null) team.color = net.minecraft.ChatFormatting.RESET
+			if (team.color == null) team.color = ChatFormatting.RESET
 			add(TeamS2CPacket(team, 0))
 		}
 

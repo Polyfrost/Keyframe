@@ -1,3 +1,4 @@
+// PolyDesign has no stable shortcut display
 @file:OptIn(ExperimentalDesignUiApi::class)
 
 package org.polyfrost.keyframe.editor

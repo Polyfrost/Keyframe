@@ -392,7 +392,7 @@ object WorldCapture {
 	@JvmStatic
 	fun forget(chunks: ClientChunkCache, x: Int, z: Int) {
 		val storage = chunks.storage
-		storage.chunks.get(storage.getIndex(x, z))?.`keyframe$setCapture`(null)
+		storage.chunks.get(storage.getIndex(x, z))?.takeIf { it.pos.x == x && it.pos.z == z }?.`keyframe$setCapture`(null)
 	}
 
 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)
@@ -541,14 +541,15 @@ object WorldCapture {
 		val unchanged = HashMap<Long, SavedChunk>()
 		val changed = HashMap<Long, RawChunk<T>>()
 		for (chunk in loadedChunks()) {
-			val saved = if (changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
+			val inView = inView(chunk)
+			val saved = if (!inView || changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
 			if (saved != null) {
 				unchanged[key(chunk)] = saved
 				continue
 			}
 			val capture = ChunkCapture()
 			changed[key(chunk)] = RawChunk(capture, packet(chunk))
-			chunk.`keyframe$setCapture`(capture.takeIf { inView(chunk) })
+			chunk.`keyframe$setCapture`(capture.takeIf { inView })
 			//? if >=1.21.11 {
 			chunk.tryMarkSaved()
 			//?} else if >1.8.9 {

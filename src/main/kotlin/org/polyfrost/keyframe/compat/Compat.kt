@@ -812,6 +812,8 @@ internal fun LevelRenderer.hasRenderedAllSections(): Boolean {
 	val dispatcher = renderer.chunkRenderDispatcher
 	return renderer.dirtyChunks.isEmpty() &&
 		dispatcher.pendingTasks.isEmpty() &&
+		// a worker holds a buffer from the start of a build until its upload is done
+		dispatcher.availableBuffers.remainingCapacity() == 0 &&
 		dispatcher.pendingUploads.isEmpty()
 }
 

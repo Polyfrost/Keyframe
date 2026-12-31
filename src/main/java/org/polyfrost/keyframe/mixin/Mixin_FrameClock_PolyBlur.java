@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(targets = "org.polyfrost.polyblur.client.blur.FrameClock", remap = false)
 abstract class Mixin_FrameClock_PolyBlur {
 	@Inject(method = "tick", at = @At("HEAD"), cancellable = true, require = 0)
-	private static void keyframe$holdWhileWaiting(CallbackInfo ci) {
-		if (Export.discardsFrame()) ci.cancel();
+	private static void keyframe$tickOncePerFrame(CallbackInfo ci) {
+		if (Export.repeatsFrame()) ci.cancel();
 	}
 
 	@ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target = "Ljava/lang/System;nanoTime()J"), require = 0)

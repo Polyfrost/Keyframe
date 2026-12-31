@@ -295,7 +295,16 @@ object Export {
 	@JvmStatic
 	fun discardsFrame(): Boolean {
 		val session = session ?: return false
-		return session.armed && session.frame >= 0 && !session.readyBefore && System.nanoTime() - session.lastReady < READINESS_TIMEOUT
+		if (!session.armed || session.frame < 0 || System.nanoTime() - session.lastReady >= READINESS_TIMEOUT) return false
+		// drawing the level can queue chunks, and the capture has to follow this answer even if they finish right after it
+		if (session.readyBefore) session.readyBefore = ready()
+		return !session.readyBefore
+	}
+
+	@JvmStatic
+	fun repeatsFrame(): Boolean {
+		val session = session?.takeIf { it.armed } ?: return false
+		return (session.clockFrame == session.frame).also { session.clockFrame = session.frame }
 	}
 
 	@JvmStatic
@@ -777,6 +786,7 @@ object Export {
 		var armed = false
 		var ticking = false
 		var readyBefore = false
+		var clockFrame = Int.MIN_VALUE
 		var lastReady = 0L
 		var warned = false
 		var fadeIn = 0.0

@@ -7,12 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Zooming now shows in replays and exports on 1.8.9. Recordings made before this update do not contain the zoom.
-- Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
-- A server's resource pack no longer stays on after you close a replay of that server.
-
 ### Added
 
 - "Save highlights automatically" option for Shadow Replay. It saves clips of the highlight kinds you have turned on without asking first.
@@ -27,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Zooming now shows in replays and exports on 1.8.9. Recordings made before this update do not contain the zoom.
+- Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
+- A server's resource pack no longer stays on after you close a replay of that server.
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.

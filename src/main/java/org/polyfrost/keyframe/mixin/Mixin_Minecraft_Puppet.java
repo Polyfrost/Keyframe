@@ -15,20 +15,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Minecraft.class)
 abstract class Mixin_Minecraft_Puppet {
-	@Inject(method = "tick", at = @At("TAIL"))
-	private void keyframe$writeSnapshot(CallbackInfo ci) {
-		Recorder.INSTANCE.writeSnapshot();
-	}
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void keyframe$writeSnapshot(CallbackInfo ci) {
+        Recorder.INSTANCE.writeSnapshot();
+    }
 
-	@WrapOperation(
-		method = "runTick",
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;pause:Z", opcode = Opcodes.PUTFIELD)
-	)
-	private void keyframe$holdPause(Minecraft minecraft, boolean pause, Operation<Void> original) {
-		boolean was = minecraft.isPaused();
-		boolean now = pause || Puppet.INSTANCE.getPaused();
-		original.call(minecraft, now);
-		if (was && !now && Keyframe.INSTANCE.getActive()) minecraft.getSoundManager().resume();
-	}
+    @WrapOperation(
+            method = "runTick",
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;pause:Z", opcode = Opcodes.PUTFIELD)
+    )
+    private void keyframe$holdPause(Minecraft minecraft, boolean pause, Operation<Void> original) {
+        boolean was = minecraft.isPaused();
+        boolean now = pause || Puppet.INSTANCE.getPaused();
+        original.call(minecraft, now);
+        if (was && !now && Keyframe.INSTANCE.getActive()) minecraft.getSoundManager().resume();
+    }
 }
 //?}

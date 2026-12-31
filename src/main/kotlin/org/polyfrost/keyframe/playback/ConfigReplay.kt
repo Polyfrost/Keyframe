@@ -21,74 +21,74 @@ private const val PREFIX = ""
 internal class ConfigChange(val tick: Int, val tree: String, val before: String, val after: String)
 
 internal fun encodeConfigChange(tree: String, before: String, after: String): ByteArray {
-	val bytes = ByteArrayOutputStream()
-	DataOutputStream(bytes).run {
-		writeText(tree)
-		writeText(before)
-		writeText(after)
-	}
-	return bytes.toByteArray()
+    val bytes = ByteArrayOutputStream()
+    DataOutputStream(bytes).run {
+        writeText(tree)
+        writeText(before)
+        writeText(after)
+    }
+    return bytes.toByteArray()
 }
 
 internal fun decodeConfigChange(record: ReplayRecord): ConfigChange? = try {
-	DataInputStream(ByteArrayInputStream(record.payload)).run { ConfigChange(record.tick, readText(), readText(), readText()) }
+    DataInputStream(ByteArrayInputStream(record.payload)).run { ConfigChange(record.tick, readText(), readText(), readText()) }
 } catch (_: IOException) {
-	null
+    null
 }
 
 private fun Tree.holds(node: Node): Boolean {
-	var found = false
-	onAll { _, child -> if (!found && (child === node || (child is Tree && child.holds(node)))) found = true }
-	return found
+    var found = false
+    onAll { _, child -> if (!found && (child === node || (child is Tree && child.holds(node)))) found = true }
+    return found
 }
 
 internal fun walkConfigChanges(changes: List<ConfigChange>, applied: Int, tick: Int, apply: (tree: String, code: String) -> Unit): Int {
-	var at = applied
-	while (at < changes.size && changes[at].tick <= tick) changes[at++].let { apply(it.tree, it.after) }
-	while (at > 0 && changes[at - 1].tick > tick) changes[--at].let { apply(it.tree, it.before) }
-	return at
+    var at = applied
+    while (at < changes.size && changes[at].tick <= tick) changes[at++].let { apply(it.tree, it.after) }
+    while (at > 0 && changes[at - 1].tick > tick) changes[--at].let { apply(it.tree, it.before) }
+    return at
 }
 
 private fun tree(id: String): Tree? = ConfigManager.active().trees().firstOrNull { it.id == id }
 
 object ConfigReplay {
-	private var changes = emptyList<ConfigChange>()
-	private var live = emptyMap<String, String>()
-	private var applied = 0
+    private var changes = emptyList<ConfigChange>()
+    private var live = emptyMap<String, String>()
+    private var applied = 0
 
-	@JvmStatic
-	fun record(property: Property<*>, set: BooleanSupplier): Boolean {
-		if (ScreenReplay.clicking) return true
-		if (!Recorder.writing) return set.asBoolean
-		val tree = ConfigManager.active().trees().firstOrNull { it.holds(property) }
-		val id = tree?.id ?: return set.asBoolean
-		val only: (Property<*>) -> Boolean = { it === property }
-		val before = tree.toShareCode(PREFIX, only)
-		val cancelled = set.asBoolean
-		val after = tree.toShareCode(PREFIX, only)
-		if (before != after) Recorder.writeConfigChange(encodeConfigChange(id, before, after))
-		return cancelled
-	}
+    @JvmStatic
+    fun record(property: Property<*>, set: BooleanSupplier): Boolean {
+        if (ScreenReplay.clicking) return true
+        if (!Recorder.writing) return set.asBoolean
+        val tree = ConfigManager.active().trees().firstOrNull { it.holds(property) }
+        val id = tree?.id ?: return set.asBoolean
+        val only: (Property<*>) -> Boolean = { it === property }
+        val before = tree.toShareCode(PREFIX, only)
+        val cancelled = set.asBoolean
+        val after = tree.toShareCode(PREFIX, only)
+        if (before != after) Recorder.writeConfigChange(encodeConfigChange(id, before, after))
+        return cancelled
+    }
 
-	internal fun begin(setup: List<ReplayRecord>) {
-		changes = setup.filter { it.type == ReplayFile.CONFIG_CHANGE }.mapNotNull(::decodeConfigChange)
-		live = changes.map { it.tree }.distinct().mapNotNull { id -> tree(id)?.let { id to it.toShareCode(PREFIX) } }.toMap()
-		applied = changes.size
-		at(Int.MIN_VALUE)
-	}
+    internal fun begin(setup: List<ReplayRecord>) {
+        changes = setup.filter { it.type == ReplayFile.CONFIG_CHANGE }.mapNotNull(::decodeConfigChange)
+        live = changes.map { it.tree }.distinct().mapNotNull { id -> tree(id)?.let { id to it.toShareCode(PREFIX) } }.toMap()
+        applied = changes.size
+        at(Int.MIN_VALUE)
+    }
 
-	fun at(tick: Int) {
-		applied = walkConfigChanges(changes, applied, tick, ::apply)
-	}
+    fun at(tick: Int) {
+        applied = walkConfigChanges(changes, applied, tick, ::apply)
+    }
 
-	fun end() {
-		live.forEach(::apply)
-		changes = emptyList()
-		live = emptyMap()
-		applied = 0
-	}
+    fun end() {
+        live.forEach(::apply)
+        changes = emptyList()
+        live = emptyMap()
+        applied = 0
+    }
 
-	private fun apply(id: String, code: String) {
-		tree(id)?.applyShareCode(code, PREFIX)
-	}
+    private fun apply(id: String, code: String) {
+        tree(id)?.applyShareCode(code, PREFIX)
+    }
 }

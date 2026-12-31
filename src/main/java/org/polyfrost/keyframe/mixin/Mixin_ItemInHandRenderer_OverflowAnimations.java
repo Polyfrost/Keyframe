@@ -13,17 +13,17 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(value = ItemInHandRenderer.class, priority = 1500)
 abstract class Mixin_ItemInHandRenderer_OverflowAnimations {
-	@TargetHandler(
-		mixin = "org.polyfrost.overflowanimations.mixins.legacy.firstperson.MixinItemInHandRenderer_Swing",
-		name = "overflowanimations$itemUsageVisualInGUI"
-	)
-	@ModifyExpressionValue(
-		method = "@MixinSquared:Handler",
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"),
-		require = 0
-	)
-	private @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
-		return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
-	}
+    @TargetHandler(
+        mixin = "org.polyfrost.overflowanimations.mixins.legacy.firstperson.MixinItemInHandRenderer_Swing",
+        name = "overflowanimations$itemUsageVisualInGUI"
+    )
+    @ModifyExpressionValue(
+        method = "@MixinSquared:Handler",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;screen:Lnet/minecraft/client/gui/screens/Screen;"),
+        require = 0
+    )
+    private @Nullable Screen keyframe$recordedScreen(@Nullable Screen screen) {
+        return Keyframe.INSTANCE.getPreviewing() ? ScreenReplay.INSTANCE.getPreviewed() : screen;
+    }
 }
 *///?}

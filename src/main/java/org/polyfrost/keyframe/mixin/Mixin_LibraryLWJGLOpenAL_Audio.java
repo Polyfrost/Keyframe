@@ -10,18 +10,18 @@ import paulscode.sound.libraries.LibraryLWJGLOpenAL;
 
 @Mixin(value = LibraryLWJGLOpenAL.class, remap = false)
 abstract class Mixin_LibraryLWJGLOpenAL_Audio {
-	@WrapOperation(method = "init", at = @At(value = "INVOKE", target = "Lorg/lwjgl/openal/AL;create()V"))
-	private void keyframe$openLoopback(Operation<Void> original) {
-		if (AudioCapture.getArmed()) {
-			AudioCapture.open();
-		} else {
-			original.call();
-		}
-	}
+    @WrapOperation(method = "init", at = @At(value = "INVOKE", target = "Lorg/lwjgl/openal/AL;create()V"))
+    private void keyframe$openLoopback(Operation<Void> original) {
+        if (AudioCapture.getArmed()) {
+            AudioCapture.open();
+        } else {
+            original.call();
+        }
+    }
 
-	@WrapOperation(method = "cleanup", at = @At(value = "INVOKE", target = "Lorg/lwjgl/openal/AL;destroy()V"))
-	private void keyframe$closeLoopback(Operation<Void> original) {
-		if (!AudioCapture.close()) original.call();
-	}
+    @WrapOperation(method = "cleanup", at = @At(value = "INVOKE", target = "Lorg/lwjgl/openal/AL;destroy()V"))
+    private void keyframe$closeLoopback(Operation<Void> original) {
+        if (!AudioCapture.close()) original.call();
+    }
 }
 *///?}

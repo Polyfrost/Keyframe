@@ -14,14 +14,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "io.github.moehreag.soundfix.b3d_audio.Library", remap = false)
 abstract class Mixin_SoundFixLibrary_Audio {
-	@Inject(method = "openDeviceOrFallback", at = @At("HEAD"), cancellable = true)
-	private static void keyframe$openLoopback(String preferredDevice, String systemDefault, CallbackInfoReturnable<Long> cir) {
-		if (AudioCapture.getArmed()) cir.setReturnValue(AudioCapture.openSoundFix());
-	}
+    @Inject(method = "openDeviceOrFallback", at = @At("HEAD"), cancellable = true)
+    private static void keyframe$openLoopback(String preferredDevice, String systemDefault, CallbackInfoReturnable<Long> cir) {
+        if (AudioCapture.getArmed()) cir.setReturnValue(AudioCapture.openSoundFix());
+    }
 
-	@ModifyReturnValue(method = "createAttributes", at = @At("RETURN"))
-	private IntBuffer keyframe$loopbackFormat(IntBuffer attributes, MemoryStack stack) {
-		return AudioCapture.getArmed() ? AudioCapture.attributes(stack, attributes) : attributes;
-	}
+    @ModifyReturnValue(method = "createAttributes", at = @At("RETURN"))
+    private IntBuffer keyframe$loopbackFormat(IntBuffer attributes, MemoryStack stack) {
+        return AudioCapture.getArmed() ? AudioCapture.attributes(stack, attributes) : attributes;
+    }
 }
 *///?}

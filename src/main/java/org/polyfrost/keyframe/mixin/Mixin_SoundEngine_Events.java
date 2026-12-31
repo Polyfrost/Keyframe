@@ -20,41 +20,41 @@ import paulscode.sound.SoundSystem;
 
 @Mixin(SoundEngine.class)
 abstract class Mixin_SoundEngine_Events {
-	@Inject(method = "tick", at = @At("TAIL"))
-	private void keyframe$drainLoopback(CallbackInfo ci) {
-		AudioCapture.tick();
-	}
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void keyframe$drainLoopback(CallbackInfo ci) {
+        AudioCapture.tick();
+    }
 
-	@ModifyExpressionValue(
-		method = "play",
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/sounds/SoundEngine;started:Z", opcode = Opcodes.GETFIELD)
-	)
-	private boolean keyframe$muteDoubledUi(boolean started, SoundInstance instance) {
-		return started && !LocalEvents.mutes(instance);
-	}
+    @ModifyExpressionValue(
+        method = "play",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/sounds/SoundEngine;started:Z", opcode = Opcodes.GETFIELD)
+    )
+    private boolean keyframe$muteDoubledUi(boolean started, SoundInstance instance) {
+        return started && !LocalEvents.mutes(instance);
+    }
 
-	@WrapOperation(
-		method = "update",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine$System;setListenerPosition(FFF)V")
-	)
-	private void keyframe$hearAtFreeCamera(@Coerce SoundSystem system, float x, float y, float z, Operation<Void> original) {
-		CameraPose pose = FreeCamera.INSTANCE.getCurrent();
-		if (pose == null) original.call(system, x, y, z);
-		else original.call(system, (float) pose.getX(), (float) pose.getY(), (float) pose.getZ());
-	}
+    @WrapOperation(
+        method = "update",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine$System;setListenerPosition(FFF)V")
+    )
+    private void keyframe$hearAtFreeCamera(@Coerce SoundSystem system, float x, float y, float z, Operation<Void> original) {
+        CameraPose pose = FreeCamera.INSTANCE.getCurrent();
+        if (pose == null) original.call(system, x, y, z);
+        else original.call(system, (float) pose.getX(), (float) pose.getY(), (float) pose.getZ());
+    }
 
-	@WrapOperation(
-		method = "update",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine$System;setListenerOrientation(FFFFFF)V")
-	)
-	private void keyframe$faceFreeCamera(@Coerce SoundSystem system, float lookX, float lookY, float lookZ, float upX, float upY, float upZ, Operation<Void> original) {
-		CameraPose pose = FreeCamera.INSTANCE.getCurrent();
-		if (pose == null) {
-			original.call(system, lookX, lookY, lookZ, upX, upY, upZ);
-			return;
-		}
-		float[] facing = pose.listenerOrientation();
-		original.call(system, facing[0], facing[1], facing[2], facing[3], facing[4], facing[5]);
-	}
+    @WrapOperation(
+        method = "update",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine$System;setListenerOrientation(FFFFFF)V")
+    )
+    private void keyframe$faceFreeCamera(@Coerce SoundSystem system, float lookX, float lookY, float lookZ, float upX, float upY, float upZ, Operation<Void> original) {
+        CameraPose pose = FreeCamera.INSTANCE.getCurrent();
+        if (pose == null) {
+            original.call(system, lookX, lookY, lookZ, upX, upY, upZ);
+            return;
+        }
+        float[] facing = pose.listenerOrientation();
+        original.call(system, facing[0], facing[1], facing[2], facing[3], facing[4], facing[5]);
+    }
 }
 *///?}

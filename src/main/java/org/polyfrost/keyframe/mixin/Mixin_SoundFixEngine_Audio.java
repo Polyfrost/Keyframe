@@ -12,14 +12,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "io.github.moehreag.soundfix.sounds.SoundEngine", remap = false)
 abstract class Mixin_SoundFixEngine_Audio {
-	@Inject(method = "tick", at = @At("TAIL"))
-	private void keyframe$drainLoopback(boolean paused, CallbackInfo ci) {
-		AudioCapture.tick();
-	}
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void keyframe$drainLoopback(boolean paused, CallbackInfo ci) {
+        AudioCapture.tick();
+    }
 
-	@ModifyReturnValue(method = "shouldChangeDevice", at = @At("RETURN"))
-	private boolean keyframe$holdLoopback(boolean change) {
-		return change && !AudioCapture.getArmed();
-	}
+    @ModifyReturnValue(method = "shouldChangeDevice", at = @At("RETURN"))
+    private boolean keyframe$holdLoopback(boolean change) {
+        return change && !AudioCapture.getArmed();
+    }
 }
 *///?}

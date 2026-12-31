@@ -16,20 +16,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Level.class)
 abstract class Mixin_World_Events {
-	@Inject(method = "doEvent(Lnet/minecraft/world/entity/player/Player;ILnet/minecraft/core/BlockPos;I)V", at = @At("HEAD"))
-	private void keyframe$recordLevelEvent(Player source, int type, BlockPos pos, int data, CallbackInfo ci) {
-		if (source != null && source.equals(Minecraft.getInstance().player)) LocalEvents.levelEvent(type, pos, data);
-	}
+    @Inject(method = "doEvent(Lnet/minecraft/world/entity/player/Player;ILnet/minecraft/core/BlockPos;I)V", at = @At("HEAD"))
+    private void keyframe$recordLevelEvent(Player source, int type, BlockPos pos, int data, CallbackInfo ci) {
+        if (source != null && source.equals(Minecraft.getInstance().player)) LocalEvents.levelEvent(type, pos, data);
+    }
 
-	@Inject(method = "updateBlockMiningProgress", at = @At("HEAD"))
-	private void keyframe$recordDestroyProgress(int breaker, BlockPos pos, int progress, CallbackInfo ci) {
-		Player player = Minecraft.getInstance().player;
-		if (player != null && breaker == player.getId()) LocalEvents.destroyProgress(pos, progress);
-	}
+    @Inject(method = "updateBlockMiningProgress", at = @At("HEAD"))
+    private void keyframe$recordDestroyProgress(int breaker, BlockPos pos, int progress, CallbackInfo ci) {
+        Player player = Minecraft.getInstance().player;
+        if (player != null && breaker == player.getId()) LocalEvents.destroyProgress(pos, progress);
+    }
 
-	@Inject(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z", at = @At("RETURN"))
-	private void keyframe$recordLocalBlock(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<Boolean> cir) {
-		if (cir.getReturnValueZ() && (Object) this instanceof ClientLevel) LocalEvents.localBlock(pos, state, flags);
-	}
+    @Inject(method = "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z", at = @At("RETURN"))
+    private void keyframe$recordLocalBlock(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() && (Object) this instanceof ClientLevel) LocalEvents.localBlock(pos, state, flags);
+    }
 }
 *///?}

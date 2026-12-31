@@ -19,8 +19,8 @@ stonecutter parameters {
         }
         string(current.parsed < "1.21.11" && current.parsed >= "1.21.1") {
             replace("net.minecraft.util.Util", "net.minecraft.Util")
-            replace("InputConstants.MOD_SUPER", "org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER")
-            replace("InputConstants.MOD_SHIFT", "org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT")
+            replace("InputConstants.MOD_SUPER", "GLFW.GLFW_MOD_SUPER")
+            replace("InputConstants.MOD_SHIFT", "GLFW.GLFW_MOD_SHIFT")
         }
         string(current.parsed < "1.21.11") {
             replace("getDeltaTracker()", "getTimer()")

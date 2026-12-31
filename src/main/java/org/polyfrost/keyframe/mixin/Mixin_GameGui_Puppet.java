@@ -18,36 +18,36 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 abstract class Mixin_GameGui_Puppet {
-	@Shadow
-	private long lastHealthAnimationTime;
+    @Shadow
+    private long lastHealthAnimationTime;
 
-	@ModifyExpressionValue(
-		method = "renderStatusBars",
-		at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;ticks:I", opcode = Opcodes.GETFIELD)
-	)
-	private int keyframe$recordedGuiTicks(int ticks) {
-		return Puppet.INSTANCE.guiTicks(ticks);
-	}
+    @ModifyExpressionValue(
+        method = "renderStatusBars",
+        at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;ticks:I", opcode = Opcodes.GETFIELD)
+    )
+    private int keyframe$recordedGuiTicks(int ticks) {
+        return Puppet.INSTANCE.guiTicks(ticks);
+    }
 
-	@Inject(method = "resetPlayerTabOverlay", at = @At("TAIL"))
-	private void keyframe$forgetHealthBlink(CallbackInfo ci) {
-		this.lastHealthAnimationTime = 0L;
-	}
+    @Inject(method = "resetPlayerTabOverlay", at = @At("TAIL"))
+    private void keyframe$forgetHealthBlink(CallbackInfo ci) {
+        this.lastHealthAnimationTime = 0L;
+    }
 
-	@ModifyExpressionValue(
-		method = "extractRenderState",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z")
-	)
-	private boolean keyframe$replayTabList(boolean down) {
-		return ScreenReplay.INSTANCE.tabListDown(down);
-	}
+    @ModifyExpressionValue(
+        method = "extractRenderState",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;isDown()Z")
+    )
+    private boolean keyframe$replayTabList(boolean down) {
+        return ScreenReplay.INSTANCE.tabListDown(down);
+    }
 
-	@WrapWithCondition(
-		method = "extractRenderState",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/DebugScreenOverlay;render(Lnet/minecraft/client/render/Window;)V")
-	)
-	private boolean keyframe$extractDebugOverlay(DebugScreenOverlay overlay, Window window) {
-		return Export.renderHud();
-	}
+    @WrapWithCondition(
+        method = "extractRenderState",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/DebugScreenOverlay;render(Lnet/minecraft/client/render/Window;)V")
+    )
+    private boolean keyframe$extractDebugOverlay(DebugScreenOverlay overlay, Window window) {
+        return Export.renderHud();
+    }
 }
 *///?}

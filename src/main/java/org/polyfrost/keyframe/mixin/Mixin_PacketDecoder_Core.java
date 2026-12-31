@@ -22,23 +22,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PacketDecoder.class)
 abstract class Mixin_PacketDecoder_Core {
-	@Shadow
-	@Final
-	//? if >1.8.9 {
-	private ProtocolInfo<?> protocolInfo;
-	//?} else
-	//private PacketFlow flow;
+    @Shadow
+    @Final
+    //? if >1.8.9 {
+    private ProtocolInfo<?> protocolInfo;
+    //?} else
+    //private PacketFlow flow;
 
-	@Inject(method = "decode", at = @At("HEAD"))
-	private void keyframe$tap(ChannelHandlerContext ctx, ByteBuf in, List<Object> out, CallbackInfo ci) {
-		//? if >1.8.9 {
-		if (((Object) this).equals(ctx.handler())) {
-			Recorder.INSTANCE.tap(protocolInfo, in);
-		}
-		//?} else {
-		/*if (this.flow == PacketFlow.CLIENTBOUND && ctx.channel().attr(Connection.PROTOCOL).get() == NetworkProtocol.PLAY) {
-			PacketTap.frame(in);
-		}
-		*///?}
-	}
+    @Inject(method = "decode", at = @At("HEAD"))
+    private void keyframe$tap(ChannelHandlerContext ctx, ByteBuf in, List<Object> out, CallbackInfo ci) {
+        //? if >1.8.9 {
+        if (((Object) this).equals(ctx.handler())) {
+            Recorder.INSTANCE.tap(protocolInfo, in);
+        }
+        //?} else {
+        /*if (this.flow == PacketFlow.CLIENTBOUND && ctx.channel().attr(Connection.PROTOCOL).get() == NetworkProtocol.PLAY) {
+            PacketTap.frame(in);
+        }
+        *///?}
+    }
 }

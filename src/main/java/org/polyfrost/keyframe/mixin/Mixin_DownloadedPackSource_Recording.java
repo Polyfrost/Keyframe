@@ -18,11 +18,11 @@ import java.util.UUID;
 
 @Mixin(DownloadedPackSource.class)
 abstract class Mixin_DownloadedPackSource_Recording {
-	@Inject(method = "loadRequestedPacks", at = @At("HEAD"))
-	private void keyframe$savePacks(List<PackReloadConfig.IdAndPath> packs, CallbackInfoReturnable<List<Pack>> cir) {
-		Map<UUID, Path> saved = new LinkedHashMap<>();
-		for (PackReloadConfig.IdAndPath pack : packs) saved.put(pack.id(), pack.path());
-		ServerPacks.record(saved);
-	}
+    @Inject(method = "loadRequestedPacks", at = @At("HEAD"))
+    private void keyframe$savePacks(List<PackReloadConfig.IdAndPath> packs, CallbackInfoReturnable<List<Pack>> cir) {
+        Map<UUID, Path> saved = new LinkedHashMap<>();
+        for (PackReloadConfig.IdAndPath pack : packs) saved.put(pack.id(), pack.path());
+        ServerPacks.record(saved);
+    }
 }
 //?}

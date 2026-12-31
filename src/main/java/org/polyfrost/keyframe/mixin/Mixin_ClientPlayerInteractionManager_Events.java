@@ -21,32 +21,32 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(MultiPlayerGameMode.class)
 abstract class Mixin_ClientPlayerInteractionManager_Events {
-	@Inject(method = "attackEntity", at = @At("HEAD"))
-	private void keyframe$onAttack(Player player, Entity target, CallbackInfo ci) {
-		Highlights.onAttack(target);
-	}
+    @Inject(method = "attackEntity", at = @At("HEAD"))
+    private void keyframe$onAttack(Player player, Entity target, CallbackInfo ci) {
+        Highlights.onAttack(target);
+    }
 
-	@Inject(method = "finishMiningBlock", at = @At("HEAD"))
-	private void keyframe$onBreak(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
-		Highlights.onBreak(pos);
-	}
+    @Inject(method = "finishMiningBlock", at = @At("HEAD"))
+    private void keyframe$onBreak(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
+        Highlights.onBreak(pos);
+    }
 
-	@WrapOperation(
-		method = "finishMiningBlock",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;doEvent(ILnet/minecraft/core/BlockPos;I)V")
-	)
-	private void keyframe$recordBreakEvent(Level world, int type, BlockPos pos, int data, Operation<Void> original) {
-		LocalEvents.levelEvent(type, pos, data);
-		original.call(world, type, pos, data);
-	}
+    @WrapOperation(
+        method = "finishMiningBlock",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;doEvent(ILnet/minecraft/core/BlockPos;I)V")
+    )
+    private void keyframe$recordBreakEvent(Level world, int type, BlockPos pos, int data, Operation<Void> original) {
+        LocalEvents.levelEvent(type, pos, data);
+        original.call(world, type, pos, data);
+    }
 
-	@WrapOperation(
-		method = "tickBlockMining",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundManager;play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V")
-	)
-	private void keyframe$recordMiningSound(SoundManager sounds, SoundInstance sound, Operation<Void> original) {
-		LocalEvents.sound(sound.getX(), sound.getY(), sound.getZ(), sound.getLocation().toString(), sound.getVolume(), sound.getPitch());
-		original.call(sounds, sound);
-	}
+    @WrapOperation(
+        method = "tickBlockMining",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundManager;play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V")
+    )
+    private void keyframe$recordMiningSound(SoundManager sounds, SoundInstance sound, Operation<Void> original) {
+        LocalEvents.sound(sound.getX(), sound.getY(), sound.getZ(), sound.getLocation().toString(), sound.getVolume(), sound.getPitch());
+        original.call(sounds, sound);
+    }
 }
 *///?}

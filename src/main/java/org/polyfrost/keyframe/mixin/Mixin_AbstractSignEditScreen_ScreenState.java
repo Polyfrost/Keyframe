@@ -13,12 +13,12 @@ import java.util.UUID;
 
 @Mixin(AbstractSignEditScreen.class)
 abstract class Mixin_AbstractSignEditScreen_ScreenState {
-	@WrapOperation(
-		method = "isValid",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/SignBlockEntity;playerIsTooFarAwayToEdit(Ljava/util/UUID;)Z")
-	)
-	private boolean keyframe$keepReplayedSign(SignBlockEntity sign, UUID player, Operation<Boolean> original) {
-		return !Keyframe.INSTANCE.getActive() && original.call(sign, player);
-	}
+    @WrapOperation(
+            method = "isValid",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/entity/SignBlockEntity;playerIsTooFarAwayToEdit(Ljava/util/UUID;)Z")
+    )
+    private boolean keyframe$keepReplayedSign(SignBlockEntity sign, UUID player, Operation<Boolean> original) {
+        return !Keyframe.INSTANCE.getActive() && original.call(sign, player);
+    }
 }
 //?}

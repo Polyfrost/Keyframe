@@ -11,10 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(DebugScreenOverlay.class)
 abstract class Mixin_DebugScreenOverlay_Export {
-	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true, order = 1100)
-	private void keyframe$gateOverlay(CallbackInfo ci) {
-		if (!Export.renderHud()) ci.cancel();
-	}
+    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true, order = 1100)
+    private void keyframe$gateOverlay(CallbackInfo ci) {
+        if (!Export.renderHud()) ci.cancel();
+    }
 }
 *///?}
 //?}

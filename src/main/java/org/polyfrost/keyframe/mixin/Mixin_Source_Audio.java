@@ -8,7 +8,7 @@ import paulscode.sound.Source;
 
 @Mixin(value = Source.class, remap = false)
 public interface Mixin_Source_Audio {
-	@Accessor("codec")
-	ICodec keyframe$getCodec();
+    @Accessor("codec")
+    ICodec keyframe$getCodec();
 }
 *///?}

@@ -12,28 +12,28 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(EntityRenderDispatcher.class)
 abstract class Mixin_EntityRenderDispatcher_Puppet {
-	@Shadow public Entity camera;
+    @Shadow public Entity camera;
 
-	@ModifyExpressionValue(
-		method = "prepare",
-		at = {
-			@At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRot:F", opcode = Opcodes.GETFIELD),
-			@At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRotO:F", opcode = Opcodes.GETFIELD)
-		}
-	)
-	private float keyframe$cameraYaw(float yaw) {
-		return Puppet.cameraLastYaw(camera, yaw);
-	}
+    @ModifyExpressionValue(
+        method = "prepare",
+        at = {
+            @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRot:F", opcode = Opcodes.GETFIELD),
+            @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;yRotO:F", opcode = Opcodes.GETFIELD)
+        }
+    )
+    private float keyframe$cameraYaw(float yaw) {
+        return Puppet.cameraLastYaw(camera, yaw);
+    }
 
-	@ModifyExpressionValue(
-		method = "prepare",
-		at = {
-			@At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRot:F", opcode = Opcodes.GETFIELD),
-			@At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRotO:F", opcode = Opcodes.GETFIELD)
-		}
-	)
-	private float keyframe$cameraPitch(float pitch) {
-		return Puppet.cameraLastPitch(camera, pitch);
-	}
+    @ModifyExpressionValue(
+        method = "prepare",
+        at = {
+            @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRot:F", opcode = Opcodes.GETFIELD),
+            @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;xRotO:F", opcode = Opcodes.GETFIELD)
+        }
+    )
+    private float keyframe$cameraPitch(float pitch) {
+        return Puppet.cameraLastPitch(camera, pitch);
+    }
 }
 *///?}

@@ -17,13 +17,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //?} else
 //@Mixin(ItemInHandRenderer.class)
 abstract class Mixin_ItemInHandRenderer_Export {
-	//? if >=26.2 {
-	@Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
-	//?} elif >1.8.9 {
-	/*@Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)
-	*///?} else
-	//@Inject(method = "renderInFirstPerson", at = @At("HEAD"), cancellable = true)
-	private void keyframe$hideHand(CallbackInfo ci) {
-		if (!Export.renderHand()) ci.cancel();
-	}
+    //? if >=26.2 {
+    @Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
+    //?} elif >1.8.9 {
+    /*@Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)
+    *///?} else
+    //@Inject(method = "renderInFirstPerson", at = @At("HEAD"), cancellable = true)
+    private void keyframe$hideHand(CallbackInfo ci) {
+        if (!Export.renderHand()) ci.cancel();
+    }
 }

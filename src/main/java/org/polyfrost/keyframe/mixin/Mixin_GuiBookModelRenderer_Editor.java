@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(GuiBookModelRenderer.class)
 abstract class Mixin_GuiBookModelRenderer_Editor {
-	@ModifyReturnValue(method = "getTranslateY", at = @At("RETURN"))
-	private float keyframe$previewBookAnchor(float translateY) {
-		return translateY * ScreenReplay.bookScale;
-	}
+    @ModifyReturnValue(method = "getTranslateY", at = @At("RETURN"))
+    private float keyframe$previewBookAnchor(float translateY) {
+        return translateY * ScreenReplay.bookScale;
+    }
 }
 //?}

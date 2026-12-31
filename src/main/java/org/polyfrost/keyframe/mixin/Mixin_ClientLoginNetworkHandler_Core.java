@@ -14,13 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientLoginNetworkHandler.class)
 abstract class Mixin_ClientLoginNetworkHandler_Core {
-	@Shadow
-	@Final
-	private Connection connection;
+    @Shadow
+    @Final
+    private Connection connection;
 
-	@Inject(method = "handleLoginSuccess", at = @At("HEAD"))
-	private void keyframe$openRecording(LoginSuccessS2CPacket packet, CallbackInfo ci) {
-		Recorder.INSTANCE.open(this.connection, packet.getProfile());
-	}
+    @Inject(method = "handleLoginSuccess", at = @At("HEAD"))
+    private void keyframe$openRecording(LoginSuccessS2CPacket packet, CallbackInfo ci) {
+        Recorder.INSTANCE.open(this.connection, packet.getProfile());
+    }
 }
 *///?}

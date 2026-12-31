@@ -39,6 +39,7 @@ dependencies {
     if (sc.current.version != "1.21.1") modCompileOnly("maven.modrinth:better-screens:${polyfrost.prop("deps.better_screens")}")
     if (sc.current.parsed >= "1.21.11") modCompileOnly("maven.modrinth:yacl:${polyfrost.prop("deps.yacl")}")
 
+    // include only returns null when it is given a provider
     implementation(include("io.github.jaredmdobson:concentus:1.0.2")!!)
     compileOnly("org.jspecify:jspecify:1.0.0")
 

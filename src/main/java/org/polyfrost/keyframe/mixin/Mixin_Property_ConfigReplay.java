@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(value = Property.class, remap = false)
 abstract class Mixin_Property_ConfigReplay {
-	@WrapMethod(method = "setReferential")
-	private boolean keyframe$record(Object value, Operation<Boolean> original) {
-		return ConfigReplay.record((Property<?>) (Object) this, () -> original.call(value));
-	}
+    @WrapMethod(method = "setReferential")
+    private boolean keyframe$record(Object value, Operation<Boolean> original) {
+        return ConfigReplay.record((Property<?>) (Object) this, () -> original.call(value));
+    }
 }

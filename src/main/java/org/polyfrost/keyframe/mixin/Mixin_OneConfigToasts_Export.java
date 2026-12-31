@@ -9,8 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(targets = "org.polyfrost.oneconfig.internal.ui.compose.OneConfigComposeHooks$Toasts", remap = false)
 abstract class Mixin_OneConfigToasts_Export {
-	@ModifyReturnValue(method = "getVisible", at = @At("RETURN"), require = 0)
-	private boolean keyframe$hideToasts(boolean visible) {
-		return visible && !Export.getActive();
-	}
+    @ModifyReturnValue(method = "getVisible", at = @At("RETURN"), require = 0)
+    private boolean keyframe$hideToasts(boolean visible) {
+        return visible && !Export.getActive();
+    }
 }

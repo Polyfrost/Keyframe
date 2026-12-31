@@ -10,9 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Player.class)
 abstract class Mixin_PlayerEntity_Puppet {
-	@Inject(method = "rideTick", at = @At("TAIL"))
-	private void keyframe$afterRide(CallbackInfo ci) {
-		Puppet.afterRide((Player) (Object) this);
-	}
+    @Inject(method = "rideTick", at = @At("TAIL"))
+    private void keyframe$afterRide(CallbackInfo ci) {
+        Puppet.afterRide((Player) (Object) this);
+    }
 }
 *///?}

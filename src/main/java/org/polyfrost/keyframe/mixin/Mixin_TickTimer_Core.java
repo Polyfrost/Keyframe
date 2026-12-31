@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(Timer.class)
 abstract class Mixin_TickTimer_Core {
-	@ModifyExpressionValue(method = "advance", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Timer;tpsScale:F"))
-	private float keyframe$playbackSpeed(float tpsScale) {
-		return tpsScale * Keyframe.INSTANCE.getTickScale();
-	}
+    @ModifyExpressionValue(method = "advance", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Timer;tpsScale:F"))
+    private float keyframe$playbackSpeed(float tpsScale) {
+        return tpsScale * Keyframe.INSTANCE.getTickScale();
+    }
 }
 *///?}

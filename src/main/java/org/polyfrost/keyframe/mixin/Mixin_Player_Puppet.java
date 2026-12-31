@@ -15,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.At;
 //?} else
 /*@Mixin(Entity.class)*/
 abstract class Mixin_Player_Puppet {
-	//? if >=1.21.11 {
-	@ModifyReturnValue(method = "isLocalClientAuthoritative", at = @At("RETURN"))
-	//?} else
-	/*@ModifyReturnValue(method = "isControlledByLocalInstance", at = @At("RETURN"))*/
-	private boolean keyframe$yieldToKeyframe(boolean authoritative) {
-		return authoritative && !Keyframe.INSTANCE.getActive();
-	}
+    //? if >=1.21.11 {
+    @ModifyReturnValue(method = "isLocalClientAuthoritative", at = @At("RETURN"))
+    //?} else
+    /*@ModifyReturnValue(method = "isControlledByLocalInstance", at = @At("RETURN"))*/
+    private boolean keyframe$yieldToKeyframe(boolean authoritative) {
+        return authoritative && !Keyframe.INSTANCE.getActive();
+    }
 }
 //?}

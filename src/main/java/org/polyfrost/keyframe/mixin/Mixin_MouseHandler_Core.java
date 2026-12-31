@@ -16,25 +16,25 @@ import org.polyfrost.keyframe.playback.FreeCamera;
 
 @Mixin(MouseHandler.class)
 abstract class Mixin_MouseHandler_Core {
-	@Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true, order = 1100)
-	private void keyframe$gateGrab(CallbackInfo ci) {
-		if (Keyframe.INSTANCE.getActive()) ci.cancel();
-	}
+    @Inject(method = "grabMouse", at = @At("HEAD"), cancellable = true, order = 1100)
+    private void keyframe$gateGrab(CallbackInfo ci) {
+        if (Keyframe.INSTANCE.getActive()) ci.cancel();
+    }
 
-	//? if <26.3 {
-	/*@Inject(method = {"onMove", "onButton", "onScroll", "onDrop"}, at = @At("HEAD"), cancellable = true)
-	private void keyframe$gateInput(CallbackInfo ci) {
-		if (Keyframe.INSTANCE.getBlocksInput()) ci.cancel();
-	}
+    //? if <26.3 {
+    /*@Inject(method = {"onMove", "onButton", "onScroll", "onDrop"}, at = @At("HEAD"), cancellable = true)
+    private void keyframe$gateInput(CallbackInfo ci) {
+        if (Keyframe.INSTANCE.getBlocksInput()) ci.cancel();
+    }
 
-	@WrapMethod(method = "onMove")
-	private void keyframe$steerFreeCamera(long window, double x, double y, Operation<Void> original) {
-		if (!FreeCamera.INSTANCE.getSteering()) {
-			original.call(window, x, y);
-		} else {
-			CursorLock.INSTANCE.moved(window, x, y, original);
-		}
-	}
-	*///?}
+    @WrapMethod(method = "onMove")
+    private void keyframe$steerFreeCamera(long window, double x, double y, Operation<Void> original) {
+        if (!FreeCamera.INSTANCE.getSteering()) {
+            original.call(window, x, y);
+        } else {
+            CursorLock.INSTANCE.moved(window, x, y, original);
+        }
+    }
+    *///?}
 }
 //?}

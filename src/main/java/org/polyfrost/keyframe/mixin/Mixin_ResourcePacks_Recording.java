@@ -17,17 +17,17 @@ import java.util.UUID;
 
 @Mixin(ResourcePacks.class)
 abstract class Mixin_ResourcePacks_Recording {
-	@Unique
-	private static final UUID KEYFRAME$SERVER_PACK = new UUID(0, 0);
+    @Unique
+    private static final UUID KEYFRAME$SERVER_PACK = new UUID(0, 0);
 
-	@Inject(method = "applyServerPack", at = @At("HEAD"))
-	private void keyframe$savePack(File file, CallbackInfoReturnable<ListenableFuture<Object>> cir) {
-		ServerPacks.record(Map.of(KEYFRAME$SERVER_PACK, file.toPath()));
-	}
+    @Inject(method = "applyServerPack", at = @At("HEAD"))
+    private void keyframe$savePack(File file, CallbackInfoReturnable<ListenableFuture<Object>> cir) {
+        ServerPacks.record(Map.of(KEYFRAME$SERVER_PACK, file.toPath()));
+    }
 
-	@Inject(method = "removeServerPack", at = @At("HEAD"))
-	private void keyframe$clearPack(CallbackInfo ci) {
-		ServerPacks.record(Map.of());
-	}
+    @Inject(method = "removeServerPack", at = @At("HEAD"))
+    private void keyframe$clearPack(CallbackInfo ci) {
+        ServerPacks.record(Map.of());
+    }
 }
 *///?}

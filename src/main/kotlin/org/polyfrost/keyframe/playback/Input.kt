@@ -15,66 +15,66 @@ import org.polyfrost.keyframe.recording.Recorder
 import org.slf4j.LoggerFactory
 
 object InputGate {
-	private var stopRequested = false
+    private var stopRequested = false
 
-	@JvmStatic
-	fun mouse(next: Operation<Boolean>): Boolean {
-		if (!Keyframe.blocksInput) return next.call()
-		while (next.call()) {
-			// drop every queued event
-		}
-		return false
-	}
+    @JvmStatic
+    fun mouse(next: Operation<Boolean>): Boolean {
+        if (!Keyframe.blocksInput) return next.call()
+        while (next.call()) {
+            // drop every queued event
+        }
+        return false
+    }
 
-	@JvmStatic
-	fun keyboard(next: Operation<Boolean>): Boolean {
-		if (!Keyframe.blocksInput) return next.call()
-		while (next.call()) {
-			if (Keyboard.getEventKeyState() && Keyboard.getEventKey() == Keyboard.KEY_ESCAPE) stopRequested = true
-		}
-		return false
-	}
+    @JvmStatic
+    fun keyboard(next: Operation<Boolean>): Boolean {
+        if (!Keyframe.blocksInput) return next.call()
+        while (next.call()) {
+            if (Keyboard.getEventKeyState() && Keyboard.getEventKey() == Keyboard.KEY_ESCAPE) stopRequested = true
+        }
+        return false
+    }
 
-	@JvmStatic
-	fun flush() {
-		if (stopRequested) Keyframe.stop()
-		stopRequested = false
-	}
+    @JvmStatic
+    fun flush() {
+        if (stopRequested) Keyframe.stop()
+        stopRequested = false
+    }
 }
 
 object PacketTap {
-	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
+    private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 
-	private var decoded: ByteArray? = null
+    private var decoded: ByteArray? = null
 
-	@JvmStatic
-	fun frame(frame: ByteBuf) {
-		decoded = if (Recorder.writing && frame.isReadable) ByteArray(frame.readableBytes()).also { frame.getBytes(frame.readerIndex(), it) } else null
-	}
+    @JvmStatic
+    fun frame(frame: ByteBuf) {
+        decoded = if (Recorder.writing && frame.isReadable) ByteArray(frame.readableBytes()).also { frame.getBytes(frame.readerIndex(), it) } else null
+    }
 
-	@JvmStatic
-	fun handled(packet: Packet<*>, local: Boolean) {
-		if (local) local(packet) else decoded?.let(Recorder::tap)
-		decoded = null
-	}
+    @JvmStatic
+    fun handled(packet: Packet<*>, local: Boolean) {
+        if (local) local(packet) else decoded?.let(Recorder::tap)
+        decoded = null
+    }
 
-	@JvmStatic
-	fun local(packet: Packet<*>) {
-		if (!Recorder.writing) return
-		val id = NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, packet) ?: return
-		val buffer = PacketByteBuf(Unpooled.buffer())
-		val payload = (packet as? CustomPayloadS2CPacket)?.data
-		payload?.markReaderIndex()
-		try {
-			buffer.writeVarInt(id)
-			packet.write(buffer)
-			Recorder.tap(ByteArray(buffer.readableBytes()).also(buffer::readBytes))
-		} catch (e: Exception) {
-			LOGGER.warn("Could not record {}", packet.javaClass.name, e)
-		} finally {
-			payload?.resetReaderIndex()
-			buffer.release()
-		}
-	}
+    @JvmStatic
+    fun local(packet: Packet<*>) {
+        if (!Recorder.writing) return
+        val id = NetworkProtocol.PLAY.getPacketId(PacketFlow.CLIENTBOUND, packet) ?: return
+        val buffer = PacketByteBuf(Unpooled.buffer())
+        val payload = (packet as? CustomPayloadS2CPacket)?.data
+        payload?.markReaderIndex()
+        try {
+            buffer.writeVarInt(id)
+            packet.write(buffer)
+            Recorder.tap(ByteArray(buffer.readableBytes()).also(buffer::readBytes))
+        } catch (e: Exception) {
+            LOGGER.warn("Could not record {}", packet.javaClass.name, e)
+        } finally {
+            payload?.resetReaderIndex()
+            buffer.release()
+        }
+    }
 }
 *///?}

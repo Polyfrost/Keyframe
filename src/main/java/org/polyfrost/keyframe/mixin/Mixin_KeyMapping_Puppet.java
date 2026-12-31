@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(KeyMapping.class)
 abstract class Mixin_KeyMapping_Puppet {
-	@ModifyReturnValue(method = "isDown", at = @At("RETURN"))
-	private boolean keyframe$holdUseKey(boolean down) {
-		return Puppet.INSTANCE.isDown((KeyMapping) (Object) this, down);
-	}
+    @ModifyReturnValue(method = "isDown", at = @At("RETURN"))
+    private boolean keyframe$holdUseKey(boolean down) {
+        return Puppet.INSTANCE.isDown((KeyMapping) (Object) this, down);
+    }
 }
 //?}

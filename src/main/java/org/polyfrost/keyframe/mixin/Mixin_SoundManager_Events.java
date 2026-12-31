@@ -13,14 +13,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SoundManager.class)
 abstract class Mixin_SoundManager_Events {
-	@Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V", at = @At("RETURN"))
-	private void keyframe$recordUiSound(SoundInstance instance, CallbackInfo ci) {
-		LocalEvents.uiSound(instance);
-	}
+    @Inject(method = "play(Lnet/minecraft/client/resources/sounds/SoundInstance;)V", at = @At("RETURN"))
+    private void keyframe$recordUiSound(SoundInstance instance, CallbackInfo ci) {
+        LocalEvents.uiSound(instance);
+    }
 
-	@Inject(method = "resume", at = @At("HEAD"), cancellable = true, order = 1100)
-	private void keyframe$keepPaused(CallbackInfo ci) {
-		if (Keyframe.INSTANCE.getActive() && Minecraft.getInstance().isPaused()) ci.cancel();
-	}
+    @Inject(method = "resume", at = @At("HEAD"), cancellable = true, order = 1100)
+    private void keyframe$keepPaused(CallbackInfo ci) {
+        if (Keyframe.INSTANCE.getActive() && Minecraft.getInstance().isPaused()) ci.cancel();
+    }
 }
 *///?}

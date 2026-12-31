@@ -11,14 +11,14 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(targets = "pl.tomgirl.pylon.window.DisplaySdl", remap = false)
 abstract class Mixin_DisplaySdl_Export {
-	@ModifyReturnValue(method = "getWidth", at = @At("RETURN"), require = 0)
-	private int keyframe$exportWidth(int width) {
-		return Export.getActive() ? Minecraft.getInstance().width : width;
-	}
+    @ModifyReturnValue(method = "getWidth", at = @At("RETURN"), require = 0)
+    private int keyframe$exportWidth(int width) {
+        return Export.getActive() ? Minecraft.getInstance().width : width;
+    }
 
-	@ModifyReturnValue(method = "getHeight", at = @At("RETURN"), require = 0)
-	private int keyframe$exportHeight(int height) {
-		return Export.getActive() ? Minecraft.getInstance().height : height;
-	}
+    @ModifyReturnValue(method = "getHeight", at = @At("RETURN"), require = 0)
+    private int keyframe$exportHeight(int height) {
+        return Export.getActive() ? Minecraft.getInstance().height : height;
+    }
 }
 *///?}

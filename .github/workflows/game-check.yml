@@ -9,9 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     env:
-      SIDES: head
-      RUNS: B1:head B2:head
-      PATCH: detail.patch
+      SIDES: base head
+      RUNS: A1:base B1:head A2:base B2:head
+      PATCH: timing.patch
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +22,7 @@ jobs:
           path: base
       - uses: actions/checkout@v4
         with:
-          ref: b16a046253908daff082a0e07876b4e41e02cd42
+          ref: eb115a9ac254eddfe7bd4794442021b33a599549
           path: head
       - uses: actions/setup-java@v4
         with:

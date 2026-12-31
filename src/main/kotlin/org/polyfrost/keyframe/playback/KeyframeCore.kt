@@ -73,6 +73,33 @@ private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
 private const val MAX_LOAD_WAIT_TICKS = 600
 
+object SeekDbg {
+	@JvmField var mode = 1
+	@JvmField var captures = 0
+	@JvmField var captureTotal = 0L
+	@JvmField var captureMax = 0L
+	@JvmField @Volatile var packTotal = 0L
+	@JvmField var reused = 0
+	@JvmField var rebuilt = 0
+	@JvmField @Volatile var stale = 0
+	@JvmField @Volatile var checked = 0
+	@JvmField var began = 0L
+	@JvmField var from = 0
+	@JvmField var lastFrame = 0L
+	@JvmField var frames = 0
+	@JvmField var longest = 0L
+
+	@JvmStatic
+	fun frame() {
+		val now = System.nanoTime()
+		if (began != 0L) {
+			frames++
+			longest = maxOf(longest, now - lastFrame)
+		}
+		lastFrame = now
+	}
+}
+
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
 
 internal fun packetId(payload: ByteArray): Int {
@@ -613,6 +640,7 @@ abstract class KeyframeCore {
 		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
+		val start = System.nanoTime()
 		val pack = try {
 			captureWorld(session.channel, previous?.world?.join())
 		} catch (e: Exception) {
@@ -620,9 +648,16 @@ abstract class KeyframeCore {
 			session.captureFailed = true
 			null
 		} ?: return
-		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync(pack).whenComplete { _, e ->
+		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync {
+			val at = System.nanoTime()
+			pack().also { SeekDbg.packTotal += System.nanoTime() - at }
+		}.whenComplete { _, e ->
 			e?.let { logger.warn("Could not pack a checkpoint at tick {}", session.tick, it) }
 		}, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
+		val nanos = System.nanoTime() - start
+		SeekDbg.captures++
+		SeekDbg.captureTotal += nanos
+		SeekDbg.captureMax = maxOf(SeekDbg.captureMax, nanos)
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
 		if (session.checkpoints.size > MAX_CHECKPOINTS) session.checkpoints.removeAll(session.checkpoints.filterIndexed { i, _ -> i % 2 == 1 }.toSet())
@@ -722,7 +757,23 @@ abstract class KeyframeCore {
 		if (session.tick < session.rollTo) {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
+			if (SeekDbg.began == 0L) {
+				SeekDbg.began = System.nanoTime()
+				SeekDbg.from = session.tick
+			}
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			if (session.tick >= session.rollTo) {
+				logger.info("ROLL mode={} {}->{} {} ms captures={} {} ms max {} pack {} ms reused={} rebuilt={} frames={} longest {} ms", SeekDbg.mode, SeekDbg.from, session.tick, (System.nanoTime() - SeekDbg.began) / 1000000, SeekDbg.captures, SeekDbg.captureTotal / 1000000, SeekDbg.captureMax / 1000000, SeekDbg.packTotal / 1000000, SeekDbg.reused, SeekDbg.rebuilt, SeekDbg.frames, SeekDbg.longest / 1000000)
+				SeekDbg.began = 0
+				SeekDbg.captures = 0
+				SeekDbg.captureTotal = 0
+				SeekDbg.captureMax = 0
+				SeekDbg.packTotal = 0
+				SeekDbg.reused = 0
+				SeekDbg.rebuilt = 0
+				SeekDbg.frames = 0
+				SeekDbg.longest = 0
+			}
 			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
 			if (session.scrubbing) ScreenReplay.flush()
 			return

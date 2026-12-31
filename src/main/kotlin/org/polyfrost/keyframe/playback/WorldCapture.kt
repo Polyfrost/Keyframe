@@ -121,6 +121,7 @@ object WorldCapture {
 		settleLight(level)
 
 		val chunks = readChunks { chunkPacket(it, level) }
+		if (SeekDbg.mode == 2) for (chunk in loadedChunks()) chunks.unchanged[key(chunk)]?.let { verify(it, encode(chunkPacket(chunk, level)), chunk) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -246,6 +247,7 @@ object WorldCapture {
 		val handler = mc.connection ?: return null
 
 		val chunks = readChunks { WorldChunkS2CPacket(it, true, ALL_SECTIONS) }
+		if (SeekDbg.mode == 2) for (chunk in loadedChunks()) chunks.unchanged[key(chunk)]?.let { verify(it, encode(WorldChunkS2CPacket(chunk, true, ALL_SECTIONS)), chunk) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -536,17 +538,27 @@ object WorldCapture {
 	private fun key(chunk: LevelChunk) = (chunk.chunkX.toLong() shl 32) or (chunk.chunkZ.toLong() and 0xFFFFFFFFL)
 			*///?}
 
+	private fun verify(saved: SavedChunk, now: ByteArray, chunk: LevelChunk) {
+		SeekDbg.checked++
+		if (saved.matches(now)) return
+		SeekDbg.stale++
+		val old = saved.inflate()
+		println("STALE ${key(chunk)} size ${old.size} -> ${now.size} first difference at ${old.indices.firstOrNull { it >= now.size || old[it] != now[it] }}")
+	}
+
 	private fun <T> readChunks(packet: (LevelChunk) -> T): RawChunks<T> {
 		val unchanged = HashMap<Long, SavedChunk>()
 		val changed = HashMap<Long, RawChunk<T>>()
 		for (chunk in loadedChunks()) {
-			val saved = if (changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
+			val saved = if (SeekDbg.mode == 0 || changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
 			if (saved != null) {
 				unchanged[key(chunk)] = saved
+				SeekDbg.reused++
 				continue
 			}
 			val capture = ChunkCapture()
 			changed[key(chunk)] = RawChunk(capture, packet(chunk))
+			SeekDbg.rebuilt++
 			chunk.`keyframe$setCapture`(capture)
 			//? if >=1.21.11 {
 			chunk.tryMarkSaved()

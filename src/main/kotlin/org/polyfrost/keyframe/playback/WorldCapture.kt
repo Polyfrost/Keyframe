@@ -390,10 +390,11 @@ object WorldCapture {
 		level.lightEngine.runLightUpdates()
 	}
 
-	/** Drops the saved copy of a chunk whose light changed. */
+	/** Drops the saved copy of a chunk whose light changed, also when the chunk is out of view. */
 	@JvmStatic
 	fun forget(chunks: ClientChunkCache, x: Int, z: Int) {
-		chunks.getChunkNow(x, z)?.`keyframe$setCapture`(null)
+		val storage = chunks.storage
+		storage.chunks.get(storage.getIndex(x, z))?.`keyframe$setCapture`(null)
 	}
 
 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)
@@ -539,6 +540,10 @@ object WorldCapture {
 			*///?}
 
 	private fun verify(saved: SavedChunk, now: ByteArray, chunk: LevelChunk) {
+		if (!inView(chunk)) {
+			if (!saved.matches(now)) SeekDbg.hidden++
+			return
+		}
 		SeekDbg.checked++
 		if (saved.matches(now)) return
 		SeekDbg.stale++
@@ -558,8 +563,12 @@ object WorldCapture {
 			}
 			val capture = ChunkCapture()
 			changed[key(chunk)] = RawChunk(capture, packet(chunk))
+<<<<<<< HEAD
 			SeekDbg.rebuilt++
 			chunk.`keyframe$setCapture`(capture)
+=======
+			chunk.`keyframe$setCapture`(capture.takeIf { inView(chunk) })
+>>>>>>> 115fe6bf31b89987c290e7c03a1b3f71ec46f9fd
 			//? if >=1.21.11 {
 			chunk.tryMarkSaved()
 			//?} else if >1.8.9 {
@@ -575,8 +584,13 @@ object WorldCapture {
 	//? if >1.8.9 {
 	// Block entities change without marking their chunk.
 	private fun changed(chunk: LevelChunk) = chunk.isUnsaved || chunk.blockEntities.isNotEmpty()
+
+	// ScalableLux gives no light for a loaded chunk that is out of view.
+	private fun inView(chunk: LevelChunk) = Minecraft.getInstance().level?.chunkSource?.getChunkNow(chunk.pos.x, chunk.pos.z) === chunk
 	//?} else {
-	/*private fun changed(chunk: LevelChunk) = chunk.dirty || light(chunk).any { it.`keyframe$getChanged`() }
+	/*private fun inView(chunk: LevelChunk) = true
+
+	private fun changed(chunk: LevelChunk) = chunk.dirty || light(chunk).any { it.`keyframe$getChanged`() }
 
 	private fun light(chunk: LevelChunk): List<DataLayer> = chunk.sections.filterNotNull().flatMap { listOfNotNull(it.blockLightStorage, it.skyLightStorage) }
 	*///?}

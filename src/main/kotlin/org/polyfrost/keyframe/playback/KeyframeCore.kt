@@ -83,6 +83,7 @@ object SeekDbg {
 	@JvmField var rebuilt = 0
 	@JvmField @Volatile var stale = 0
 	@JvmField @Volatile var checked = 0
+	@JvmField var hidden = 0
 	@JvmField var began = 0L
 	@JvmField var from = 0
 	@JvmField var lastFrame = 0L

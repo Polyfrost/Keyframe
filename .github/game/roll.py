@@ -115,7 +115,7 @@ def run(mode, tag):
 ev(f'{DBG}.checked = 0')
 ev(f'{DBG}.stale = 0')
 run(2, 'verify')
-print('in the editor: checked', ev(DBG + '.checked'), 'stale', ev(DBG + '.stale'), flush=True)
+print('in the editor: checked', ev(DBG + '.checked'), 'stale', ev(DBG + '.stale'), 'different out of view', ev(DBG + '.hidden'), flush=True)
 run(0, 'warmup')
 run(1, 'warmup')
 for rep in range(6):

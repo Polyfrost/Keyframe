@@ -4,6 +4,7 @@ package org.polyfrost.keyframe.mixin;
 /*import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.components.Button;
+import org.polyfrost.keyframe.KeyframeConfig;
 import org.polyfrost.keyframe.editor.Editor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -18,6 +19,7 @@ abstract class Mixin_TitleScreen_Editor extends Screen {
 
 	@Inject(method = "init", at = @At("TAIL"))
 	private void keyframe$addEditButton(CallbackInfo ci) {
+		if (!KeyframeConfig.INSTANCE.getEnabled()) return;
 		this.buttons.add(new Button(EDIT_BUTTON, 4, 4, 60, 20, "Edit"));
 	}
 

@@ -50,6 +50,7 @@ class RecordingInfo(
 	val worlds: List<Int> = emptyList(),
 	val world: String = "",
 	val resumes: Set<Int> = emptySet(),
+	val setup: List<ReplayRecord> = emptyList(),
 ) {
 	val fileName: String get() = path.fileName.toString()
 	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
@@ -62,7 +63,7 @@ class RecordingInfo(
 		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, clipTitle(clipHighlights) ?: "Clip")
 
 	fun withClips(clips: List<Clip>, clip: Clip? = null) =
-		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world, resumes)
+		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries, worlds, world, resumes, setup)
 
 	fun splitClips(): List<RecordingInfo> {
 		val takes = clips.fold(emptyList<List<Clip>>()) { acc, clip ->
@@ -89,6 +90,20 @@ internal fun recordingLabel(path: Path, clip: Clip? = null, kind: String = "Clip
 	return if (stem == path.nameWithoutExtension) label else "$kind, $label"
 }
 
+internal fun holdsOtherClips(file: RecordingInfo?, clip: Clip): Boolean {
+	if (file == null) return false
+	return !file.playable || file.clips.any { it.start !in clip.start..clip.end }
+}
+
+private val SETUP_TYPES = setOf(ReplayFile.RESOURCE_PACKS, ReplayFile.CONFIG_CHANGE)
+
+/**
+ * Reads the records that playback needs before it starts, wherever they are in the file.
+ */
+internal fun readSetup(path: Path, protocol: Int): List<ReplayRecord> = ReplayReader(path, protocol).use { reader ->
+	generateSequence { reader.next { type, _ -> type in SETUP_TYPES } }.filter { it.type in SETUP_TYPES }.toList()
+}
+
 internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val reader = try {
 		ReplayReader(path, protocol)
@@ -105,6 +120,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val worlds = mutableListOf<Int>()
 	val entryTracker = EntryTracker()
 	val resumes = HashSet<Int>()
+	val setup = mutableListOf<ReplayRecord>()
 	var takeStart = -1
 	var clipStart = -1
 	var screenStart = -1
@@ -117,6 +133,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 			last = record.tick
 			if (entryTracker.isEntry(record)) entries += record.tick
 			when (record.type) {
+				in SETUP_TYPES -> setup += record
 				ReplayFile.SNAPSHOT -> if (first < 0) first = record.tick
 				ReplayFile.PLAY_FRAME -> {
 					val bucket = record.tick / ACTIVITY_TICKS
@@ -173,6 +190,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		worlds = worlds,
 		world = reader.header.world,
 		resumes = resumes,
+		setup = setup,
 	)
 }
 

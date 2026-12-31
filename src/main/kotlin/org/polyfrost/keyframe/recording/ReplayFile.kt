@@ -8,6 +8,7 @@ import java.io.DataOutputStream
 import java.io.EOFException
 import java.io.IOException
 import java.nio.ByteBuffer
+import java.nio.channels.Channels
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -17,6 +18,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import java.util.concurrent.locks.LockSupport
 import java.util.zip.CRC32
 import java.util.zip.DeflaterOutputStream
 import java.util.zip.InflaterInputStream
@@ -67,6 +69,7 @@ private const val CHUNK_HEADER_LEN = 16
 internal const val COPY_QUEUE_CAPACITY = 4096
 private const val CLIP_PAYLOAD_LEN = 8
 private const val RESERVED_TIMEOUT_SECONDS = 30L
+private const val BATCH_NANOS = 50_000_000L
 private val EMPTY = ByteArray(0)
 
 data class ReplayHeader(
@@ -154,6 +157,7 @@ internal fun decodeHighlight(tick: Int, payload: ByteArray): Highlight =
 
 class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VALUE) : Closeable {
 	private val queue = LinkedBlockingQueue<Any>(capacity)
+	private val batches = capacity == Int.MAX_VALUE
 	private val output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
 	private val raw = ByteArrayOutputStream()
 	private val thread = Thread(::drain, "Keyframe Recorder")
@@ -189,6 +193,7 @@ class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VAL
 
 	override fun close() {
 		queue.put(END)
+		LockSupport.unpark(thread)
 		thread.join()
 	}
 
@@ -196,7 +201,7 @@ class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VAL
 		try {
 			output.use {
 				while (true) {
-					when (val item = queue.take()) {
+					when (val item = queue.poll() ?: awaitBatch()) {
 						END -> break
 						is Runnable -> {
 							flushChunk()
@@ -212,6 +217,12 @@ class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VAL
 			failure = e
 			queue.clear()
 		}
+	}
+
+	// Waking this thread costs the game thread far more than queueing a record, so it naps instead of waiting for each one.
+	private fun awaitBatch(): Any {
+		if (batches) LockSupport.parkNanos(BATCH_NANOS)
+		return queue.take()
 	}
 
 	private fun reserved(slot: CompletableFuture<*>): ReplayRecord? = try {
@@ -273,7 +284,9 @@ internal class EntryTracker {
 private class ChunkHeader(val compressedLen: Int, val crc: Int, val tick: Int, val rawLen: Int)
 
 class ReplayReader(path: Path, protocol: Int) : Closeable {
-	private val input = DataInputStream(Files.newInputStream(path).buffered())
+	private val file = Files.newByteChannel(path)
+	// not buffered, so that the channel's position is where the next read starts
+	private val input = DataInputStream(Channels.newInputStream(file))
 	private var chunk: ByteBuffer = ByteBuffer.allocate(0)
 	private var peeked: ChunkHeader? = null
 	private var atEnd = false
@@ -325,18 +338,22 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 		if (ended || chunk.hasRemaining() || peeked != null || atEnd) return
 		try {
 			var current = readHeader() ?: return run { atEnd = true }
-			var data = readCompressed(current)
+			var data = file.position()
 			while (true) {
+				file.position(data + current.compressedLen)
 				val next = readHeader()
+				val nextData = file.position()
 				if (next == null || next.tick >= target) {
 					peeked = next
 					atEnd = next == null
-					chunk = inflate(current, data)
+					file.position(data)
+					chunk = inflate(current, readCompressed(current))
+					file.position(nextData)
 					tick = current.tick
 					return
 				}
 				current = next
-				data = readCompressed(next)
+				data = nextData
 			}
 		} catch (_: IOException) {
 			ended = true

@@ -292,6 +292,13 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 	private var atEnd = false
 	private var tick = 0
 	private var ended = false
+	private var unreadFrom = -1L
+	private var wentBack = false
+
+	/**
+	 * Whether reading stopped at something other than the end of the file, or went back in time on the way.
+	 */
+	internal val damaged: Boolean get() = wentBack || ended && unreadFrom != file.size()
 
 	val header: ReplayHeader = try {
 		input.readHeader().also {
@@ -310,11 +317,15 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 		if (ended) return null
 		try {
 			while (true) {
-				while (!chunk.hasRemaining()) chunk = readChunk()
+				while (!chunk.hasRemaining()) {
+					unreadFrom = file.position()
+					chunk = readChunk()
+				}
+				unreadFrom = -1
 				val type = chunk.get().toInt() and 0xFF
 				val delta = chunk.readVarInt()
 				val length = chunk.readVarInt()
-				if (delta < 0 || length !in 0..chunk.remaining()) throw IOException("Malformed record")
+				if (delta < 0 || tick + delta < tick || length !in 0..chunk.remaining()) throw IOException("Malformed record")
 				tick += delta
 				if (type > ReplayFile.LAST_TYPE) {
 					chunk.position(chunk.position() + length)
@@ -332,6 +343,17 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 			ended = true
 			return null
 		}
+	}
+
+	/**
+	 * Appends the chunks that [next] couldn't get to as they are. Playback can still skip past a damaged one.
+	 *
+	 * Fails if the records before them can't be trusted either.
+	 */
+	internal fun appendUnread(to: Path) {
+		if (wentBack || unreadFrom < 0) throw IOException("The recording is damaged")
+		file.position(unreadFrom)
+		Files.newOutputStream(to, StandardOpenOption.APPEND).use(input::transferTo)
 	}
 
 	fun skipBefore(target: Int) {
@@ -384,8 +406,11 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 	private fun readChunk(): ByteBuffer {
 		val header = peeked ?: (if (atEnd) null else readHeader()) ?: throw EOFException()
 		peeked = null
+		val chunk = inflate(header, readCompressed(header))
+		// a chunk's tick isn't part of its checksum
+		if (header.tick < tick) wentBack = true
 		tick = header.tick
-		return inflate(header, readCompressed(header))
+		return chunk
 	}
 
 	private fun readHeader(): ChunkHeader? {
@@ -459,11 +484,15 @@ private fun ByteBuffer.readVarInt(): Int {
 internal fun copyRecords(from: Path, to: Path, protocol: Int, keep: (ReplayRecord) -> Boolean) {
 	val temp = to.resolveSibling("${to.fileName}.tmp")
 	Files.deleteIfExists(temp)
-	ReplayReader(from, protocol).use { reader ->
-		val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
-		generateSequence(reader::next).filter(keep).forEach { writer.write(it.type, it.tick, it.payload) }
-		writer.close()
-		writer.failure?.let { throw it }
+	try {
+		ReplayReader(from, protocol).use { reader ->
+			val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
+			writer.use { generateSequence(reader::next).filter(keep).forEach { record -> it.write(record.type, record.tick, record.payload) } }
+			writer.failure?.let { throw it }
+			reader.appendUnread(temp)
+		}
+		Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+	} finally {
+		Files.deleteIfExists(temp)
 	}
-	Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }

@@ -16,7 +16,7 @@ internal class SavedFiles(private val onDamaged: (file: Path, movedTo: Path?, ca
 	private val stuck = HashMap<Path, Exception>()
 
 	fun setAside(file: Path, cause: Exception) {
-		val movedTo = moveAside(file)
+		val movedTo = moveAside(file, cause)
 		if (movedTo == null) stuck[file] = cause else stuck.remove(file)
 		onDamaged(file, movedTo, cause)
 	}
@@ -37,12 +37,13 @@ internal class SavedFiles(private val onDamaged: (file: Path, movedTo: Path?, ca
 		stuck.remove(from)?.let { stuck[to] = it }
 	}
 
-	private fun moveAside(file: Path): Path? = try {
+	private fun moveAside(file: Path, cause: Exception? = null): Path? = try {
 		val target = generateSequence(1) { it + 1 }
 			.map { file.resolveSibling("${file.fileName}.damaged" + if (it == 1) "" else "-$it") }
 			.first { !it.exists() }
 		Files.move(file, target)
-	} catch (_: IOException) {
+	} catch (e: IOException) {
+		cause?.addSuppressed(e)
 		null
 	}
 }

@@ -13,6 +13,7 @@ import kotlin.io.path.writeText
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class SavedFilesTest {
 	private val dir: Path = createTempDirectory("keyframe-saved")
@@ -76,7 +77,7 @@ class SavedFilesTest {
 		file.writeText("old")
 		// a folder in the way of the temporary file stands in for a crash or a full disk
 		dir.resolve("Untitled.json.tmp").createDirectory()
-		runCatching { files.write(file, "new") }
+		assertFailsWith<IOException> { files.write(file, "new") }
 		assertEquals("old", file.readText())
 	}
 
@@ -86,7 +87,7 @@ class SavedFilesTest {
 		lockFolder()
 		files.setAside(file, IOException())
 		dir.toFile().setExecutable(false)
-		runCatching { files.write(file, "new") }
+		files.write(file, "new")
 		dir.toFile().setExecutable(true)
 		dir.toFile().setWritable(true)
 		files.write(file, "new")

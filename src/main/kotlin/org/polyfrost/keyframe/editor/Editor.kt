@@ -895,7 +895,7 @@ object Editor {
 	}
 
 	private fun reportDamaged(file: Path, movedTo: Path?, cause: Exception) {
-		LOGGER.warn("Could not read {}, moved it to {}", file, movedTo, cause)
+		if (movedTo != null) LOGGER.warn("Could not read {}, moved it to {}", file, movedTo, cause) else LOGGER.warn("Could not read {} or move it", file, cause)
 		val what = if (file == prefsFile) "The editor settings and recording names are" else "The project ${file.nameWithoutExtension} is"
 		val place = keyframeDir.parent.relativize(movedTo ?: file)
 		val next = if (movedTo != null) "The file is now $place" else "Nothing is saved until $place can be moved out of the way"

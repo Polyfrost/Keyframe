@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.playback
 
+import net.minecraft.sounds.SoundSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -141,5 +142,11 @@ class LocalEventsTest {
 		pending.predict(1L, "stone")
 		assertEquals(emptyList(), pending.released())
 		assertEquals(true, pending.accepts(1L, "stone"))
+	}
+
+	@Test
+	fun `only world sounds stop at a cut`() {
+		val kept = SoundSource.entries.filter(::outlivesCut).map { it.name }
+		assertEquals(setOf("MASTER", "MUSIC", "UI").intersect(SoundSource.entries.map { it.name }.toSet()), kept.toSet())
 	}
 }

@@ -288,6 +288,11 @@ internal class PendingBlocks<S : Any> {
 	}
 }
 
+// by name, because Stonecutter swaps the UI and MASTER constants on some versions
+private val KEPT_AT_CUTS = setOf("MASTER", "MUSIC", "UI")
+
+internal fun outlivesCut(source: SoundSource): Boolean = source.name in KEPT_AT_CUTS
+
 internal inline fun <T> whileSet(flag: (Boolean) -> Unit, block: () -> T): T {
 	flag(true)
 	try {
@@ -389,7 +394,7 @@ object LocalEvents {
 
 	fun stopWorldSounds() {
 		val sounds = Minecraft.getInstance().soundManager
-		SoundSource.entries.filter { it != SoundSource.UI && it != SoundSource.MUSIC && it != SoundSource.MASTER }.forEach { sounds.stop(null, it) }
+		SoundSource.entries.filterNot(::outlivesCut).forEach { sounds.stop(null, it) }
 	}
 
 	@JvmStatic
@@ -540,7 +545,7 @@ object LocalEvents {
 		val sounds = Minecraft.getInstance().soundManager
 		val engine = sounds.engine
 		engine.channelsByCategory.entries()
-			.filter { (category, _) -> category != SoundSource.UI && category != SoundSource.MUSIC && category != SoundSource.MASTER }
+			.filter { (category, _) -> !outlivesCut(category) }
 			.mapNotNull { (_, channel) -> engine.eventsByChannel[channel] }
 			.forEach(sounds::stop)
 	}

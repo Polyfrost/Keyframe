@@ -3,7 +3,6 @@ package org.polyfrost.keyframe.mixin;
 //? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.DeltaTracker;
 //? if >=26.2 {
 import net.minecraft.client.gui.Gui;
@@ -40,9 +39,9 @@ abstract class Mixin_Gui_Cursor {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
 	)
 	//? if >=26.4 {
-	private void keyframe$replayCursor(Screen screen, GuiGraphicsExtractor graphics, Operation<Void> original, @Local(argsOnly = true) DeltaTracker deltaTracker) {
+	private void keyframe$replayCursor(Screen screen, GuiGraphicsExtractor graphics, Operation<Void> original, DeltaTracker deltaTracker) {
 	//?} else
-	//private void keyframe$replayCursor(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, Operation<Void> original, @Local(argsOnly = true) DeltaTracker deltaTracker) {
+	//private void keyframe$replayCursor(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, Operation<Void> original, DeltaTracker deltaTracker) {
 		Recorder.INSTANCE.writeCursor(deltaTracker);
 		CursorSample cursor = ScreenReplay.INSTANCE.cursor(deltaTracker, graphics);
 		if (cursor == null) {

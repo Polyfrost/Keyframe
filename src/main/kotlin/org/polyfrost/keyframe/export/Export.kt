@@ -299,7 +299,7 @@ object Export {
 	}
 
 	@JvmStatic
-	fun partialTick(): Float = session?.schedule?.partial() ?: 0f
+	fun partialTick(): Float = if (Keyframe.exportEnded) 0f else session?.schedule?.partial() ?: 0f
 
 	@JvmStatic
 	fun acquireSurface(): Boolean {

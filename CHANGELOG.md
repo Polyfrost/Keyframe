@@ -7,12 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Zooming now shows in replays and exports on 1.8.9. Recordings made before this update do not contain the zoom.
-- Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
-- A server's resource pack no longer stays on after you close a replay of that server.
-
 ### Added
 
 - "Save highlights automatically" option for Shadow Replay. It saves clips of the highlight kinds you have turned on without asking first.
@@ -22,11 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The editor's "Video settings" button is now an "Options" button.
 - Recording costs a little less on every frame.
 - Opening, exporting and skipping around long recordings in the editor is much faster.
+- On 1.21.1 and newer, clicking far ahead in a recording with a high render distance loads faster.
 - Playing back a recording in the editor stutters less every 10 seconds.
 - Dragging forward along the editor timeline now shows the footage under the cursor as you drag, instead of freezing until you slow down.
 
 ### Fixed
 
+- Zooming now shows in replays and exports on 1.8.9. Recordings made before this update do not contain the zoom.
+- Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
+- A server's resource pack no longer stays on after you close a replay of that server.
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
@@ -47,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New Shadow Replay clips no longer load scoreboards and teams twice.
 - Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
 - Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
-- Clicking far ahead in a recording with a high render distance loads faster.
+- Keyboard and mouse input now allocates slightly less memory.
 
 ## [1.0.2] - 2026-12-26
 

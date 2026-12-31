@@ -19,7 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 //?} else
 /*@Mixin(Gui.class)*/
 abstract class Mixin_Hud_Puppet {
-	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	private long healthBlinkTime;
 

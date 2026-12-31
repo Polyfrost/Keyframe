@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Gui.class)
 abstract class Mixin_GameGui_Puppet {
-	@SuppressWarnings("UnusedVariable")
 	@Shadow
 	private long lastHealthAnimationTime;
 

@@ -1,0 +1,30 @@
+name: Node check
+on:
+  push:
+    branches: ['support/fast-long-seek-check']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [1.8.9-ornithe, 1.21.1-fabric, 1.21.11-fabric, 26.1-fabric, 26.2-fabric, 26.3-fabric, 26.4-fabric]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :${{ matrix.node }}:build -x :polyfrostSuppressionReasons -x detektMain -x detektTest --continue --stacktrace
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jars-${{ matrix.node }}
+          path: |
+            versions/${{ matrix.node }}/build/libs/*.jar
+            build/libs/**/*.jar
+            versions/${{ matrix.node }}/build/reports/tests/**
+          if-no-files-found: ignore

@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Exports of clips that start partway into a recording or Shadow Replay clip no longer start out of sync.
 - Exporting a project again after a failed export no longer puts old footage into the video.
 - Recordings made on 1.21.11 get timeline thumbnails while you record again.
+- Deleting a clip from a partly damaged recording no longer deletes everything after the damaged spot.
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
 - On 1.21.11 to 26.3, sounds that only follow the master volume no longer stop when the preview moves on to the next clip.
 - Recordings no longer save the Simple Voice Chat connection secret.

@@ -48,6 +48,7 @@ import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.copyRecords
 import org.polyfrost.keyframe.recording.holdsOtherClips
+import org.polyfrost.keyframe.recording.isUnlisted
 import org.polyfrost.keyframe.recording.decodeClip
 import org.polyfrost.keyframe.recording.THUMBNAIL_TICKS
 import org.polyfrost.keyframe.recording.recordedTime
@@ -1008,7 +1009,7 @@ object Editor {
 		val span = clip.start..clip.end
 		val upToDate = replayScan(path) != null
 		copyRecords(path, path, protocol()) {
-			when (it.type) {
+			isUnlisted(it, file.firstTick) || when (it.type) {
 				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
 				ReplayFile.MARKER -> maxOf(it.tick, file.firstTick) !in span
 				else -> true

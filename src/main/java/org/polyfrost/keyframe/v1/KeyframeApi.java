@@ -9,6 +9,7 @@ import org.polyfrost.keyframe.recording.Thumbnail;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Static entry points for other mods to control Keyframe recording and playback and read its recordings.
@@ -209,8 +210,9 @@ public final class KeyframeApi {
 	 */
 	public static List<RecordingSummary> scanClips(Path recording, int protocolVersion) {
 		if (Recorder.INSTANCE.isWriting(recording)) return List.of(scan(recording, protocolVersion));
+		Map<String, String> names = Editor.INSTANCE.savedNames();
 		return RecordingScanKt.scanRecording(recording, protocolVersion).splitClips().stream()
-			.map(info -> summarize(info, Editor.INSTANCE.savedLabel(info), info.getLength()))
+			.map(info -> summarize(info, Editor.INSTANCE.label(info, names), info.getLength()))
 			.toList();
 	}
 

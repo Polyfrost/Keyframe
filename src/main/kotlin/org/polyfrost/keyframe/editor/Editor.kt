@@ -929,7 +929,7 @@ object Editor {
 
 	fun label(info: RecordingInfo): String = label(info, names)
 
-	private fun label(info: RecordingInfo, names: Map<String, String>): String = names[info.key] ?: names[takeKey(info)] ?: info.label
+	fun label(info: RecordingInfo, names: Map<String, String>): String = names[info.key] ?: names[takeKey(info)] ?: info.label
 
 	private fun takeKey(info: RecordingInfo) = takeKey(info.fileName, (info.clip ?: info.clips.firstOrNull())?.start)
 
@@ -1163,9 +1163,7 @@ object Editor {
 
 	fun savedName(recording: Path): String? = savedNames()[recording.fileName.toString()]
 
-	fun savedLabel(info: RecordingInfo): String = label(info, savedNames())
-
-	private fun savedNames(): Map<String, String> =
+	fun savedNames(): Map<String, String> =
 		runCatching { GSON.fromJson(Files.readString(prefsFile), EditorPrefs::class.java)?.names }.getOrNull().orEmpty()
 
 	private fun loadPrefs(): String? {

@@ -191,18 +191,27 @@ class ReplayFileTest {
 	}
 
 	@Test
+	fun recordingsWithAnOverflowingTickAreNotRewritten() {
+		val path = threeChunks("copy-overflow.pbrm")
+		moveChunk(path, 1, Int.MAX_VALUE - 101)
+		assertNotRewritten(path)
+	}
+
+	@Test
 	fun clipFilesWithADamagedChunkTickAreKept() {
-		val path = write("keep-tick.clip.pbrm") { writer ->
-			for (start in 0..100 step 100) {
-				for (tick in start..start + 50) writer.write(if (tick == start) ReplayFile.SNAPSHOT else ReplayFile.PLAY_FRAME, tick, byteArrayOf(1))
-				writer.write(ReplayFile.CLIP, start + 50, encodeClip(Clip(start, start + 50)))
+		for (second in listOf(100, 1000)) {
+			val path = write("keep-tick-$second.clip.pbrm") { writer ->
+				for (start in listOf(0, second)) {
+					for (tick in start..start + 50) writer.write(if (tick == start) ReplayFile.SNAPSHOT else ReplayFile.PLAY_FRAME, tick, byteArrayOf(1))
+					writer.write(ReplayFile.CLIP, start + 50, encodeClip(Clip(start, start + 50)))
+				}
 			}
+			moveChunk(path, 0, 64)
+			val info = scanRecording(path, header.protocol)
+			val clip = Clip(second, second + 50)
+			assertEquals(listOf(clip), info.clips)
+			assert(holdsOtherClips(info, clip)) { "the clip at $second" }
 		}
-		moveChunk(path, 0, 64)
-		val info = scanRecording(path, header.protocol)
-		val clip = Clip(100, 150)
-		assertEquals(listOf(clip), info.clips)
-		assert(holdsOtherClips(info, clip))
 	}
 
 	@Test

@@ -325,7 +325,7 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 				val type = chunk.get().toInt() and 0xFF
 				val delta = chunk.readVarInt()
 				val length = chunk.readVarInt()
-				if (delta < 0 || length !in 0..chunk.remaining()) throw IOException("Malformed record")
+				if (delta < 0 || tick + delta < tick || length !in 0..chunk.remaining()) throw IOException("Malformed record")
 				tick += delta
 				if (type > ReplayFile.LAST_TYPE) {
 					chunk.position(chunk.position() + length)

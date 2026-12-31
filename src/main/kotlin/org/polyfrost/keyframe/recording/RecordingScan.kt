@@ -194,7 +194,8 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		world = reader.header.world,
 		resumes = resumes,
 		setup = setup,
-		damaged = damaged,
+		// a damaged tick can move the first snapshot past a clip, which then isn't listed
+		damaged = damaged || clips.any { it.end <= firstTick },
 	)
 }
 

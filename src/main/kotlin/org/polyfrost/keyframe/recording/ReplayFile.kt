@@ -478,12 +478,23 @@ private fun ByteBuffer.readVarInt(): Int {
 internal fun copyRecords(from: Path, to: Path, protocol: Int, keep: (ReplayRecord) -> Boolean) {
 	val temp = to.resolveSibling("${to.fileName}.tmp")
 	Files.deleteIfExists(temp)
-	ReplayReader(from, protocol).use { reader ->
-		val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
-		generateSequence(reader::next).filter(keep).forEach { writer.write(it.type, it.tick, it.payload) }
-		writer.close()
-		writer.failure?.let { throw it }
-		reader.appendUnread(temp)
+	try {
+		ReplayReader(from, protocol).use { reader ->
+			val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
+			var lastTick = 0
+			writer.use {
+				for (record in generateSequence(reader::next)) {
+					// a chunk's tick isn't part of its checksum, and the writer would move all later records to a wrong one
+					if (record.tick < lastTick) throw IOException("The recording is damaged")
+					lastTick = record.tick
+					if (keep(record)) writer.write(record.type, record.tick, record.payload)
+				}
+			}
+			writer.failure?.let { throw it }
+			reader.appendUnread(temp)
+		}
+		Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+	} finally {
+		Files.deleteIfExists(temp)
 	}
-	Files.move(temp, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
 }

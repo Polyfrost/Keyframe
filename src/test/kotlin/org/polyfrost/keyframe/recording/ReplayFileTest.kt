@@ -26,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class ReplayFileTest {
@@ -179,9 +180,17 @@ class ReplayFileTest {
 		val crc = CRC32().apply { update(compressed) }.value.toInt()
 		val chunk = ByteBuffer.allocate(16 + compressed.size).putInt(compressed.size).putInt(crc).putInt(0).putInt(raw.size).put(compressed)
 		Files.write(path, chunk.array(), StandardOpenOption.APPEND)
-		val before = Files.readAllBytes(path)
-		assertFailsWith<IOException> { copyRecords(path, path, header.protocol) { true } }
-		assertContentEquals(before, Files.readAllBytes(path))
+		assertNotRewritten(path)
+	}
+
+	@Test
+	fun recordingsWithADamagedChunkTickAreNotRewritten() {
+		val path = threeChunks("copy-tick.pbrm")
+		val bytes = Files.readAllBytes(path)
+		val tick = chunkOffset(bytes, 1) + 8
+		ByteBuffer.wrap(bytes).run { putInt(tick, getInt(tick) + 128) }
+		Files.write(path, bytes)
+		assertNotRewritten(path)
 	}
 
 	@Test
@@ -416,6 +425,13 @@ class ReplayFileTest {
 	private fun readFrom(path: Path, tick: Int): List<Int> = ReplayReader(path, header.protocol).use { reader ->
 		reader.skipBefore(tick + 1)
 		generateSequence { reader.next()?.tick }.toList()
+	}
+
+	private fun assertNotRewritten(path: Path) {
+		val before = Files.readAllBytes(path)
+		assertFailsWith<IOException> { copyRecords(path, path, header.protocol) { true } }
+		assertContentEquals(before, Files.readAllBytes(path))
+		assertFalse(Files.exists(path.resolveSibling("${path.fileName}.tmp")))
 	}
 
 	private fun chunkOffset(bytes: ByteArray, index: Int): Int {

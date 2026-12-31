@@ -898,7 +898,7 @@ object Editor {
 		if (movedTo != null) LOGGER.warn("Could not read {}, moved it to {}", file, movedTo, cause) else LOGGER.warn("Could not read {} or move it", file, cause)
 		val what = if (file == prefsFile) "The editor settings and recording names are" else "The project ${file.nameWithoutExtension} is"
 		val place = keyframeDir.parent.relativize(movedTo ?: file)
-		val next = if (movedTo != null) "The file is now $place" else "Nothing is saved until $place can be moved out of the way"
+		val next = if (movedTo != null) "The file is now $place" else "Until $place can be moved out of the way, changes to it are not saved"
 		Notifications.error("Keyframe", "$what damaged and could not be loaded. $next")
 	}
 

@@ -247,11 +247,17 @@ object Keyframe : KeyframeCore() {
 		player.activeEffectsMap.clear()
 		resetSyncedData(player)
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
+		val hud = Minecraft.getInstance().gui.hud
+		val (fadeIn, stay, fadeOut) = listOf(hud.titleFadeInTime, hud.titleStayTime, hud.titleFadeOutTime)
 		clearHud()
+		hud.setTimes(fadeIn, stay, fadeOut)
 	}
 
-	//? if >=1.21.11
-	override fun clearWaypoints() = WorldCapture.keepWaypoints(emptySet())
+	override fun resetToOrigin() {
+		Minecraft.getInstance().gui.hud.resetTitleTimes()
+		//? if >=1.21.11
+		WorldCapture.clearWaypoints()
+	}
 
 	private fun clearHud() {
 		val hud = Minecraft.getInstance().gui.hud

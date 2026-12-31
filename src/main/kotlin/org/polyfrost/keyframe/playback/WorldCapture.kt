@@ -105,12 +105,16 @@ import java.util.function.IntPredicate
 
 object WorldCapture {
 	private val spawnData = Int2IntOpenHashMap()
+	private var waypointsKnown = true
 
 	fun onAddEntity(id: Int, data: Int) {
 		if ((Keyframe.previewing || Recorder.writing) && Minecraft.getInstance().isSameThread) spawnData.put(id, data)
 	}
 
-	fun reset() = spawnData.clear()
+	fun reset() {
+		spawnData.clear()
+		waypointsKnown = true
+	}
 
 	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): (() -> SavedWorld)? = encoder(channel)?.let { capture(it, previous) }
 
@@ -327,14 +331,15 @@ object WorldCapture {
 		//?}
 		val hud = mc.gui.hud
 		val titleTime = hud.titleTime
+		add(ClientboundSetTitlesAnimationPacket(hud.titleFadeInTime, hud.titleStayTime, hud.titleFadeOutTime))
 		if (titleTime > 0) {
-			add(ClientboundSetTitlesAnimationPacket(hud.titleFadeInTime, hud.titleStayTime, hud.titleFadeOutTime))
 			hud.subtitle?.let { add(ClientboundSetSubtitleTextPacket(it)) }
 			hud.title?.let { add(ClientboundSetTitleTextPacket(it)) }
 		}
 		// entities that left would otherwise pile up for as long as the game records
 		spawnData.keys.removeIf(IntPredicate { level.getEntity(it) == null })
-		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime, waypoints) }
+		val savedWaypoints = waypoints.takeIf { waypointsKnown }
+		return { SavedWorld(players, packChunks(chunks, previous, encode), frames, titleTime, savedWaypoints) }
 	}
 
 	internal fun restore(channel: EmbeddedChannel, world: SavedWorld): List<ByteArray>? {
@@ -369,12 +374,18 @@ object WorldCapture {
 		mc.level?.players()?.filter { it.uuid !in world.players }?.forEach { it.skin }
 		val gone = connection.onlinePlayerIds.filter { it !in world.players }
 		if (gone.isNotEmpty()) connection.handlePlayerInfoRemove(ClientboundPlayerInfoRemovePacket(gone))
+		waypointsKnown = world.waypoints != null
 		//? if >=1.21.11
 		world.waypoints?.let(::keepWaypoints)
 	}
 
 	//? if >=1.21.11 {
-	internal fun keepWaypoints(ids: Set<String>) {
+	internal fun clearWaypoints() {
+		waypointsKnown = true
+		keepWaypoints(emptySet())
+	}
+
+	private fun keepWaypoints(ids: Set<String>) {
 		val mc = Minecraft.getInstance()
 		val waypoints = mc.connection?.waypointManager ?: return
 		waypoints.forEachWaypoint(mc.player ?: return) { if (waypointId(it) !in ids) waypoints.untrackWaypoint(it) }

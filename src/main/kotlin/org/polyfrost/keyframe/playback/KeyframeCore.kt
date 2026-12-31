@@ -255,7 +255,7 @@ abstract class KeyframeCore {
 
 	internal abstract fun clearWorld(level: ClientLevel, player: LocalPlayer)
 
-	internal open fun clearWaypoints() {}
+	internal open fun resetToOrigin() {}
 
 	internal abstract fun scaleTicks(session: Session, rate: Float)
 
@@ -491,7 +491,7 @@ abstract class KeyframeCore {
 		session.latest.clear()
 		session.carried.clear()
 		clearWorld(level, player)
-		clearWaypoints()
+		resetToOrigin()
 		skipToOrigin(session)
 		return true
 	}

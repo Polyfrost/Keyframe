@@ -1,21 +1,24 @@
 package org.polyfrost.keyframe.camera
 
-//? if >1.8.9 {
+//? if >1.8.9
 import net.minecraft.client.Camera
 import net.minecraft.client.Minecraft
+//? if >1.8.9 {
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.util.Mth
+//?}
 import org.polyfrost.keyframe.editor.DEFAULT_FOV
 import org.polyfrost.keyframe.playback.FreeCamera
 
 object ViewCapture {
-	private var yawOffset = 0f
-	private var pitchOffset = 0f
 	private var fovScale = Float.NaN
 	private var playbackFovScale = Float.NaN
+	private var lastFov = DEFAULT_FOV
+	//? if >1.8.9 {
+	private var yawOffset = 0f
+	private var pitchOffset = 0f
 	private var playbackYawOffset = 0f
 	private var playbackPitchOffset = 0f
-	private var lastFov = DEFAULT_FOV
 
 	@JvmStatic
 	fun capture(camera: Camera, partialTick: Float) {
@@ -67,6 +70,7 @@ object ViewCapture {
 
 	@JvmStatic
 	fun playPitch(pitch: Float): Float = pitch + playbackPitchOffset
+	//?}
 
 	@JvmStatic
 	fun fov(fov: Float): Float {
@@ -98,6 +102,8 @@ object ViewCapture {
 		playbackFovScale = scale
 	}
 
+	//? if >1.8.9 {
 	private fun baseFov(): Float = Minecraft.getInstance().options.fov().get().toFloat()
+	//?} else
+	//private fun baseFov(): Float = Minecraft.getInstance().options.fov
 }
-//?}

@@ -1,9 +1,7 @@
 package org.polyfrost.keyframe.playback
 
-import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ReplayFile
-import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
 import org.polyfrost.oneconfig.api.config.v1.ConfigManager
 import org.polyfrost.oneconfig.api.config.v1.Node
@@ -11,13 +9,11 @@ import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Tree
 import org.polyfrost.oneconfig.api.config.v1.applyShareCode
 import org.polyfrost.oneconfig.api.config.v1.toShareCode
-import org.slf4j.LoggerFactory
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
-import java.nio.file.Path
 import java.util.function.BooleanSupplier
 
 private const val PREFIX = ""
@@ -56,8 +52,6 @@ internal fun walkConfigChanges(changes: List<ConfigChange>, applied: Int, tick: 
 private fun tree(id: String): Tree? = ConfigManager.active().trees().firstOrNull { it.id == id }
 
 object ConfigReplay {
-	private val logger = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
-
 	private var changes = emptyList<ConfigChange>()
 	private var live = emptyMap<String, String>()
 	private var applied = 0
@@ -76,18 +70,8 @@ object ConfigReplay {
 		return cancelled
 	}
 
-	fun begin(file: Path, protocol: Int) {
-		changes = try {
-			ReplayReader(file, protocol).use { reader ->
-				generateSequence { reader.next { type, _ -> type == ReplayFile.CONFIG_CHANGE } }
-					.filter { it.type == ReplayFile.CONFIG_CHANGE }
-					.mapNotNull(::decodeConfigChange)
-					.toList()
-			}
-		} catch (e: IOException) {
-			logger.warn("Could not read the recorded config changes", e)
-			emptyList()
-		}
+	internal fun begin(setup: List<ReplayRecord>) {
+		changes = setup.filter { it.type == ReplayFile.CONFIG_CHANGE }.mapNotNull(::decodeConfigChange)
 		live = changes.map { it.tree }.distinct().mapNotNull { id -> tree(id)?.let { id to it.toShareCode(PREFIX) } }.toMap()
 		applied = changes.size
 		at(Int.MIN_VALUE)

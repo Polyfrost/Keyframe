@@ -11,6 +11,7 @@ import org.polyfrost.keyframe.compat.tick
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
 *///?}
+import org.polyfrost.keyframe.editor.Editor
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.export.MAX_PRE_ROLL_TICKS
 import org.polyfrost.keyframe.playback.packetId
@@ -18,7 +19,6 @@ import org.polyfrost.oneconfig.api.notifications.v1.Notification
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationAction
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
-import org.polyfrost.oneconfig.utils.v1.NetworkUtils
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -263,15 +263,13 @@ object ShadowReplay {
 		Minecraft.getInstance().player?.sendOverlayMessage(if (paused) "Shadow Replay paused" else "Shadow Replay resumed")
 	}
 
-	internal fun announceSaved() {
+	internal fun announceSaved(file: Path, startTick: Int) {
 		if (!KeyframeConfig.clipNotifications) return
 		Minecraft.getInstance().execute {
-			Notifications.builder("Keyframe", "Saved a clip")
+			val watch = if (Minecraft.getInstance().level == null) "Watch" else "Leave and watch"
+			Notifications.builder("Keyframe", "Saved a clip. Find it in Replays on the main menu")
 				.type(NotificationType.SUCCESS)
-				.action("Open folder") {
-					Files.createDirectories(Recorder.clipsDirectory)
-					NetworkUtils.browseLink(Recorder.clipsDirectory.toUri().toString())
-				}
+				.action(NotificationAction(watch, primary = true) { Editor.open(file, startTick) })
 				.send()
 		}
 	}

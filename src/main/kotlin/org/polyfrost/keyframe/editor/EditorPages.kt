@@ -7,13 +7,18 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,9 +38,14 @@ import org.polyfrost.oneconfig.api.ui.v1.components.Select
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,12 +71,22 @@ private val INSPECTOR_WIDTH = 248.dp
 private val MIN_RECORDINGS_WIDTH = 264.dp
 private val MIN_VIDEO_WIDTH = 220.dp
 private val TAB_LINE = 2.dp
+private val SCRUB_HEIGHT = 32.dp
 private const val WIDE_ASPECT = 16f / 9f
 private val PROJECT_WIDTH = 180.dp
 
 @Composable
 internal fun EditorPages() {
-	val exporting = Editor.exportPage && Editor.clips.isNotEmpty()
+	updateTransition(Editor.page, label = "page").Crossfade(Modifier.fillMaxSize(), tween(FADE_MILLIS), contentKey = { it == EditorPage.REPLAYS }) {
+		if (it == EditorPage.REPLAYS) ReplaysPage() else StagePages(it)
+	}
+}
+
+@Composable
+private fun StagePages(page: EditorPage) {
+	val watching = page == EditorPage.WATCH
+	val exporting = page == EditorPage.EXPORT && Editor.clips.isNotEmpty()
+	val editing = !watching && !exporting
 	BoxWithConstraints(Modifier.fillMaxSize()) {
 		val paneWidth = { bottom: Dp, min: Dp ->
 			val stageHeight = maxHeight - BAR_HEIGHT - bottom - 2.dp
@@ -76,46 +96,68 @@ internal fun EditorPages() {
 		val recordingsWidth = paneWidth(TIMELINE_HEIGHT, MIN_RECORDINGS_WIDTH)
 		val videoWidth = paneWidth(BAR_HEIGHT, MIN_VIDEO_WIDTH)
 		Column(Modifier.fillMaxSize().releasesFocus()) {
-			TopBar(exporting)
+			if (watching) WatchBar() else TopBar(exporting)
 			HorizontalLine()
 			Row(Modifier.fillMaxWidth().weight(1f)) {
-				SlidePane(!exporting, recordingsWidth, Alignment.End) {
-					Label("Library", Modifier.padding(bottom = PANEL_GAP), size = 15.sp, weight = FontWeight.SemiBold)
+				SlidePane(editing, recordingsWidth, Alignment.End) {
+					Label("Replays", Modifier.padding(bottom = PANEL_GAP), size = 15.sp, weight = FontWeight.SemiBold)
 					RecordingList()
 				}
 				PreviewArea(Modifier.weight(1f).fillMaxHeight())
-				SlidePane(!exporting && inspecting, INSPECTOR_WIDTH, Alignment.Start) { Inspector() }
+				SlidePane(editing && inspecting, INSPECTOR_WIDTH, Alignment.Start) { Inspector() }
 				SlidePane(exporting, videoWidth, Alignment.Start) {
 					VideoSettings(OneConfigTheme.current.sidebarBackground)
 					ExportFooter()
 				}
 			}
 			HorizontalLine()
-			TimelinePane(exporting)
+			TimelinePane(editing)
 		}
 	}
 }
 
 @Composable
-private fun TopBar(exporting: Boolean) {
-	val hasClips = Editor.clips.isNotEmpty()
+internal fun Bar(content: @Composable RowScope.() -> Unit) {
 	Row(
 		Modifier.fillMaxWidth()
 			.height(BAR_HEIGHT)
 			.background(OneConfigTheme.current.sidebarBackground)
 			.padding(horizontal = PANEL_PADDING),
 		verticalAlignment = Alignment.CenterVertically,
-	) {
-		PanelIcon("left-arrow", "Close the editor") { Editor.close() }
-		PageTab("Edit", !exporting, true) { Editor.exportPage = false }
-		PageTab("Export", exporting, hasClips) { Editor.exportPage = true }
+		content = content,
+	)
+}
+
+@Composable
+internal fun BarIcons() {
+	PanelIcon("folder", "Open the Keyframe folder") { Editor.openFolder() }
+	PanelIcon("settings", "Mods") { Editor.openElsewhere { OneConfigUI.open("oneconfig:mods") } }
+	PanelIcon("eye", "Options") { Editor.openElsewhere { Minecraft.getInstance().gui.setScreen(optionsScreen(EditorScreen())) } }
+}
+
+@Composable
+private fun WatchBar() {
+	Bar {
+		PanelIcon("left-arrow", "Back (Esc)") { Editor.back() }
+		Label(Editor.clips.firstOrNull()?.let { Editor.label(it, 0) }.orEmpty(), Modifier.weight(1f).padding(horizontal = PANEL_GAP), size = 15.sp, weight = FontWeight.SemiBold)
+		ActionButton("Edit", "scissors", enabled = Editor.clips.isNotEmpty()) { Editor.show(EditorPage.EDIT) }
+		Spacer(Modifier.width(PANEL_GAP))
+		ActionButton("Export video", null, enabled = Editor.clips.isNotEmpty(), primary = true) { Editor.show(EditorPage.EXPORT) }
+	}
+}
+
+@Composable
+private fun TopBar(exporting: Boolean) {
+	val hasClips = Editor.clips.isNotEmpty()
+	Bar {
+		PanelIcon("left-arrow", "Back (Esc)") { Editor.back() }
+		PageTab("Edit", !exporting, true) { Editor.show(EditorPage.EDIT) }
+		PageTab("Export", exporting, hasClips) { Editor.show(EditorPage.EXPORT) }
 		Spacer(Modifier.width(16.dp))
 		ProjectPicker()
 		Spacer(Modifier.weight(1f))
-		PanelIcon("folder", "Open the Keyframe folder") { Editor.openFolder() }
 		PanelIcon("keyboard", "Keyboard shortcuts (?)") { Editor.shortcuts = true }
-		PanelIcon("settings", "Mods") { Editor.openElsewhere { OneConfigUI.open("oneconfig:mods") } }
-		PanelIcon("eye", "Options") { Editor.openElsewhere { Minecraft.getInstance().gui.setScreen(optionsScreen(EditorScreen())) } }
+		BarIcons()
 	}
 }
 
@@ -179,9 +221,9 @@ private fun SlidePane(open: Boolean, width: Dp, edge: Alignment.Horizontal, cont
 }
 
 @Composable
-private fun TimelinePane(exporting: Boolean) {
-	val height by animateDpAsState(if (exporting) BAR_HEIGHT else TIMELINE_HEIGHT, panelMotion(Dp.VisibilityThreshold))
-	val tools by animateFloatAsState(if (exporting) 0f else 1f, tween(FADE_MILLIS))
+private fun TimelinePane(editing: Boolean) {
+	val height by animateDpAsState(if (editing) TIMELINE_HEIGHT else BAR_HEIGHT, panelMotion(Dp.VisibilityThreshold))
+	val tools by animateFloatAsState(if (editing) 1f else 0f, tween(FADE_MILLIS))
 	Column(
 		Modifier.fillMaxWidth()
 			.height(height)
@@ -195,7 +237,8 @@ private fun TimelinePane(exporting: Boolean) {
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Transport()
-			if (tools > 0f) {
+			if (!editing) ScrubBar(Modifier.weight(1f))
+			if (tools > 0f && editing) {
 				Row(
 					Modifier.weight(1f).graphicsLayer { alpha = tools },
 					horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -218,10 +261,41 @@ private fun TimelinePane(exporting: Boolean) {
 }
 
 @Composable
+private fun ScrubBar(modifier: Modifier = Modifier) {
+	val accent = OneConfigTheme.accent
+	val track = OneConfigTheme.current.chipBackground
+	Canvas(
+		modifier.height(SCRUB_HEIGHT)
+			.pointerInput(Unit) {
+				awaitEachGesture {
+					val time = { x: Float -> (x / size.width * Editor.total).toInt().coerceIn(0, maxOf(Editor.total - 1, 0)) }
+					var x = awaitFirstDown().position.x
+					Editor.scrub(time(x))
+					while (true) {
+						val change = awaitPointerEvent().changes.first()
+						x = change.position.x
+						if (change.changedToUp()) break
+						Editor.scrub(time(x))
+					}
+					Editor.seek(time(x))
+				}
+			},
+	) {
+		val line = 4.dp.toPx()
+		val radius = CornerRadius(line / 2)
+		val top = (size.height - line) / 2
+		val at = size.width * Editor.playhead / maxOf(Editor.total, 1)
+		drawRoundRect(track, Offset(0f, top), Size(size.width, line), radius)
+		drawRoundRect(accent, Offset(0f, top), Size(at, line), radius)
+		drawCircle(accent, 7.dp.toPx(), Offset(at, size.height / 2))
+	}
+}
+
+@Composable
 private fun lineColor(): Color = OneConfigTheme.current.run { borderColor.compositeOver(sidebarBackground) }
 
 @Composable
-private fun HorizontalLine() {
+internal fun HorizontalLine() {
 	Box(Modifier.fillMaxWidth().height(1.dp).background(lineColor()))
 }
 

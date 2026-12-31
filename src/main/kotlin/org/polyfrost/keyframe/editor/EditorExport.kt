@@ -24,6 +24,7 @@ import org.polyfrost.keyframe.export.withBestEncoder
 import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.Recorder
+import org.polyfrost.oneconfig.api.notifications.v1.NotificationAction
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.platform.v1.DesktopHelper
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
@@ -111,7 +112,7 @@ object EditorExport {
 	private fun abort(job: Job) {
 		this.job = null
 		if (!failedWithLog(job)) clean(job)
-		Editor.open()
+		Editor.reopen()
 	}
 
 	private fun finish(job: Job) {
@@ -130,11 +131,15 @@ object EditorExport {
 			if (failure == null) clean(job) else LOGGER.warn(hideHome("Could not join the parts in ${job.parts}: $failure"))
 			mc.execute {
 				if (failure == null) {
-					Notifications.send("Keyframe", "Saved ${output.fileName}. Click to open the folder", NotificationType.SUCCESS, onClick = Runnable { DesktopHelper.open(output.parent.toFile()) })
+					Notifications.builder("Keyframe", "Your video is ready: ${output.fileName}")
+						.type(NotificationType.SUCCESS)
+						.action(NotificationAction("Play", primary = true) { DesktopHelper.open(output.toFile()) })
+						.action("Show in folder") { Editor.reveal(output) }
+						.send()
 				} else {
 					Notifications.error("Keyframe", hideHome("Could not join the parts: ${failure.lines().last().take(200)}. They are in ${job.parts}"))
 				}
-				Editor.open()
+				Editor.reopen()
 			}
 		}
 	}

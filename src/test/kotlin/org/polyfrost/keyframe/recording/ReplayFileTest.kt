@@ -245,10 +245,12 @@ class ReplayFileTest {
 			writer.write(ReplayFile.PLAY_FRAME, 15, byteArrayOf(0))
 			writer.write(ReplayFile.RESOURCE_PACKS, 20, encodePacks(second))
 		}
-		assertEquals(first, ReplayReader(path, header.protocol).use { packsAt(it, 0) })
-		assertEquals(first, ReplayReader(path, header.protocol).use { packsAt(it, 19) })
-		assertEquals(second, ReplayReader(path, header.protocol).use { packsAt(it, 20) })
-		assertEquals(emptyList(), ReplayReader(write("none.pbrm") {}, header.protocol).use { packsAt(it, 5) })
+		val setup = scanRecording(path, header.protocol).setup
+		assertEquals(readSetup(path, header.protocol).map { it.tick }, setup.map { it.tick })
+		assertEquals(first, packsAt(setup, 0))
+		assertEquals(first, packsAt(setup, 19))
+		assertEquals(second, packsAt(setup, 20))
+		assertEquals(emptyList(), packsAt(emptyList(), 5))
 	}
 
 	@Test
@@ -431,6 +433,33 @@ class ReplayFileTest {
 		ReplayReader(path, header.protocol).use { reader ->
 			reader.skipBefore(5000)
 			assertEquals(1, generateSequence { reader.next() }.count { it.tick == 999 })
+		}
+	}
+
+	@Test
+	fun failedScansAndOtherClipsKeepTheFile() {
+		fun scan(playable: Boolean, vararg clips: Clip) =
+			RecordingInfo(Path.of("a.pbrm"), clips.toList(), 0, 0, FloatArray(0), emptyList(), emptyList(), playable)
+		val clip = Clip(10, 20)
+		assert(holdsOtherClips(scan(false), clip))
+		assert(holdsOtherClips(scan(true, clip, Clip(30, 40)), clip))
+		assert(!holdsOtherClips(scan(true, clip), clip))
+		assert(!holdsOtherClips(null, clip))
+	}
+
+	@Test
+	fun skipBeforeStopsAtATornChunk() {
+		val path = write("torn-skip.pbrm") { writer ->
+			for (tick in 0 until 1000) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(tick.toByte()))
+		}
+		Files.write(path, Files.readAllBytes(path).dropLast(3).toByteArray())
+		ReplayReader(path, header.protocol).use { reader ->
+			reader.skipBefore(5000)
+			assertNull(reader.next())
+		}
+		ReplayReader(path, header.protocol).use { reader ->
+			reader.skipBefore(650)
+			assert(reader.next()!!.tick in 500..650)
 		}
 	}
 

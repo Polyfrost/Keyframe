@@ -2,9 +2,9 @@ package org.polyfrost.keyframe.mixin;
 
 //? if 1.8.9 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.entity.Entity;
 import org.objectweb.asm.Opcodes;
@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.LevelRenderer;
+import org.polyfrost.keyframe.camera.ViewCapture;
 import org.polyfrost.keyframe.compat.ArgentumCompat;
 import org.polyfrost.keyframe.playback.CursorSample;
 import net.minecraft.client.DeltaTracker;
@@ -91,9 +92,11 @@ abstract class Mixin_GameRenderer_Core {
 		ArgentumCompat.finishCulling(renderer);
 	}
 
-	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))
-	private float keyframe$freeCameraFov(float fov) {
-		return Puppet.freeCameraFov(fov);
+	// Zoom mods change the return value, and only a method wrapper is sure to run after them.
+	@WrapMethod(method = "getFov")
+	private float keyframe$fov(float tickDelta, boolean worldPass, Operation<Float> original) {
+		float fov = original.call(tickDelta, worldPass);
+		return worldPass ? ViewCapture.fov(fov) : fov;
 	}
 
 	@Inject(method = "transformCamera", at = @At("HEAD"))

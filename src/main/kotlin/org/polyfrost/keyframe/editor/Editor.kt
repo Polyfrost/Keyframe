@@ -270,8 +270,13 @@ object Editor {
 	private fun leaveWorld() {
 		val mc = Minecraft.getInstance()
 		if (Keyframe.active || mc.level == null) return
-		mc.connection?.connection?.disconnect(Component.literal("Opened the Keyframe editor"))
+		val connection = mc.connection?.connection
+		val reason = Component.literal("Opened the Keyframe editor")
+		//? if >=1.21.1
+		connection?.disconnect(reason)
 		mc.disconnect(EditorScreen(), false)
+		//? if <1.21.1
+		/*connection?.disconnect(reason)*/
 	}
 
 	fun openElsewhere(open: () -> Unit) {

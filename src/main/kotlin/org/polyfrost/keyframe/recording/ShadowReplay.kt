@@ -48,7 +48,7 @@ internal class ClipBoot(
 	val login: BitSet,
 	val respawn: BitSet,
 	val chunk: BitSet,
-	val spawn: BitSet,
+	val captured: BitSet,
 	val position: BitSet,
 	val expand: (payload: ByteArray, tick: Int) -> List<ReplayRecord>?,
 )
@@ -164,7 +164,7 @@ internal fun trimClips(from: Path, to: Path, protocol: Int, clips: List<Clip>, l
 						boot.chunk[id] -> run = null
 						boot.position[id] -> position = record
 					}
-					if (id >= 0 && !boot.spawn[id] && !boot.position[id]) run?.add(record)
+					if (id >= 0 && !boot.captured[id] && !boot.position[id]) run?.add(record)
 				}
 				in KEPT_BEFORE_CLIP -> latest[if (record.type == ReplayFile.CHANNEL) "channel:${decodeChannel(record.payload)?.first}" else record.type] = record
 			}
@@ -193,14 +193,14 @@ object ShadowReplay {
 		private set
 	internal var resumedAt = 0
 
-	val keepsClips: Boolean get() = KeyframeConfig.shadowReplay && !paused
+	val keepsClips: Boolean get() = KeyframeConfig.enabled && KeyframeConfig.shadowReplay && !paused
 
 	fun saveLast() = save(KeyframeConfig.clipLength)
 
 	fun save(seconds: Int) {
 		val player = Minecraft.getInstance().player ?: return
+		if (!KeyframeConfig.enabled || !KeyframeConfig.shadowReplay) return
 		if (paused) return player.sendOverlayMessage("Shadow Replay is paused")
-		if (!KeyframeConfig.shadowReplay) return
 		val now = Recorder.currentTick
 		val doubled = now - lastSave <= DOUBLE_TAP_TICKS
 		lastSave = if (doubled) Int.MIN_VALUE / 2 else now
@@ -217,6 +217,10 @@ object ShadowReplay {
 	}
 
 	internal fun offer(kind: HighlightKind, clip: Clip) {
+		if (KeyframeConfig.autoSaveHighlights) {
+			Recorder.requestClip(clip.start, clip.end)
+			return
+		}
 		val label = kind.label.lowercase()
 		val merged = offer?.let { Clip(minOf(it.clip.start, clip.start), maxOf(it.clip.end, clip.end)) } ?: clip
 		val next = Offer(label, merged)
@@ -253,6 +257,7 @@ object ShadowReplay {
 	}
 
 	fun togglePause() {
+		if (!KeyframeConfig.enabled) return
 		paused = !paused
 		if (!paused) resumedAt = Recorder.currentTick
 		Minecraft.getInstance().player?.sendOverlayMessage(if (paused) "Shadow Replay paused" else "Shadow Replay resumed")

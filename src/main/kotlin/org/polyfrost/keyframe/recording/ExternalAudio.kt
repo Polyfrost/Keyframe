@@ -83,7 +83,7 @@ object ExternalAudio {
 
 	private class Capture(
 		stream: Int,
-		track: String,
+		private val track: String,
 		read: (ByteArray) -> Boolean,
 		private val release: () -> Unit,
 	) {
@@ -106,7 +106,11 @@ object ExternalAudio {
 
 		fun close() {
 			alive = false
-			runCatching(release)
+			try {
+				release()
+			} catch (e: Exception) {
+				LOGGER.warn("Could not close the {} recording", track, e)
+			}
 			thread.join(CLOSE_TIMEOUT_MILLIS)
 		}
 	}

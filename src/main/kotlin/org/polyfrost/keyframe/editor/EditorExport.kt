@@ -79,7 +79,7 @@ object EditorExport {
 		val file = Recorder.replayFile(clip.file)
 		try {
 			if (job.clips.size > 1) Notifications.info("Keyframe", "Rendering part ${index + 1} of ${job.clips.size}")
-			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty())
+			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty(), setup = Editor.replayScan(file)?.setup)
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
 			Notifications.error("Keyframe", hideHome("Could not render part ${index + 1}: ${e.message}"))
@@ -118,11 +118,11 @@ object EditorExport {
 		this.job = null
 		val settings = job.settings
 		val mc = Minecraft.getInstance()
-		val parts = job.clips.indices.map { partFile(job, it)!! }
 		val extension = settings.container.extension
 		val output = generateSequence(1) { it + 1 }.map { settings.outputDir.resolve(if (it == 1) "${job.stem}.$extension" else "${job.stem} $it.$extension") }.first { !Files.exists(it) }
 		thread(name = "Keyframe Export", isDaemon = true) {
 			val failure = try {
+				val parts = job.clips.indices.map { partFile(job, it) ?: throw IOException("part ${it + 1} is missing") }
 				join(Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot), job, parts, output)
 			} catch (e: IOException) {
 				e.message ?: e.toString()

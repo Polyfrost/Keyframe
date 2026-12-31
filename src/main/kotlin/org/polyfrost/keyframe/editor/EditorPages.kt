@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.minecraft.client.Minecraft
-import org.polyfrost.keyframe.compat.videoOptionsScreen
+import org.polyfrost.keyframe.compat.optionsScreen
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.open
 *///?}
@@ -116,7 +116,7 @@ private fun TopBar(exporting: Boolean) {
 		PanelIcon("folder", "Open the Keyframe folder") { Editor.openFolder() }
 		PanelIcon("keyboard", "Keyboard shortcuts (?)") { Editor.shortcuts = true }
 		PanelIcon("settings", "Mods") { Editor.openElsewhere { OneConfigUI.open("oneconfig:mods") } }
-		PanelIcon("eye", "Video settings") { Editor.openElsewhere { Minecraft.getInstance().gui.setScreen(videoOptionsScreen(EditorScreen())) } }
+		PanelIcon("eye", "Options") { Editor.openElsewhere { Minecraft.getInstance().gui.setScreen(optionsScreen(EditorScreen())) } }
 	}
 }
 

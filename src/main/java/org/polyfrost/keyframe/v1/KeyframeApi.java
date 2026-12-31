@@ -15,7 +15,7 @@ import java.util.List;
  *
  * @since 1.0.0-rc.24
  */
-@SuppressWarnings("PreferKotlin")
+@SuppressWarnings("PreferKotlin") // API compatibility
 public final class KeyframeApi {
 	private KeyframeApi() {
 	}
@@ -141,7 +141,8 @@ public final class KeyframeApi {
 	}
 
 	/**
-	 * Opens the Keyframe editor. Finishes any recording in progress first. Call on the client thread.
+	 * Opens the Keyframe editor. Finishes any recording in progress and leaves the current world first. Call on the
+	 * client thread.
 	 *
 	 * @since 1.0.0-rc.24
 	 */
@@ -152,7 +153,8 @@ public final class KeyframeApi {
 	/**
 	 * Opens the Keyframe editor on a recording. If a clip on the timeline already comes from the recording, the
 	 * editor selects it; otherwise it adds the recording to the end of the timeline. The playhead then moves to the
-	 * start of that clip. Finishes any recording in progress first. Call on the client thread.
+	 * start of that clip. Finishes any recording in progress and leaves the current world first. Call on the client
+	 * thread.
 	 *
 	 * @param recording a {@code .pbrm} file from {@link #recordingsDirectory()} or {@link #clipsDirectory()}
 	 * @since 1.0.0-rc.24

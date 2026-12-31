@@ -1,6 +1,5 @@
 package org.polyfrost.keyframe.mixin;
 
-//? if >1.8.9 {
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.polyfrost.keyframe.export.Export;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,4 +19,3 @@ abstract class Mixin_PhosphorFeedback_PolyBlur {
 		return fps > 0 ? (float) Math.pow(feedback, REF_FPS / fps) : feedback;
 	}
 }
-//?}

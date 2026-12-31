@@ -1,13 +1,13 @@
 package org.polyfrost.keyframe.mixin;
 
 //? if 1.8.9 {
-/*import org.polyfrost.keyframe.export.AudioCapture;
+/*import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import org.polyfrost.keyframe.export.AudioCapture;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Pseudo
 @Mixin(targets = "io.github.moehreag.soundfix.sounds.SoundEngine", remap = false)
@@ -17,9 +17,9 @@ abstract class Mixin_SoundFixEngine_Audio {
 		AudioCapture.tick();
 	}
 
-	@Inject(method = "shouldChangeDevice", at = @At("RETURN"), cancellable = true)
-	private void keyframe$holdLoopback(CallbackInfoReturnable<Boolean> cir) {
-		if (AudioCapture.getArmed()) cir.setReturnValue(false);
+	@ModifyReturnValue(method = "shouldChangeDevice", at = @At("RETURN"))
+	private boolean keyframe$holdLoopback(boolean change) {
+		return change && !AudioCapture.getArmed();
 	}
 }
 *///?}

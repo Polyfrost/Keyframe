@@ -43,7 +43,9 @@ import org.polyfrost.keyframe.compat.colorTexture
 *///?}
 //? if <26.2 {
 /*import org.polyfrost.keyframe.compat.hud
+import org.polyfrost.keyframe.compat.isHidden
 import org.polyfrost.keyframe.compat.mainRenderTarget
+import org.polyfrost.keyframe.compat.toggle
 *///?}
 //? if >=1.21.1 <1.21.11 {
 /*import org.polyfrost.keyframe.compat.init
@@ -101,7 +103,7 @@ internal fun frameNanos(frame: Long, fps: Int): Long = frame * NANOS_PER_SECOND 
 internal fun audioSamples(frame: Long, fps: Int): Int =
 	((frame + 1) * AUDIO_SAMPLE_RATE / fps - frame * AUDIO_SAMPLE_RATE / fps).toInt()
 
-internal fun preRollFrames(startTick: Int, fps: Int): Int = minOf(startTick, MAX_PRE_ROLL_TICKS) * fps / 20
+internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps / 20
 
 private val HOME = System.getProperty("user.home").orEmpty().trimEnd('/', '\\')
 
@@ -142,7 +144,7 @@ object Export {
 	@JvmStatic
 	fun guiScale(guiScale: Int, height: Int): Int = if (session == null) guiScale else normalizedGuiScale(guiScale, height, screenHeight)
 
-	fun start(settings: ExportSettings, totalFrames: Int, startTick: Int) {
+	fun start(settings: ExportSettings, totalFrames: Int, preRollTicks: Int) {
 		val problem = if (busy) "an export is already running" else problem(settings, totalFrames)
 		if (problem != null) {
 			report("Export failed: $problem")
@@ -162,12 +164,13 @@ object Export {
 			try {
 				val ffmpeg = Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot)
 				Files.createDirectories(settings.outputDir)
-				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, startTick, ffmpeg, nv12)
+				val session = Session(settings.withBestEncoder(ffmpeg), totalFrames, preRollTicks, ffmpeg, nv12)
 				mc.execute { begin(session) }
 			} catch (e: Exception) {
 				mc.execute { nv12?.close() }
 				done("Export failed: ${e.message ?: e}")
 			} catch (e: OutOfMemoryError) {
+				LOGGER.warn("Ran out of memory while starting the export", e)
 				mc.execute { nv12?.close() }
 				done("Export failed: not enough memory for ${settings.width}x${settings.height}")
 			}
@@ -293,11 +296,20 @@ object Export {
 	@JvmStatic
 	fun discardsFrame(): Boolean {
 		val session = session ?: return false
-		return session.armed && session.frame >= 0 && !session.readyBefore && System.nanoTime() - session.lastReady < READINESS_TIMEOUT
+		if (!session.armed || session.frame < 0 || System.nanoTime() - session.lastReady >= READINESS_TIMEOUT) return false
+		// drawing the level can queue chunks, and the capture has to follow this answer even if they finish right after it
+		if (session.readyBefore) session.readyBefore = ready()
+		return !session.readyBefore
 	}
 
 	@JvmStatic
-	fun partialTick(): Float = session?.schedule?.partial() ?: 0f
+	fun repeatsFrame(): Boolean {
+		val session = session?.takeIf { it.armed } ?: return false
+		return (session.clockFrame == session.frame).also { session.clockFrame = session.frame }
+	}
+
+	@JvmStatic
+	fun partialTick(): Float = if (Keyframe.exportEnded) 0f else session?.schedule?.partial() ?: 0f
 
 	@JvmStatic
 	fun acquireSurface(): Boolean {
@@ -324,6 +336,23 @@ object Export {
 
 	@JvmStatic
 	fun renderHud(): Boolean = FreeCamera.current == null && (session?.settings?.hud ?: (!Keyframe.previewing || KeyframeConfig.hud))
+
+	private var hidingHud = false
+
+	@JvmStatic
+	fun hideHud() {
+		val hud = Minecraft.getInstance().gui.hud
+		if (hidingHud || renderHud() || hud.isHidden) return
+		hud.toggle()
+		hidingHud = true
+	}
+
+	@JvmStatic
+	fun restoreHud() {
+		if (!hidingHud) return
+		hidingHud = false
+		Minecraft.getInstance().gui.hud.toggle()
+	}
 
 	@JvmStatic
 	fun renderHand(): Boolean = FreeCamera.current == null && (session?.settings?.hand ?: (!Keyframe.previewing || KeyframeConfig.hand))
@@ -617,7 +646,11 @@ object Export {
 
 	private fun failed(session: Session, reason: String) {
 		val tail = logTail(session.log).takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-		runCatching { deleteTemps(session) }
+		try {
+			deleteTemps(session)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not delete the temporary files", e)
+		}
 		done("Export failed at frame ${session.frame}: $reason$tail. Log: ${session.log}")
 	}
 
@@ -631,9 +664,11 @@ object Export {
 		session.nv12?.close()
 		session.writer.interrupt()
 		session.process.destroyForcibly().waitFor()
-		runCatching {
+		try {
 			deleteTemps(session)
 			Files.deleteIfExists(session.log)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not delete the temporary files", e)
 		}
 	}
 
@@ -721,7 +756,7 @@ object Export {
 		var data: ByteBuffer? = null
 	}
 
-	private class Session(val settings: ExportSettings, val totalFrames: Int, startTick: Int, val ffmpeg: Path, val nv12: Nv12Converter?) {
+	private class Session(val settings: ExportSettings, val totalFrames: Int, preRollTicks: Int, val ffmpeg: Path, val nv12: Nv12Converter?) {
 		private val stem = settings.outputDir.resolve("keyframe-${Util.getFilenameFormattedDateTime()}").toString()
 		val video: Path = Path.of("$stem.tmp.mkv")
 		val pcm: Path = Path.of("$stem.tmp.pcm")
@@ -747,7 +782,7 @@ object Export {
 
 		val schedule = TickSchedule(settings.renderFps)
 		val renderFrames = totalFrames * settings.blurSamples
-		val firstFrame = -preRollFrames(startTick, settings.renderFps)
+		val firstFrame = -preRollFrames(preRollTicks, settings.renderFps)
 		var frame = firstFrame
 		var pendingTicks = 0
 		var origin = 0L
@@ -758,6 +793,7 @@ object Export {
 		var armed = false
 		var ticking = false
 		var readyBefore = false
+		var clockFrame = Int.MIN_VALUE
 		var lastReady = 0L
 		var warned = false
 		var fadeIn = 0.0

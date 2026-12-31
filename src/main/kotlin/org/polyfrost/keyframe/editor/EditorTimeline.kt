@@ -3,6 +3,8 @@
 package org.polyfrost.keyframe.editor
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -30,6 +32,7 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -59,6 +62,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -112,7 +116,9 @@ private const val WHEEL_ZOOM = 1.25f
 private const val WHEEL_DISTANCE = 4f
 private const val WHEEL_HORIZONTAL_BOOST = 4f
 private const val THUMBNAIL_CACHE = 256
-private val EDGE_GRAB = 6.dp
+private val EDGE_GRAB = 8.dp
+private val HANDLE_WIDTH = 3.dp
+private val HANDLE_HEIGHT = 28.dp
 private val LABEL_MIN_WIDTH = 64.dp
 private const val DRAG_SLOP = 4f
 private val TITLE_COLOR = Color(0xFF8E6BD8)
@@ -254,8 +260,10 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 		val viewportPx = with(density) { maxWidth.toPx() }
 		val zoom by animateFloatAsState(Editor.zoom, panelMotion())
 		val pixelsPerTick = viewportPx / total * zoom
+		val titleLane by animateDpAsState(if (project.titles.isEmpty()) 0.dp else TITLE_LANE, panelMotion(Dp.VisibilityThreshold))
+		val cameraLane by animateDpAsState(if (Editor.showsCamera || project.clips.any { it.camera.isNotEmpty() }) CAMERA_LANE else 0.dp, panelMotion(Dp.VisibilityThreshold))
 		val layout = with(density) {
-			Layout(project.clips, project.titles, pixelsPerTick, RULER_HEIGHT.toPx(), TITLE_LANE.toPx(), CAMERA_LANE.toPx(), EDGE_GRAB.toPx(), GRIP_HEIGHT.toPx(), KEY_GRAB.toPx())
+			Layout(project.clips, project.titles, pixelsPerTick, RULER_HEIGHT.toPx(), titleLane.toPx(), cameraLane.toPx(), EDGE_GRAB.toPx(), GRIP_HEIGHT.toPx(), KEY_GRAB.toPx())
 		}
 		val current by rememberUpdatedState(layout)
 		var dragging by remember { mutableStateOf<Int?>(null) }
@@ -392,7 +400,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 				) {
 					val visible = Editor.scroll.value.toFloat()..Editor.scroll.value + viewportPx
 					drawRuler(layout, secondary, density.density, visible)
-					layout.titles.forEachIndexed { index, title ->
+					if (layout.titleHeight > CLIP_GAP.toPx()) layout.titles.forEachIndexed { index, title ->
 						val highlight = if (Editor.selectedTitle == index) selection.value else 0f
 						drawTitle(layout, title, clipShape, highlight, accent)
 					}
@@ -401,7 +409,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 						drawClip(layout, index, clip, clipShape, lerp(clipColor, accent.copy(alpha = 0.45f), highlight), highlight, accent, secondary, dragging == index, visible)
 					}
 					drawCrossfades(layout, accent)
-					drawCameraLane(layout, Editor.selectedKey, selection.value, accent, secondary)
+					if (layout.cameraHeight > CLIP_GAP.toPx()) drawCameraLane(layout, Editor.selectedKey, selection.value, accent, secondary)
 					if (project.range != null) drawExportRange(layout, exportRange(project), accent)
 					band?.let {
 						drawRect(accent.copy(alpha = 0.2f), Offset(it.start, layout.clipTop), Size(it.endInclusive - it.start, size.height - layout.clipTop))
@@ -729,8 +737,20 @@ private fun DrawScope.drawClip(
 				drawActivity(info, clip, width, height, range, muted.copy(alpha = 0.55f * alpha), accent.copy(alpha = alpha), layout.pixelsPerTick, (visible.start - left)..(visible.endInclusive - left))
 			}
 			drawFades(clip, width, height, layout)
+			drawTrimHandles(width, height, layout.edgeGrab, (0.55f + 0.45f * highlight) * alpha)
 		}
 		if (highlight > 0f) drawOutline(outline, accent.copy(alpha = alpha * highlight), style = Stroke(1.dp.toPx()))
+	}
+}
+
+private fun DrawScope.drawTrimHandles(width: Float, height: Float, edgeGrab: Float, alpha: Float) {
+	if (width < edgeGrab * 4) return
+	val handle = Size(HANDLE_WIDTH.toPx(), minOf(HANDLE_HEIGHT.toPx(), height / 2))
+	val inset = (edgeGrab - handle.width) / 2
+	val top = (height - handle.height) / 2
+	for (x in floatArrayOf(inset, width - inset - handle.width)) {
+		drawRoundRect(Color.Black.copy(alpha = 0.5f * alpha), Offset(x - 1.dp.toPx(), top - 1.dp.toPx()), Size(handle.width + 2.dp.toPx(), handle.height + 2.dp.toPx()), CornerRadius(handle.width))
+		drawRoundRect(Color.White.copy(alpha = alpha), Offset(x, top), handle, CornerRadius(handle.width / 2))
 	}
 }
 

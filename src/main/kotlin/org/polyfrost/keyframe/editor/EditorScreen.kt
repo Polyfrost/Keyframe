@@ -783,7 +783,7 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 				},
 			contentAlignment = Alignment.Center,
 		) {
-			val overlays = Editor.live && Editor.page != EditorPage.WATCH
+			val overlays = Editor.live && Editor.showsCamera && Editor.page != EditorPage.WATCH
 			if (Editor.guides && overlays) FrameGuides(Modifier.fillMaxSize())
 			if (Editor.path && overlays) PathOverlay(Modifier.fillMaxSize())
 			TitleHandles(crop.aspect, Modifier.fillMaxSize())
@@ -1082,17 +1082,24 @@ internal fun EditTools() {
 		}
 	}
 	BarGroup {
-		Tooltip({ Label("Fly the camera around the replay (F)", wrap = true) }, Modifier, Alignment.TopCenter) {
-			ActionButton("Free camera", CAMERA_ICON, enabled = Editor.flying || Editor.live, primary = Editor.flying) { Editor.toggleFlying() }
+		Tooltip({ Label("Fly around the replay and animate the camera", wrap = true) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Camera", CAMERA_ICON, primary = Editor.showsCamera) { Editor.toggleCameraTools() }
 		}
-		Tooltip({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", wrap = true) }, Modifier, Alignment.TopCenter) {
-			ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
-		}
-		Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
-			ActionButton("Guides", GRID_ICON, primary = Editor.guides) { Editor.guides = !Editor.guides }
-		}
-		Tooltip({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
-			ActionButton("Path", PATH_ICON, primary = Editor.path) { Editor.path = !Editor.path }
+		AnimatedVisibility(Editor.showsCamera, enter = fadeIn(tween(FADE_MILLIS)), exit = fadeOut(tween(FADE_MILLIS))) {
+			BarGroup {
+				Tooltip({ Label("Fly the camera around the replay (F)", wrap = true) }, Modifier, Alignment.TopCenter) {
+					ActionButton("Fly", null, enabled = Editor.flying || Editor.live, primary = Editor.flying) { Editor.toggleFlying() }
+				}
+				Tooltip({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", wrap = true) }, Modifier, Alignment.TopCenter) {
+					ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
+				}
+				Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
+					ActionButton("Guides", GRID_ICON, primary = Editor.guides) { Editor.guides = !Editor.guides }
+				}
+				Tooltip({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
+					ActionButton("Path", PATH_ICON, primary = Editor.path) { Editor.path = !Editor.path }
+				}
+			}
 		}
 	}
 }

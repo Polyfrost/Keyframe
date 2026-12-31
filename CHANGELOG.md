@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The editor's timeline is simpler. Camera tools are behind one "Camera" button, empty title and camera lanes are hidden, and clips have visible handles to trim them.
 - The "Edit" button on the title screen is now "Replays" and opens the Replays screen. The timeline editor is behind "Edit" on each replay.
 - The "Saved a clip" popup now lets you watch the clip instead of opening its folder. In a world, watching leaves the world first.
 - The popup after an export now has "Play" and "Show in folder" buttons.

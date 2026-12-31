@@ -44,6 +44,8 @@ object EditorExport {
 	private var job: Job? = null
 
 	fun start(full: Project, base: ExportSettings): String? {
+		// its parts are still being read
+		if (joiner?.isAlive == true) return "The last export is still being finished. Try again in a moment"
 		val project = cropped(full)
 		if (project.clips.isEmpty()) return "The export range is too short to render"
 		val seconds = totalTicks(project.clips).toDouble() / TICKS_PER_SECOND
@@ -115,13 +117,15 @@ object EditorExport {
 		Editor.open()
 	}
 
+	private var joiner: Thread? = null
+
 	private fun finish(job: Job) {
 		this.job = null
 		val settings = job.settings
 		val mc = Minecraft.getInstance()
 		val extension = settings.container.extension
 		val output = generateSequence(1) { it + 1 }.map { settings.outputDir.resolve(if (it == 1) "${job.stem}.$extension" else "${job.stem} $it.$extension") }.first { !Files.exists(it) }
-		thread(name = "Keyframe Export", isDaemon = true) {
+		joiner = thread(name = "Keyframe Export", isDaemon = true) {
 			val failure = try {
 				val parts = job.clips.indices.map { partFile(job, it) ?: throw IOException("part ${it + 1} is missing") }
 				join(Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot), job, parts, output)

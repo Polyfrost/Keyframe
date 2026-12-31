@@ -36,7 +36,7 @@ data class TimelineClip(
     val shownCamera: List<CameraKey> get() = camera.filter { it.tick in start..end }
 
     // Gson leaves values that an older project file lacks null, whatever their type says
-    @Suppress("UselessCallOnNotNull")
+    @Suppress("UselessCallOnNotNull", "USELESS_CALL_ON_NOT_NULL", "USELESS_ELVIS", "SENSELESS_COMPARISON")
     internal fun normalized(): TimelineClip = copy(
         speed = if (speed in SPEEDS) speed else 1f,
         volumes = volumes ?: emptyMap(),
@@ -77,6 +77,8 @@ data class TimelineTitle(
     val size: TitleSize? = null,
     val position: TitlePosition? = null,
 ) {
+    // Gson leaves values that an older project file lacks null, whatever their type says
+    @Suppress("USELESS_ELVIS")
     internal fun normalized(): TimelineTitle = copy(
         x = if (position != null || x == 0f) 0.5f else x,
         y = position?.y ?: if (y == 0f) TitlePosition.BOTTOM.y else y,
@@ -90,7 +92,7 @@ data class TimelineTitle(
 
 data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList(), val range: Clip? = null) {
     // Gson leaves values that an older project file lacks null, whatever their type says
-    @Suppress("UselessCallOnNotNull")
+    @Suppress("UselessCallOnNotNull", "USELESS_CALL_ON_NOT_NULL")
     internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() }, range)
 }
 

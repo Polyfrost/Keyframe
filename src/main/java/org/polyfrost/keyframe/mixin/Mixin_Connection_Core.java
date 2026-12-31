@@ -25,7 +25,7 @@ abstract class Mixin_Connection_Core {
         method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/Packet;handle(Lnet/minecraft/network/handler/PacketHandler;)V")
     )
-    private void keyframe$tapHandled(ChannelHandlerContext ctx, Packet packet, CallbackInfo ci) {
+    private void keyframe$tapHandled(ChannelHandlerContext ctx, Packet<?> packet, CallbackInfo ci) {
         PacketTap.handled(packet, isLocal());
     }
 

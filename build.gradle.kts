@@ -9,10 +9,6 @@ val isOrnithe = sc.current.version == "1.8.9"
 polyfrost {
     oneconfig()
     classTweaker = "keyframe.accesswidener"
-    lint {
-        javaWarningsAsErrors = false
-        kotlinWarningsAsErrors = false
-    }
     modJson {
         onlyOn("fabric") {
             if (!isOrnithe) depends("fabric-api", ">=${polyfrost.prop("deps.fabric_api")}")

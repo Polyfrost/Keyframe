@@ -1,5 +1,5 @@
-// OneConfig only offers its components through this API, and Compose has no stable FlowRow
-@file:OptIn(ExperimentalOneConfigUiApi::class, ExperimentalLayoutApi::class)
+// PolyDesign marks all of its components as experimental, and Compose has no stable FlowRow
+@file:OptIn(ExperimentalDesignUiApi::class, ExperimentalLayoutApi::class)
 
 package org.polyfrost.keyframe.editor
 
@@ -144,35 +144,36 @@ import org.lwjgl.input.Keyboard
 *///?}
 //? if >=26.3
 import org.lwjgl.sdl.SDLKeyboard.SDL_GetKeyFromScancode
-import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import org.polyfrost.oneconfig.api.config.v1.MetaKeys
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.get
-import org.polyfrost.oneconfig.api.ui.v1.components.LabeledField
-import org.polyfrost.oneconfig.api.ui.v1.components.NumberField
-import org.polyfrost.oneconfig.api.ui.v1.components.PanelSection
-import org.polyfrost.oneconfig.api.ui.v1.components.SectionHeader
-import org.polyfrost.oneconfig.api.ui.v1.components.SegmentedChips
-import org.polyfrost.oneconfig.api.ui.v1.components.Select
-import org.polyfrost.oneconfig.api.ui.v1.components.TabItem
-import org.polyfrost.oneconfig.api.ui.v1.components.TabRow
-import org.polyfrost.oneconfig.api.ui.v1.components.TabStyle
-import org.polyfrost.oneconfig.api.ui.v1.components.TextField
-import org.polyfrost.oneconfig.api.ui.v1.components.ToggleControl
-import org.polyfrost.oneconfig.api.ui.v1.components.ToggleRow
-import org.polyfrost.oneconfig.api.ui.v1.a11y.Motion
-import org.polyfrost.oneconfig.api.ui.v1.components.Icon
-import org.polyfrost.oneconfig.api.ui.v1.components.IconButton
-import org.polyfrost.oneconfig.api.ui.v1.components.Text
-import org.polyfrost.oneconfig.api.ui.v1.components.Tooltip
-import org.polyfrost.oneconfig.api.ui.v1.components.fadingEdges
-import org.polyfrost.oneconfig.api.ui.v1.components.onClick
-import org.polyfrost.oneconfig.api.ui.v1.components.rememberInteractionSource
+import org.polyfrost.design.ui.components.LabeledField
+import org.polyfrost.design.ui.components.NumberField
+import org.polyfrost.design.ui.components.PanelSection
+import org.polyfrost.design.ui.components.SectionHeader
+import org.polyfrost.design.ui.components.SegmentedChips
+import org.polyfrost.design.ui.components.Select
+import org.polyfrost.design.ui.components.TabItem
+import org.polyfrost.design.ui.components.TabRow
+import org.polyfrost.design.ui.components.TabStyle
+import org.polyfrost.design.ui.components.TextField
+import org.polyfrost.design.ui.components.ToggleControl
+import org.polyfrost.design.ui.components.ToggleRow
+import org.polyfrost.design.ui.a11y.Motion
+import org.polyfrost.design.ui.components.Icon
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.components.Text
+import org.polyfrost.design.ui.components.TooltipBox
+import org.polyfrost.design.ui.components.TooltipPlacement
+import org.polyfrost.design.ui.components.fadingEdges
+import org.polyfrost.design.ui.components.control
+import org.polyfrost.design.ui.components.rememberInteractionSource
 import org.polyfrost.oneconfig.api.ui.v1.keybind.TextInputFocus
 import org.polyfrost.oneconfig.api.ui.v1.keybind.trackTextInputFocus
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
-import org.polyfrost.oneconfig.api.ui.v1.theme.ProvideOneConfigTheme
-import org.polyfrost.oneconfig.api.ui.v1.theme.concentric
+import org.polyfrost.design.ui.theme.PolyTheme
+import org.polyfrost.design.ui.theme.ProvidePolyTheme
+import org.polyfrost.design.ui.theme.concentric
 import org.polyfrost.compose.minecraft.screen.ComposeScreen
 
 private const val PLAY_ICON = "/assets/keyframe/ico/play.svg"
@@ -235,8 +236,8 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 
     @Composable
     override fun compose() {
-        ProvideOneConfigTheme {
-            backdrop = OneConfigTheme.current.pageBackground.copy(alpha = BACKDROP_ALPHA)
+        ProvidePolyTheme {
+            backdrop = PolyTheme.current.pageBackground.copy(alpha = BACKDROP_ALPHA)
             Box(Modifier.fillMaxSize()) {
                 EditorPages()
                 Editor.menu?.let { ContextMenuLayer(it) }
@@ -290,7 +291,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
     //? if >=1.21.11 <26.3 {
     /*override fun charTyped(event: CharacterEvent) = typed(event.codepoint()) || super.charTyped(event)
     *///?} else if >=1.21.1 <1.21.11 {
-    /*override fun charTyped(chr: Char, modifiers: Int) = typed(chr.code) || super.charTyped(chr, modifiers)
+    /*override fun charTyped(char: Char, modifiers: Int) = typed(char.code) || super.charTyped(char, modifiers)
     *///?}
 
     override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
@@ -427,7 +428,7 @@ internal fun Modifier.releasesFocus(): Modifier {
 
 @Composable
 private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val theme = OneConfigTheme.current
+    val theme = PolyTheme.current
     Column(
         modifier
             .clip(theme.backgroundShape)
@@ -442,16 +443,16 @@ private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScop
 internal fun Label(
     text: String,
     modifier: Modifier = Modifier,
-    color: Color = OneConfigTheme.current.textColor,
+    color: Color = PolyTheme.current.textColor,
     size: TextUnit = 13.sp,
     weight: FontWeight = FontWeight.Normal,
     wrap: Boolean = false,
 ) {
-    Text(text, modifier, color, OneConfigTheme.typography.body.copy(fontSize = size, fontWeight = weight), if (wrap) Int.MAX_VALUE else 1, TextOverflow.Ellipsis)
+    Text(text, modifier, color, PolyTheme.typography.body.copy(fontSize = size, fontWeight = weight), if (wrap) Int.MAX_VALUE else 1, TextOverflow.Ellipsis)
 }
 
 @Composable
-internal fun muted(): Color = OneConfigTheme.current.textColor.copy(alpha = 0.7f)
+internal fun muted(): Color = PolyTheme.current.textColor.copy(alpha = 0.7f)
 
 @Composable
 internal fun PanelIcon(
@@ -461,15 +462,15 @@ internal fun PanelIcon(
     above: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val text = OneConfigTheme.current.textColor
-    Tooltip({ Label(tip, wrap = true) }, Modifier, if (above) Alignment.TopCenter else Alignment.BottomCenter) {
+    val text = PolyTheme.current.textColor
+    TooltipBox({ Label(tip, wrap = true) }, placement = if (above) TooltipPlacement.AboveCenter else TooltipPlacement.BelowCenter) {
         IconButton(icon, tip, onClick, Modifier.size(ICON_BUTTON_SIZE), enabled = enabled, restTint = text.copy(alpha = 0.7f))
     }
 }
 
 @Composable
 internal fun SmallHeading(text: String) {
-    Label(text, Modifier.padding(top = 12.dp, bottom = 6.dp), OneConfigTheme.current.textColorSecondary, 12.sp, FontWeight.Medium)
+    Label(text, Modifier.padding(top = 12.dp, bottom = 6.dp), PolyTheme.current.textColorSecondary, 12.sp, FontWeight.Medium)
 }
 
 // onClick is last so that calls can pass it as a trailing lambda, like for every other button in the editor
@@ -481,10 +482,10 @@ internal fun ActionButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     primary: Boolean = false,
-    accent: Color = OneConfigTheme.accent,
+    accent: Color = PolyTheme.accent,
     onClick: () -> Unit,
 ) {
-    val theme = OneConfigTheme.current
+    val theme = PolyTheme.current
     val source = rememberInteractionSource()
     val hovered by source.collectIsHoveredAsState()
     val background by animateColorAsState(
@@ -513,7 +514,7 @@ internal fun ActionButton(
             }
             .clip(theme.buttonShape)
             .background(background)
-            .onClick(source, enabled, onClick)
+            .control(null, onClick, enabled = enabled, indication = false, interactionSource = source, pointerIcon = null, focusRing = false)
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -612,14 +613,14 @@ private fun PickedBar() {
 
 @Composable
 private fun RecordingRow(info: RecordingInfo, modifier: Modifier = Modifier) {
-    val theme = OneConfigTheme.current
+    val theme = PolyTheme.current
     val source = rememberInteractionSource()
     val hovered by source.collectIsHoveredAsState()
     val picked = info.key in Editor.picked
     val starred = info.key in Editor.starred
     val background by animateColorAsState(
         when {
-            picked -> OneConfigTheme.accent.copy(alpha = 0.25f)
+            picked -> PolyTheme.accent.copy(alpha = 0.25f)
             hovered -> theme.chipBackground
             else -> Color.Transparent
         },
@@ -731,7 +732,7 @@ internal fun previewThumbnail(info: RecordingInfo): Thumbnail? {
 @Composable
 private fun RecordingPreview(info: RecordingInfo, modifier: Modifier = Modifier) {
     val image = previewThumbnail(info)?.let { ThumbnailImages[it] }
-    val empty = OneConfigTheme.current.chipBackground
+    val empty = PolyTheme.current.chipBackground
     Canvas(modifier) {
         if (image == null) {
             drawRect(empty)
@@ -759,7 +760,7 @@ private fun recordingDetail(info: RecordingInfo): String {
 
 @Composable
 internal fun PreviewArea(modifier: Modifier = Modifier) {
-    val theme = OneConfigTheme.current
+    val theme = PolyTheme.current
     val window = LocalWindowInfo.current.containerSize
     val crop = previewCrop(window.width.toFloat() / maxOf(window.height, 1), Editor.exportWidth.toFloat() / Editor.exportHeight)
     BoxWithConstraints(modifier) {
@@ -882,7 +883,7 @@ private fun FrameGuides(modifier: Modifier = Modifier) {
 
 @Composable
 private fun PreviewMessage(text: String) {
-    val theme = OneConfigTheme.current
+    val theme = PolyTheme.current
     Label(
         text,
         Modifier.clip(theme.buttonShape).background(theme.popupBackground).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -943,7 +944,7 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 
 @Composable
 internal fun ColumnScope.ExportFooter() {
-    val theme = OneConfigTheme.current
+    val theme = PolyTheme.current
     val problem = Editor.exportProblem
     Crossfade(problem, Modifier.padding(vertical = PANEL_GAP), tween(FADE_MILLIS)) {
         Label(
@@ -1016,8 +1017,8 @@ internal fun TextInput(
     onChange: ((String) -> Unit)? = null,
     commit: (String) -> String,
 ) {
-    val theme = OneConfigTheme.current
-    val accent = OneConfigTheme.accent
+    val theme = PolyTheme.current
+    val accent = PolyTheme.accent
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(0, value.length))) }
@@ -1033,6 +1034,8 @@ internal fun TextInput(
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // the overload with TextFieldState has no callback for each edit, and PolyDesign still builds on this one too
+        @Suppress("DEPRECATION")
         BasicTextField(
             field,
             {
@@ -1084,7 +1087,7 @@ private fun BarGroup(gap: Dp = 4.dp, content: @Composable () -> Unit) {
 @Composable
 internal fun Transport() {
     BarGroup(PANEL_GAP) {
-        Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Comma and period step one tick", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Play or pause (Space or K). J and L shuttle. Comma and period step one tick", wrap = true) }) {
             ActionButton(if (Editor.playing) "Pause" else "Play", if (Editor.playing) PAUSE_ICON else PLAY_ICON, Modifier.width(84.dp), Editor.clips.isNotEmpty()) {
                 Editor.togglePlaying()
             }
@@ -1099,27 +1102,27 @@ internal fun Transport() {
 @Composable
 internal fun RowScope.EditTools() {
     BarGroup {
-        Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", wrap = true) }) {
             ActionButton("Split", "scissors", enabled = Editor.clips.isNotEmpty(), primary = Editor.blade) { Editor.cutAt(Editor.playhead) }
         }
-        Tooltip({ Label("Delete (Del). Ctrl+Del removes every clip", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Delete (Del). Ctrl+Del removes every clip", wrap = true) }) {
             ActionButton("Delete", "trash", enabled = inspecting) { Editor.deleteSelected() }
         }
-        Tooltip({ Label("Add a title at the playhead (T)", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Add a title at the playhead (T)", wrap = true) }) {
             ActionButton("Title", "text", enabled = Editor.clips.isNotEmpty()) { Editor.addTitle() }
         }
     }
     BarGroup {
-        Tooltip({ Label("Fly the camera around the replay (F)", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Fly the camera around the replay (F)", wrap = true) }) {
             ActionButton("Free camera", CAMERA_ICON, enabled = Editor.flying || Editor.live, primary = Editor.flying) { Editor.toggleFlying() }
         }
-        Tooltip({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", wrap = true) }) {
             ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
         }
-        Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Show rule-of-thirds and center guides. Never shown in exports", wrap = true) }) {
             ActionButton("Guides", GRID_ICON, primary = Editor.guides) { Editor.guides = !Editor.guides }
         }
-        Tooltip({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Show the camera path, blue (slow) to red (fast). Never shown in exports", wrap = true) }) {
             ActionButton("Path", PATH_ICON, primary = Editor.path) { Editor.path = !Editor.path }
         }
     }
@@ -1128,7 +1131,7 @@ internal fun RowScope.EditTools() {
 @Composable
 internal fun RowScope.ViewTools() {
     AnimatedVisibility(Editor.hasMenuTime, enter = fadeIn(tween(FADE_MILLIS)), exit = fadeOut(tween(FADE_MILLIS))) {
-        Tooltip({ Label("Remove every moment a menu was open (shown in blue)", wrap = true) }, Modifier, Alignment.TopCenter) {
+        TooltipBox({ Label("Remove every moment a menu was open (shown in blue)", wrap = true) }) {
             ActionButton("Cut out menus", "eye-off") { Editor.removeMenus() }
         }
     }
@@ -1168,7 +1171,7 @@ private class NameRecordingScreen(private val file: Path, private val start: Int
 
     @Composable
     override fun compose() {
-        ProvideOneConfigTheme {
+        ProvidePolyTheme {
             var name by remember { mutableStateOf("") }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Panel(Modifier.width(DIALOG_WIDTH)) {

@@ -79,24 +79,14 @@ object PreviewFrame {
 		}
 	}
 
-	fun unfitted(draw: Runnable) {
-		if (!unfit()) return draw.run()
-		try {
-			draw.run()
-		} finally {
-			refit()
-		}
-	}
-
-	fun unfit(): Boolean {
-		if (fitScale == 0f || unfitActive) return false
+	fun unfit() {
+		if (fitScale == 0f || unfitActive) return
 		unfitActive = true
 		val window = Minecraft.getInstance().window
 		fitGuiWidth = window.guiScaledWidth
 		fitGuiHeight = window.guiScaledHeight
 		window.guiScaledWidth = windowGuiWidth
 		window.guiScaledHeight = windowGuiHeight
-		return true
 	}
 
 	fun refit() {

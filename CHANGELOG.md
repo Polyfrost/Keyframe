@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New Shadow Replay clips no longer load scoreboards and teams twice.
 - Exports no longer skip the start of a clip and shake at the end when the world takes a while to load.
 - Exports on 26.1 and newer no longer lose PolyBlur's motion blur for a moment when they wait for the world to load.
+- Animated capes from BetterCloaks now play at the right speed in exports, and stop when you pause the preview.
 - Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
 - Keyboard and mouse input now allocates slightly less memory.
 

@@ -14,8 +14,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 	"org.polyfrost.polyblur.client.blur.phosphor.HybridHandPhosphor"
 }, remap = false)
 abstract class Mixin_PhosphorBlur_PolyBlur {
-	// the * keeps Stonecutter from renaming this to extractRenderState on 26.1 and newer
-	@Inject(method = "render*", at = @At("HEAD"), cancellable = true, require = 0)
+	// PolyBlur's own method is called render on every version, so keep the global replacement away from it
+	//~ if >=26.1 'method = "render"' -> 'method = "render"'
+	@Inject(method = "render", at = @At("HEAD"), cancellable = true, require = 0)
 	private static void keyframe$skipDiscardedFrame(CallbackInfo ci) {
 		if (Export.discardsFrame()) ci.cancel();
 	}

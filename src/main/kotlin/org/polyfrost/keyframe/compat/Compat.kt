@@ -516,9 +516,9 @@ internal class GpuBuffer(private val size: Int) {
 
 	fun map(read: Boolean, write: Boolean): MappedView {
 		GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, id)
-		val data = GL30.glMapBufferRange(GL21.GL_PIXEL_PACK_BUFFER, 0, size.toLong(), GL30.GL_MAP_READ_BIT)!!
+		val data = GL30.glMapBufferRange(GL21.GL_PIXEL_PACK_BUFFER, 0, size.toLong(), GL30.GL_MAP_READ_BIT)
 		GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0)
-		return MappedView(id, data)
+		return MappedView(id, checkNotNull(data) { "OpenGL could not map a buffer of $size bytes" })
 	}
 
 	fun close() = GlStateManager._glDeleteBuffers(id)
@@ -952,9 +952,9 @@ internal class GpuBuffer(private val size: Int) {
 	fun map(read: Boolean, write: Boolean): MappedView {
 		memory?.let { return MappedView(0, it.clear()) }
 		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, id)
-		val data = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size.toLong(), null)!!
+		val data = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size.toLong(), null)
 		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0)
-		return MappedView(id, data)
+		return MappedView(id, checkNotNull(data) { "OpenGL could not map a buffer of $size bytes" })
 	}
 
 	fun close() {

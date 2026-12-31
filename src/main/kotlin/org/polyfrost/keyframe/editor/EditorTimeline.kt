@@ -1,5 +1,5 @@
-// OneConfig only offers its components through this API, and Compose has no stable way to read mouse buttons
-@file:OptIn(ExperimentalOneConfigUiApi::class, ExperimentalComposeUiApi::class)
+// PolyDesign marks its theme as experimental, and Compose has no stable way to read mouse buttons
+@file:OptIn(ExperimentalDesignUiApi::class, ExperimentalComposeUiApi::class)
 
 package org.polyfrost.keyframe.editor
 
@@ -88,9 +88,9 @@ import org.polyfrost.keyframe.recording.Thumbnail
 import org.polyfrost.keyframe.recording.Thumbnails
 import org.polyfrost.keyframe.recording.thumbnailOrLatest
 import org.polyfrost.keyframe.recording.activityPeak
-import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
-import org.polyfrost.oneconfig.api.ui.v1.theme.concentric
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
+import org.polyfrost.design.ui.theme.PolyTheme
+import org.polyfrost.design.ui.theme.concentric
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -244,7 +244,7 @@ internal object ThumbnailImages {
 
 @Composable
 internal fun Timeline(modifier: Modifier = Modifier) {
-    val clipShape = OneConfigTheme.current.backgroundShape.concentric(PANEL_PADDING)
+    val clipShape = PolyTheme.current.backgroundShape.concentric(PANEL_PADDING)
     BoxWithConstraints(modifier.clip(clipShape)) {
         val density = LocalDensity.current
         val project by remember {
@@ -266,8 +266,8 @@ internal fun Timeline(modifier: Modifier = Modifier) {
         var hover by remember { mutableStateOf<Hit>(Hit.Ruler) }
         var pointer by remember { mutableStateOf<Offset?>(null) }
         var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val theme = OneConfigTheme.current
-        val accent = OneConfigTheme.accent
+        val theme = PolyTheme.current
+        val accent = PolyTheme.accent
         val secondary = theme.textColorSecondary
         val clipColor = theme.chipBackground
         val contentWidth = with(density) { (viewportPx * zoom).toDp() }

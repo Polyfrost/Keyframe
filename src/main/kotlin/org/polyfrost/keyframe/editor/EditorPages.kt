@@ -1,5 +1,5 @@
-// OneConfig only offers its components through this API
-@file:OptIn(ExperimentalOneConfigUiApi::class)
+// PolyDesign marks all of its components as experimental, and OneConfig has no stable way to open its UI
+@file:OptIn(ExperimentalDesignUiApi::class, ExperimentalOneConfigUiApi::class)
 
 package org.polyfrost.keyframe.editor
 
@@ -30,7 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import org.polyfrost.oneconfig.api.ui.v1.components.Select
+import org.polyfrost.design.ui.components.Select
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -49,11 +49,12 @@ import org.polyfrost.keyframe.compat.optionsScreen
 //? if <26.2 {
 /*import org.polyfrost.keyframe.compat.setScreen
 *///?}
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
-import org.polyfrost.oneconfig.api.ui.v1.components.onClick
-import org.polyfrost.oneconfig.api.ui.v1.components.rememberInteractionSource
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
+import org.polyfrost.design.ui.components.control
+import org.polyfrost.design.ui.components.rememberInteractionSource
+import org.polyfrost.design.ui.theme.PolyTheme
 
 private val BAR_HEIGHT = 48.dp
 private val TIMELINE_HEIGHT = 214.dp
@@ -88,7 +89,7 @@ internal fun EditorPages() {
                 PreviewArea(Modifier.weight(1f).fillMaxHeight())
                 SlidePane(!exporting && inspecting, INSPECTOR_WIDTH, Alignment.Start) { Inspector() }
                 SlidePane(exporting, videoWidth, Alignment.Start) {
-                    VideoSettings(OneConfigTheme.current.sidebarBackground)
+                    VideoSettings(PolyTheme.current.sidebarBackground)
                     ExportFooter()
                 }
             }
@@ -104,7 +105,7 @@ private fun TopBar(exporting: Boolean) {
     Row(
         Modifier.fillMaxWidth()
             .height(BAR_HEIGHT)
-            .background(OneConfigTheme.current.sidebarBackground)
+            .background(PolyTheme.current.sidebarBackground)
             .padding(horizontal = PANEL_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -143,10 +144,10 @@ private fun ProjectPicker() {
 
 @Composable
 private fun PageTab(title: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val theme = OneConfigTheme.current
-    val line by animateColorAsState(if (selected) OneConfigTheme.accent else Color.Transparent, tween(FADE_MILLIS))
+    val theme = PolyTheme.current
+    val line by animateColorAsState(if (selected) PolyTheme.accent else Color.Transparent, tween(FADE_MILLIS))
     Box(
-        Modifier.fillMaxHeight().onClick(rememberInteractionSource(), enabled, onClick).padding(horizontal = 14.dp),
+        Modifier.fillMaxHeight().control(null, onClick, enabled = enabled, indication = false, interactionSource = rememberInteractionSource(), pointerIcon = null, focusRing = false).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Label(
@@ -166,7 +167,7 @@ private fun PageTab(title: String, selected: Boolean, enabled: Boolean, onClick:
 private fun SlidePane(open: Boolean, width: Dp, edge: Alignment.Horizontal, content: @Composable ColumnScope.() -> Unit) {
     val shown by animateDpAsState(if (open) width else 0.dp, panelMotion(Dp.VisibilityThreshold))
     if (shown == 0.dp) return
-    val theme = OneConfigTheme.current
+    val theme = PolyTheme.current
     if (edge == Alignment.Start) VerticalLine()
     Box(Modifier.width(shown).fillMaxHeight().clipToBounds().background(theme.sidebarBackground)) {
         Column(
@@ -188,7 +189,7 @@ private fun TimelinePane(exporting: Boolean) {
         Modifier.fillMaxWidth()
             .height(height)
             .clipToBounds()
-            .background(OneConfigTheme.current.sidebarBackground)
+            .background(PolyTheme.current.sidebarBackground)
             .padding(horizontal = PANEL_PADDING),
     ) {
         Row(
@@ -220,7 +221,7 @@ private fun TimelinePane(exporting: Boolean) {
 }
 
 @Composable
-private fun lineColor(): Color = OneConfigTheme.current.run { borderColor.compositeOver(sidebarBackground) }
+private fun lineColor(): Color = PolyTheme.current.run { borderColor.compositeOver(sidebarBackground) }
 
 @Composable
 private fun HorizontalLine() {

@@ -53,6 +53,7 @@ private fun snap(center: Float, half: Float, targets: List<Float>, reach: Float)
 	return center + shift to guide
 }
 
+// OneConfig only offers its theme through this API
 @OptIn(ExperimentalOneConfigUiApi::class)
 @Composable
 internal fun TitleHandles(aspect: Float, modifier: Modifier = Modifier) {

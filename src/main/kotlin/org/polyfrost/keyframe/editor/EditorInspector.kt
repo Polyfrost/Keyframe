@@ -1,3 +1,4 @@
+// OneConfig only offers its components through this API
 @file:OptIn(ExperimentalOneConfigUiApi::class)
 
 package org.polyfrost.keyframe.editor
@@ -112,7 +113,7 @@ internal fun ColumnScope.Inspector() {
 }
 
 @Composable
-private fun ClipInspector(index: Int, clip: TimelineClip) {
+private fun ColumnScope.ClipInspector(index: Int, clip: TimelineClip) {
 	val info = Editor.info(clip)
 	Label(info?.let(Editor::label) ?: clip.file, color = muted(), size = 12.sp)
 	Label("${formatTimecode(clip.duration)} long", color = muted(), size = 11.sp)
@@ -210,7 +211,7 @@ private fun TitleSlider(index: Int, value: Float, range: ClosedFloatingPointRang
 }
 
 @Composable
-private fun TitleInspector(index: Int, title: TimelineTitle) {
+private fun ColumnScope.TitleInspector(index: Int, title: TimelineTitle) {
 	SmallHeading("Text")
 	var before by remember { mutableStateOf<List<TimelineTitle>?>(null) }
 	DisposableEffect(Unit) { onDispose { before?.let(Editor::finishTitleEdit) } }
@@ -253,7 +254,7 @@ private fun TitleInspector(index: Int, title: TimelineTitle) {
 }
 
 @Composable
-private fun KeyInspector(ref: KeyRef, key: CameraKey) {
+private fun ColumnScope.KeyInspector(ref: KeyRef, key: CameraKey) {
 	val pose = key.pose
 	Label("At ${Editor.keyTime(ref)?.let(::formatTimecode) ?: "?"}", color = muted(), size = 12.sp)
 	if (key.player) {
@@ -273,18 +274,18 @@ private fun KeyInspector(ref: KeyRef, key: CameraKey) {
 	}
 	SmallHeading("Position")
 	Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-		PoseField("X", pose.x.toFloat(), -WORLD_LIMIT..WORLD_LIMIT, 2, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(x = v.toDouble())) } }
-		PoseField("Y", pose.y.toFloat(), -WORLD_LIMIT..WORLD_LIMIT, 2, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(y = v.toDouble())) } }
-		PoseField("Z", pose.z.toFloat(), -WORLD_LIMIT..WORLD_LIMIT, 2, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(z = v.toDouble())) } }
+		PoseField("X", pose.x.toFloat(), -WORLD_LIMIT..WORLD_LIMIT, 2, { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(x = v.toDouble())) } }, Modifier.weight(1f))
+		PoseField("Y", pose.y.toFloat(), -WORLD_LIMIT..WORLD_LIMIT, 2, { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(y = v.toDouble())) } }, Modifier.weight(1f))
+		PoseField("Z", pose.z.toFloat(), -WORLD_LIMIT..WORLD_LIMIT, 2, { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(z = v.toDouble())) } }, Modifier.weight(1f))
 	}
 	SmallHeading("Rotation")
 	Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-		PoseField("Yaw", pose.yaw, null, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(yaw = v)) } }
-		PoseField("Pitch", pose.pitch, null, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(pitch = v)) } }
-		PoseField("Tilt", pose.roll, null, 1, Modifier.weight(1f)) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(roll = v)) } }
+		PoseField("Yaw", pose.yaw, null, 1, { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(yaw = v)) } }, Modifier.weight(1f))
+		PoseField("Pitch", pose.pitch, null, 1, { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(pitch = v)) } }, Modifier.weight(1f))
+		PoseField("Tilt", pose.roll, null, 1, { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(roll = v)) } }, Modifier.weight(1f))
 	}
 	SmallHeading("Field of view")
-	PoseField("FOV", pose.fov, MIN_FOV..MAX_FOV, 0, Modifier.fillMaxWidth()) { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(fov = v)) } }
+	PoseField("FOV", pose.fov, MIN_FOV..MAX_FOV, 0, { v -> Editor.changeCameraKey(ref) { it.copy(pose = it.pose.copy(fov = v)) } }, Modifier.fillMaxWidth())
 	EaseChips(ref, key)
 	Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 		ActionButton("Use this view", "eye") { Editor.setKeyToView(ref) }
@@ -308,7 +309,7 @@ private fun EaseChips(ref: KeyRef, key: CameraKey) {
 }
 
 @Composable
-private fun PoseField(label: String, value: Float, range: ClosedFloatingPointRange<Float>?, decimals: Int, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+private fun PoseField(label: String, value: Float, range: ClosedFloatingPointRange<Float>?, decimals: Int, onChange: (Float) -> Unit, modifier: Modifier = Modifier) {
 	Column(modifier) {
 		Label(label, color = muted(), size = 11.sp)
 		NumberField(value, onChange, Modifier.fillMaxWidth(), range = range, step = if (decimals == 0) 1f else 0.1f, decimals = decimals, commitOnType = false)

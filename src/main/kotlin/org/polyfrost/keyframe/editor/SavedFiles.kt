@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import kotlin.io.path.exists
+import kotlin.io.path.notExists
 
 /**
  * Writes the editor's files without ever overwriting one that could not be read.
@@ -22,7 +23,7 @@ internal class SavedFiles(private val onDamaged: (file: Path, movedTo: Path?, ca
 
 	fun write(file: Path, text: String) {
 		stuck[file]?.let { cause ->
-			if (file.exists()) onDamaged(file, moveAside(file) ?: return, cause)
+			if (!file.notExists()) onDamaged(file, moveAside(file) ?: return, cause)
 			stuck.remove(file)
 		}
 		Files.createDirectories(file.parent)

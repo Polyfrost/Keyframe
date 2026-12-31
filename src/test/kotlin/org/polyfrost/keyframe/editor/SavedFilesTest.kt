@@ -1,6 +1,8 @@
 package org.polyfrost.keyframe.editor
 
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import java.io.IOException
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.createDirectory
 import kotlin.io.path.createTempDirectory
@@ -23,6 +25,11 @@ class SavedFilesTest {
 		dir.toFile().deleteRecursively()
 	}
 
+	private fun lockFolder() {
+		dir.toFile().setWritable(false)
+		assumeFalse(Files.isWritable(dir), "this system doesn't enforce folder permissions")
+	}
+
 	private fun contents() = dir.listDirectoryEntries().associate { it.name to it.readText() }
 
 	@Test
@@ -40,7 +47,7 @@ class SavedFilesTest {
 	@Test
 	fun `a file that can't be moved is not saved over until it can`() {
 		file.writeText("damaged")
-		dir.toFile().setWritable(false)
+		lockFolder()
 		files.setAside(file, IOException())
 		files.write(file, "new")
 		assertEquals(mapOf("Untitled.json" to "damaged"), contents())
@@ -55,7 +62,7 @@ class SavedFilesTest {
 	@Test
 	fun `renaming a file that can't be moved keeps it safe`() {
 		file.writeText("damaged")
-		dir.toFile().setWritable(false)
+		lockFolder()
 		files.setAside(file, IOException())
 		dir.toFile().setWritable(true)
 
@@ -71,5 +78,18 @@ class SavedFilesTest {
 		dir.resolve("Untitled.json.tmp").createDirectory()
 		runCatching { files.write(file, "new") }
 		assertEquals("old", file.readText())
+	}
+
+	@Test
+	fun `a file in a folder that can't be opened stays protected`() {
+		file.writeText("damaged")
+		lockFolder()
+		files.setAside(file, IOException())
+		dir.toFile().setExecutable(false)
+		runCatching { files.write(file, "new") }
+		dir.toFile().setExecutable(true)
+		dir.toFile().setWritable(true)
+		files.write(file, "new")
+		assertEquals(mapOf("Untitled.json" to "new", "Untitled.json.damaged" to "damaged"), contents())
 	}
 }

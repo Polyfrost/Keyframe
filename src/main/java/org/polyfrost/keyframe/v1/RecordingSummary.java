@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @since 1.0.0-rc.24
  */
-@SuppressWarnings("PreferKotlin")
+@SuppressWarnings("PreferKotlin") // API compatibility
 public final class RecordingSummary {
 	private final String name;
 	private final boolean playable;

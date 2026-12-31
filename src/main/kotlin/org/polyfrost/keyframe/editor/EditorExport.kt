@@ -197,5 +197,5 @@ internal fun finishedPart(dir: Path, extension: String): Path? = try {
 
 /** Deletes what an earlier export that failed left here, so that it can't be taken for the new part. */
 internal fun clearFinished(dir: Path, extension: String) {
-	while (true) Files.delete(finishedPart(dir, extension) ?: return)
+	if (Files.exists(dir)) dir.listDirectoryEntries("*.$extension").forEach(Files::delete)
 }

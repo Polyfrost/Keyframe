@@ -1,6 +1,5 @@
 package org.polyfrost.keyframe.mixin;
 
-//? if >1.8.9 {
 import org.polyfrost.keyframe.export.Export;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -11,7 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = {
 	"org.polyfrost.polyblur.client.blur.phosphor.PhosphorBlur",
-	"org.polyfrost.polyblur.client.blur.phosphor.HybridHandPhosphor"
+	"org.polyfrost.polyblur.client.blur.phosphor.HybridHandPhosphor",
+	"org.polyfrost.polyblur.client.blur.motion.MotionBlur"
 }, remap = false)
 abstract class Mixin_PhosphorBlur_PolyBlur {
 	// PolyBlur's own method is called render on every version, so keep the global replacement away from it
@@ -21,4 +21,3 @@ abstract class Mixin_PhosphorBlur_PolyBlur {
 		if (Export.discardsFrame()) ci.cancel();
 	}
 }
-//?}

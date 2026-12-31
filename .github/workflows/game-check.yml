@@ -10,10 +10,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {id: 0, node: 1.8.9-ornithe, scenario: roll, side: m62, minutes: '62', mods: ''}
-          - {id: 1, node: 1.21.1-fabric, scenario: roll, side: m62, minutes: '62', mods: ''}
-          - {id: 2, node: 1.21.11-fabric, scenario: roll, side: m62, minutes: '62', mods: ''}
-          - {id: 3, node: 26.3-fabric, scenario: roll, side: m62, minutes: '62', mods: ''}
+          - {id: 0, node: 1.21.1-fabric, scenario: roll, side: lux, minutes: '0', mods: 'https://cdn.modrinth.com/data/Ps1zyz6x/versions/Yx1tgJMI/ScalableLux-0.1.0.1%2Bfabric.d0d58ab-all.jar'}
+          - {id: 1, node: 1.21.11-fabric, scenario: roll, side: lux, minutes: '0', mods: 'https://cdn.modrinth.com/data/Ps1zyz6x/versions/PV9KcrYQ/ScalableLux-0.1.6%2Bfabric.c25518a-all.jar'}
+          - {id: 2, node: 26.3-fabric, scenario: roll, side: lux, minutes: '0', mods: 'https://cdn.modrinth.com/data/Ps1zyz6x/versions/Rk0njkTn/ScalableLux-fabric-mc26.3-0.3.0-alpha.0.7-all.jar'}
+          - {id: 3, node: 1.8.9-ornithe, scenario: roll, side: m0, minutes: '0', mods: ''}
+          - {id: 4, node: 26.4-fabric, scenario: roll, side: m0, minutes: '0', mods: ''}
+          - {id: 5, node: 1.21.1-fabric, scenario: roll, side: lux62, minutes: '62', mods: 'https://cdn.modrinth.com/data/Ps1zyz6x/versions/Yx1tgJMI/ScalableLux-0.1.0.1%2Bfabric.d0d58ab-all.jar'}
+          - {id: 6, node: 1.21.11-fabric, scenario: roll, side: lux62, minutes: '62', mods: 'https://cdn.modrinth.com/data/Ps1zyz6x/versions/PV9KcrYQ/ScalableLux-0.1.6%2Bfabric.c25518a-all.jar'}
     runs-on: ubuntu-latest
     timeout-minutes: 170
     steps:

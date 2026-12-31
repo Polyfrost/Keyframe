@@ -394,7 +394,7 @@ object WorldCapture {
 	@JvmStatic
 	fun forget(chunks: ClientChunkCache, x: Int, z: Int) {
 		val storage = chunks.storage
-		storage.chunks.get(storage.getIndex(x, z))?.`keyframe$setCapture`(null)
+		storage.chunks.get(storage.getIndex(x, z))?.takeIf { it.pos.x == x && it.pos.z == z }?.`keyframe$setCapture`(null)
 	}
 
 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)
@@ -555,7 +555,8 @@ object WorldCapture {
 		val unchanged = HashMap<Long, SavedChunk>()
 		val changed = HashMap<Long, RawChunk<T>>()
 		for (chunk in loadedChunks()) {
-			val saved = if (SeekDbg.mode == 0 || changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
+			val inView = inView(chunk)
+			val saved = if (SeekDbg.mode == 0 || !inView || changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
 			if (saved != null) {
 				unchanged[key(chunk)] = saved
 				SeekDbg.reused++
@@ -564,7 +565,7 @@ object WorldCapture {
 			val capture = ChunkCapture()
 			changed[key(chunk)] = RawChunk(capture, packet(chunk))
 			SeekDbg.rebuilt++
-			chunk.`keyframe$setCapture`(capture.takeIf { inView(chunk) })
+			chunk.`keyframe$setCapture`(capture.takeIf { inView })
 			//? if >=1.21.11 {
 			chunk.tryMarkSaved()
 			//?} else if >1.8.9 {
@@ -603,6 +604,7 @@ object WorldCapture {
 	}
 
 	private fun encoder(protocol: ProtocolInfo<*>): (Packet<*>) -> ByteArray {
+		// world capture only encodes clientbound play packets, matching the protocol's codec
 		@Suppress("UNCHECKED_CAST")
 		val codec = protocol.codec() as StreamCodec<ByteBuf, Packet<*>>
 		return { packet ->

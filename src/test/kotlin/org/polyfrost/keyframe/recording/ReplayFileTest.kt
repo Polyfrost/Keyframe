@@ -448,6 +448,19 @@ class ReplayFileTest {
 		generateSequence { reader.next()?.tick }.toList()
 	}
 
+	@Test
+	fun unlistedClipsStillKeepTheFileAfterADeletion() {
+		val path = write("delete-unlisted.clip.pbrm") { writer ->
+			writer.write(ReplayFile.SNAPSHOT, 51, byteArrayOf(1))
+			for (clip in listOf(Clip(0, 50), Clip(51, 150), Clip(300, 350))) writer.write(ReplayFile.CLIP, clip.end, encodeClip(clip))
+		}
+		val firstTick = scanRecording(path, header.protocol).firstTick
+		copyRecords(path, path, header.protocol) { isUnlisted(it, firstTick) || it.tick != 150 && it.tick != 50 }
+		val left = scanRecording(path, header.protocol)
+		assertEquals(listOf(Clip(300, 350)), left.clips)
+		assert(holdsOtherClips(left, Clip(300, 350)))
+	}
+
 	private fun moveChunk(path: Path, index: Int, ticks: Int) {
 		val bytes = Files.readAllBytes(path)
 		val tick = chunkOffset(bytes, index) + 8

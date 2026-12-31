@@ -96,6 +96,10 @@ internal fun holdsOtherClips(file: RecordingInfo?, clip: Clip): Boolean {
 	return !file.playable || file.damaged || file.clips.any { it.start !in clip.start..clip.end }
 }
 
+// the scan leaves out clips that end before the first snapshot
+internal fun isUnlisted(record: ReplayRecord, firstTick: Int): Boolean =
+	record.type == ReplayFile.CLIP && decodeClip(record.payload).end <= firstTick
+
 private val SETUP_TYPES = setOf(ReplayFile.RESOURCE_PACKS, ReplayFile.CONFIG_CHANGE)
 
 /**

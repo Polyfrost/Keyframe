@@ -17,8 +17,8 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 *///?}
 import net.minecraft.client.Minecraft
 //? if >1.8.9 {
+import net.minecraft.client.multiplayer.ClientChunkCache
 import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.core.SectionPos
 import net.minecraft.network.PacketDecoder
 import net.minecraft.network.ProtocolInfo
 import net.minecraft.network.codec.StreamCodec
@@ -61,8 +61,6 @@ import net.minecraft.world.entity.Leashable
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.GameType
-import net.minecraft.world.level.LightLayer
-import net.minecraft.world.level.chunk.DataLayer
 //? if <1.21.11
 //import net.minecraft.world.entity.ExperienceOrb
 //?} else {
@@ -86,6 +84,8 @@ import net.minecraft.network.packet.s2c.play.WorldChunkS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldChunksS2CPacket
 import net.minecraft.network.chat.Component
 *///?}
+//? if 1.8.9
+//import net.minecraft.world.level.chunk.DataLayer
 import net.minecraft.world.level.chunk.LevelChunk
 //? if >1.8.9 {
 import net.minecraft.world.scores.DisplaySlot
@@ -120,7 +120,7 @@ object WorldCapture {
 		val connection = mc.connection ?: return null
 		settleLight(level)
 
-		val chunks = readChunks({ light(it, level) }) { chunkPacket(it, level) }
+		val chunks = readChunks { chunkPacket(it, level) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -388,12 +388,10 @@ object WorldCapture {
 		level.lightEngine.runLightUpdates()
 	}
 
-	private fun light(chunk: LevelChunk, level: ClientLevel): List<DataLayer?> {
-		val engine = level.lightEngine
-		return LightLayer.entries.flatMap { layer ->
-			val listener = engine.getLayerListener(layer)
-			List(engine.lightSectionCount) { listener.getDataLayerData(SectionPos.of(chunk.pos, engine.minLightSection + it)) }
-		}
+	/** Drops the saved copy of a chunk whose light changed. */
+	@JvmStatic
+	fun forget(chunks: ClientChunkCache, x: Int, z: Int) {
+		chunks.getChunkNow(x, z)?.`keyframe$setCapture`(null)
 	}
 
 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)
@@ -538,24 +536,26 @@ object WorldCapture {
 	private fun key(chunk: LevelChunk) = (chunk.chunkX.toLong() shl 32) or (chunk.chunkZ.toLong() and 0xFFFFFFFFL)
 			*///?}
 
-	private fun <T> readChunks(light: (LevelChunk) -> List<Any?> = { emptyList() }, packet: (LevelChunk) -> T): RawChunks<T> {
+	private fun <T> readChunks(packet: (LevelChunk) -> T): RawChunks<T> {
 		val unchanged = HashMap<Long, SavedChunk>()
 		val changed = HashMap<Long, RawChunk<T>>()
 		for (chunk in loadedChunks()) {
-			val capture = ChunkCapture(light(chunk))
-			val saved = chunk.`keyframe$getCapture`()?.takeIf { !changed(chunk) && it.light == capture.light }?.saved?.get()
+			val saved = if (changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
 			if (saved != null) {
 				unchanged[key(chunk)] = saved
 				continue
 			}
+			val capture = ChunkCapture()
 			changed[key(chunk)] = RawChunk(capture, packet(chunk))
 			chunk.`keyframe$setCapture`(capture)
 			//? if >=1.21.11 {
 			chunk.tryMarkSaved()
 			//?} else if >1.8.9 {
 			/*chunk.isUnsaved = false
-			*///?} else
-			//chunk.setDirty(false)
+			*///?} else {
+			/*chunk.setDirty(false)
+			light(chunk).forEach { it.`keyframe$setChanged`(false) }
+			*///?}
 		}
 		return RawChunks(unchanged, changed)
 	}
@@ -563,8 +563,11 @@ object WorldCapture {
 	//? if >1.8.9 {
 	// Block entities change without marking their chunk.
 	private fun changed(chunk: LevelChunk) = chunk.isUnsaved || chunk.blockEntities.isNotEmpty()
-	//?} else
-	//private fun changed(chunk: LevelChunk) = chunk.dirty
+	//?} else {
+	/*private fun changed(chunk: LevelChunk) = chunk.dirty || light(chunk).any { it.`keyframe$getChanged`() }
+
+	private fun light(chunk: LevelChunk): List<DataLayer> = chunk.sections.filterNotNull().flatMap { listOfNotNull(it.blockLightStorage, it.skyLightStorage) }
+	*///?}
 
 	private fun loadedChunks(): List<LevelChunk> {
 		//? if >1.8.9 {

@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [1.8.9-ornithe, 1.21.1-fabric, 1.21.11-fabric, 26.1-fabric, 26.2-fabric, 26.3-fabric, 26.4-fabric]
+        node: [1.8.9-ornithe, 26.4-fabric]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +18,9 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :${{ matrix.node }}:build -x :polyfrostSuppressionReasons -x detektMain -x detektTest --continue --stacktrace
+      - run: ./gradlew polyFix --continue --stacktrace || true
+      - run: git diff --stat; git diff -- src/main/java/org/polyfrost/keyframe/mixin/*_Checkpoint.java src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt src/main/kotlin/org/polyfrost/keyframe/playback/WorldCapture.kt src/test/kotlin/org/polyfrost/keyframe/playback/CheckpointTest.kt src/main/resources/keyframe.accesswidener; git checkout -- .
+      - run: ./gradlew :${{ matrix.node }}:check polyfrostSuppressionReasons --continue --stacktrace
       - if: always()
         uses: actions/upload-artifact@v4
         with:

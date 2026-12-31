@@ -278,7 +278,10 @@ object Editor {
 	fun show(next: EditorPage) {
 		watched = page == EditorPage.WATCH || watched && next != EditorPage.REPLAYS
 		if (page == EditorPage.REPLAYS && next != EditorPage.REPLAYS) seek(playhead)
-		if (next == EditorPage.REPLAYS) stop()
+		if (next == EditorPage.REPLAYS) {
+			stop()
+			release()
+		}
 		if (next == EditorPage.REPLAYS || next == EditorPage.WATCH) {
 			FreeCamera.stopFlying()
 			syncFlying()

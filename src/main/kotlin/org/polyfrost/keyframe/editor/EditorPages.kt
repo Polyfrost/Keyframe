@@ -8,10 +8,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,14 +35,9 @@ import org.polyfrost.oneconfig.api.ui.v1.components.Select
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -60,6 +52,7 @@ import org.polyfrost.keyframe.compat.optionsScreen
 *///?}
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
+import org.polyfrost.oneconfig.api.ui.v1.components.Slider
 import org.polyfrost.oneconfig.api.ui.v1.components.onClick
 import org.polyfrost.oneconfig.api.ui.v1.components.rememberInteractionSource
 import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
@@ -71,7 +64,6 @@ private val INSPECTOR_WIDTH = 248.dp
 private val MIN_RECORDINGS_WIDTH = 264.dp
 private val MIN_VIDEO_WIDTH = 220.dp
 private val TAB_LINE = 2.dp
-private val SCRUB_HEIGHT = 32.dp
 private const val WIDE_ASPECT = 16f / 9f
 private val PROJECT_WIDTH = 180.dp
 
@@ -262,33 +254,16 @@ private fun TimelinePane(editing: Boolean) {
 
 @Composable
 private fun ScrubBar(modifier: Modifier = Modifier) {
-	val accent = OneConfigTheme.accent
-	val track = OneConfigTheme.current.chipBackground
-	Canvas(
-		modifier.height(SCRUB_HEIGHT)
-			.pointerInput(Unit) {
-				awaitEachGesture {
-					val time = { x: Float -> (x / size.width * Editor.total).toInt().coerceIn(0, maxOf(Editor.total - 1, 0)) }
-					var x = awaitFirstDown().position.x
-					Editor.scrub(time(x))
-					while (true) {
-						val change = awaitPointerEvent().changes.first()
-						x = change.position.x
-						if (change.changedToUp()) break
-						Editor.scrub(time(x))
-					}
-					Editor.seek(time(x))
-				}
-			},
-	) {
-		val line = 4.dp.toPx()
-		val radius = CornerRadius(line / 2)
-		val top = (size.height - line) / 2
-		val at = size.width * Editor.playhead / maxOf(Editor.total, 1)
-		drawRoundRect(track, Offset(0f, top), Size(size.width, line), radius)
-		drawRoundRect(accent, Offset(0f, top), Size(at, line), radius)
-		drawCircle(accent, 7.dp.toPx(), Offset(at, size.height / 2))
-	}
+	Slider(
+		Editor.playhead.toFloat(),
+		{ Editor.scrub(it.toInt()) },
+		modifier,
+		range = 0f..maxOf(Editor.total - 1, 1).toFloat(),
+		step = 1f,
+		contentDescription = "Seek",
+		onValueChangeFinished = { Editor.seek(Editor.playhead) },
+		sound = null,
+	)
 }
 
 @Composable

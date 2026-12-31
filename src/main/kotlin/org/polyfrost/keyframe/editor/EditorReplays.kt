@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -106,7 +107,7 @@ private fun ReplayCard(info: RecordingInfo, modifier: Modifier = Modifier) {
 	val background by animateColorAsState(if (hovered) theme.chipBackground else theme.componentBackground)
 	val starred = info.key in Editor.starred
 	var renaming by remember { mutableStateOf(false) }
-	Column(Modifier.then(modifier).clip(theme.backgroundShape).background(background).hoverable(card)) {
+	Column(Modifier.then(modifier).clip(theme.backgroundShape).drawBehind { drawRect(background) }.hoverable(card)) {
 		Box(
 			Modifier.fillMaxWidth().aspectRatio(16f / 9f).onClick(rememberInteractionSource(), true) { Editor.open(info, EditorPage.WATCH) },
 			contentAlignment = Alignment.Center,

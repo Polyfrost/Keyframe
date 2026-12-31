@@ -186,11 +186,23 @@ class ReplayFileTest {
 	@Test
 	fun recordingsWithADamagedChunkTickAreNotRewritten() {
 		val path = threeChunks("copy-tick.pbrm")
-		val bytes = Files.readAllBytes(path)
-		val tick = chunkOffset(bytes, 1) + 8
-		ByteBuffer.wrap(bytes).run { putInt(tick, getInt(tick) + 128) }
-		Files.write(path, bytes)
+		moveChunk(path, 1, 128)
 		assertNotRewritten(path)
+	}
+
+	@Test
+	fun clipFilesWithADamagedChunkTickAreKept() {
+		val path = write("keep-tick.clip.pbrm") { writer ->
+			for (start in 0..100 step 100) {
+				for (tick in start..start + 50) writer.write(if (tick == start) ReplayFile.SNAPSHOT else ReplayFile.PLAY_FRAME, tick, byteArrayOf(1))
+				writer.write(ReplayFile.CLIP, start + 50, encodeClip(Clip(start, start + 50)))
+			}
+		}
+		moveChunk(path, 0, 64)
+		val info = scanRecording(path, header.protocol)
+		val clip = Clip(100, 150)
+		assertEquals(listOf(clip), info.clips)
+		assert(holdsOtherClips(info, clip))
 	}
 
 	@Test
@@ -425,6 +437,13 @@ class ReplayFileTest {
 	private fun readFrom(path: Path, tick: Int): List<Int> = ReplayReader(path, header.protocol).use { reader ->
 		reader.skipBefore(tick + 1)
 		generateSequence { reader.next()?.tick }.toList()
+	}
+
+	private fun moveChunk(path: Path, index: Int, ticks: Int) {
+		val bytes = Files.readAllBytes(path)
+		val tick = chunkOffset(bytes, index) + 8
+		ByteBuffer.wrap(bytes).run { putInt(tick, getInt(tick) + ticks) }
+		Files.write(path, bytes)
 	}
 
 	private fun assertNotRewritten(path: Path) {

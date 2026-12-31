@@ -293,11 +293,12 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 	private var tick = 0
 	private var ended = false
 	private var unreadFrom = -1L
+	private var wentBack = false
 
 	/**
-	 * Whether reading stopped at something other than the end of the file.
+	 * Whether reading stopped at something other than the end of the file, or went back in time on the way.
 	 */
-	internal val damaged: Boolean get() = ended && unreadFrom != file.size()
+	internal val damaged: Boolean get() = wentBack || ended && unreadFrom != file.size()
 
 	val header: ReplayHeader = try {
 		input.readHeader().also {
@@ -346,9 +347,11 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 
 	/**
 	 * Appends the chunks that [next] couldn't get to as they are. Playback can still skip past a damaged one.
+	 *
+	 * Fails if the records before them can't be trusted either.
 	 */
 	internal fun appendUnread(to: Path) {
-		if (unreadFrom < 0) throw IOException("The recording is damaged")
+		if (wentBack || unreadFrom < 0) throw IOException("The recording is damaged")
 		file.position(unreadFrom)
 		Files.newOutputStream(to, StandardOpenOption.APPEND).use(input::transferTo)
 	}
@@ -403,8 +406,11 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 	private fun readChunk(): ByteBuffer {
 		val header = peeked ?: (if (atEnd) null else readHeader()) ?: throw EOFException()
 		peeked = null
+		val chunk = inflate(header, readCompressed(header))
+		// a chunk's tick isn't part of its checksum
+		if (header.tick < tick) wentBack = true
 		tick = header.tick
-		return inflate(header, readCompressed(header))
+		return chunk
 	}
 
 	private fun readHeader(): ChunkHeader? {
@@ -481,15 +487,7 @@ internal fun copyRecords(from: Path, to: Path, protocol: Int, keep: (ReplayRecor
 	try {
 		ReplayReader(from, protocol).use { reader ->
 			val writer = ReplayWriter(temp, reader.header, COPY_QUEUE_CAPACITY)
-			var lastTick = 0
-			writer.use {
-				for (record in generateSequence(reader::next)) {
-					// a chunk's tick isn't part of its checksum, and the writer would move all later records to a wrong one
-					if (record.tick < lastTick) throw IOException("The recording is damaged")
-					lastTick = record.tick
-					if (keep(record)) writer.write(record.type, record.tick, record.payload)
-				}
-			}
+			writer.use { generateSequence(reader::next).filter(keep).forEach { record -> it.write(record.type, record.tick, record.payload) } }
 			writer.failure?.let { throw it }
 			reader.appendUnread(temp)
 		}

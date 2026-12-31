@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Zooming now shows in replays and exports on 1.8.9. Recordings made before this update do not contain the zoom.
+- On 1.8.9, buttons and sliders in replayed option screens now show the settings from the recording instead of your current ones. Recordings made before this update still show your current settings.
 - Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
 - A server's resource pack no longer stays on after you close a replay of that server.
 - Server resource packs removed during a recording no longer stay loaded when you watch it back.

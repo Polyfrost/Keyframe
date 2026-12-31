@@ -205,6 +205,7 @@ data class ScreenState(
 	val buttons: List<String> = emptyList(),
 	val sliders: List<Float> = emptyList(),
 	val tradeScroll: Int = 0,
+	val buttonIds: List<Int> = emptyList(),
 )
 
 internal fun encodeScreenState(state: ScreenState): ByteArray {
@@ -242,6 +243,8 @@ internal fun encodeScreenState(state: ScreenState): ByteArray {
 		writeInt(state.sliders.size)
 		state.sliders.forEach { writeFloat(it) }
 		writeInt(state.tradeScroll)
+		writeInt(state.buttonIds.size)
+		state.buttonIds.forEach { writeInt(it) }
 	}
 	return bytes.toByteArray()
 }
@@ -273,6 +276,7 @@ internal fun decodeScreenState(payload: ByteArray): ScreenState? = try {
 			if (available() == 0) emptyList() else readList { readText() },
 			if (available() == 0) emptyList() else readList { readFloat() },
 			if (available() == 0) 0 else readInt(),
+			if (available() == 0) emptyList() else readList { readInt() },
 		)
 	}
 } catch (_: IOException) {
@@ -999,7 +1003,7 @@ object ScreenReplay : ScreenReplayCore() {
 		widgets<ListWidget>(screen).zip(state.scrollAreas).forEach { (list, amount) ->
 			list.scrollAmount = amount.toFloat()
 		}
-		widgets<Button>(screen).zip(state.buttons).forEach { (button, text) -> button.message = text }
+		recordedLabels(widgets<Button>(screen), state.buttons, state.buttonIds).forEach { (button, text) -> button.message = text }
 		widgets<OptionSliderWidget>(screen).zip(state.sliders).forEach { (slider, value) -> slider.value = value }
 		if (creative != null && creative.scrollPosition != state.creativeScroll) {
 			creative.scrollPosition = state.creativeScroll
@@ -1097,6 +1101,7 @@ object ScreenReplay : ScreenReplayCore() {
 				selectedList = selectedList(screen),
 				mapView = mapView(screen),
 				buttons = screen?.let { widgets<Button>(it) }.orEmpty().map { it.message },
+				buttonIds = screen?.let { widgets<Button>(it) }.orEmpty().map { it.id },
 				sliders = screen?.let { widgets<OptionSliderWidget>(it) }.orEmpty().map { it.value },
 			),
 		)

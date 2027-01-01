@@ -97,6 +97,8 @@ import java.util.EnumSet
 import java.util.Optional
 import java.util.function.IntPredicate
 
+private const val RESTORE_BATCH = 64
+
 object WorldCapture {
 	private val spawnData = Int2IntOpenHashMap()
 
@@ -353,20 +355,22 @@ object WorldCapture {
 		val gone = connection.onlinePlayerIds.filter { it !in world.players }
 		if (gone.isNotEmpty()) frames += encode(ClientboundPlayerInfoRemovePacket(gone))
 		val loaded = HashSet<Long>()
-		val restores = ArrayList<() -> ByteArray?>()
-		for (chunk in loadedChunks()) {
-			val pos = key(chunk)
-			loaded += pos
-			val saved = world.chunks[pos]
-			if (saved == null) {
-				frames += encode(ClientboundForgetLevelChunkPacket(chunk.pos))
-			} else {
-				val packet = chunkPacket(chunk, level)
-				restores += { if (saved.matches(encode(packet))) null else saved.inflate() }
+		for (batch in loadedChunks().chunked(RESTORE_BATCH)) {
+			val restores = ArrayList<() -> ByteArray?>()
+			for (chunk in batch) {
+				val pos = key(chunk)
+				loaded += pos
+				val saved = world.chunks[pos]
+				if (saved == null) {
+					frames += encode(ClientboundForgetLevelChunkPacket(chunk.pos))
+				} else {
+					val packet = chunkPacket(chunk, level)
+					restores += { if (saved.matches(encode(packet))) null else saved.inflate() }
+				}
 			}
+			frames += restores.parallelStream().map<ByteArray?> { it() }.toList().filterNotNull()
 		}
-		for ((pos, saved) in world.chunks) if (pos !in loaded) restores += saved::inflate
-		frames += restores.parallelStream().map<ByteArray?> { it() }.toList().filterNotNull()
+		frames += world.chunks.filterKeys { it !in loaded }.values.parallelStream().map { it.inflate() }.toList()
 		frames += world.frames
 		return frames
 	}

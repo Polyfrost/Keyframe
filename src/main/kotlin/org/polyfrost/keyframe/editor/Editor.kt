@@ -133,6 +133,8 @@ object Editor {
 	var frozen = false
 		private set
 
+	val sweeping: Boolean get() = frozen && !playing && !reversing && !scrubbing
+
 	var project by mutableStateOf(Project())
 		private set
 	var projectName by mutableStateOf(DEFAULT_PROJECT)

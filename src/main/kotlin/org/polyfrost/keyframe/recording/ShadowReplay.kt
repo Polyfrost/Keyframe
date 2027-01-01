@@ -206,7 +206,9 @@ object ShadowReplay {
 		lastSave = if (doubled) Int.MIN_VALUE / 2 else now
 		val length = if (doubled) seconds * 2 else seconds
 		val end = if (doubled) now else now + DOUBLE_TAP_TICKS
-		if (Recorder.requestClip(maxOf(now - length * TICKS_PER_SECOND, resumedAt), end)) {
+		val accepted = Recorder.requestClip(maxOf(now - length * TICKS_PER_SECOND, resumedAt), end)
+		if (accepted) {
+			Minecraft.getInstance().soundManager.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f))
 			player.sendOverlayMessage("Saving the last $length seconds")
 		}
 	}

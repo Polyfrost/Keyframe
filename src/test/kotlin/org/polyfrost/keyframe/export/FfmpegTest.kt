@@ -209,15 +209,21 @@ class FfmpegTest {
 
 	@Test
 	fun `video command matches the plan`() {
-		val command = Ffmpeg.videoCommand(Path.of("ffmpeg"), settings(extraArgs = " -preset  slow\t-tune film "), Path.of("out.mkv"))
+		val command = Ffmpeg.videoCommand(Path.of("ffmpeg"), settings(extraArgs = " -preset  slow\t-tune film "), Path.of("out.video"))
 		assertEquals(
 			"ffmpeg -hide_banner -loglevel warning -y -f rawvideo -s 1920x1080 -r 60 -pix_fmt rgb0 -i pipe:0 -an " +
 				"-vf vflip,scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p " +
 				"-c:v libx264 -g 120 -crf 18 " +
 				"-colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv " +
-				"-preset slow -tune film -f matroska out.mkv",
+				"-preset slow -tune film -f mp4 out.video",
 			command.joinToString(" "),
 		)
+	}
+
+	@Test
+	fun `the intermediate keeps the frame times that the container can hold`() {
+		fun muxer(container: Container) = Ffmpeg.videoCommand(Path.of("ffmpeg"), settings(container = container), Path.of("out.video")).takeLast(3)[1]
+		assertEquals(listOf("mp4", "mov", "matroska", "matroska"), listOf(Container.MP4, Container.MOV, Container.MKV, Container.WEBM).map(::muxer))
 	}
 
 	@Test

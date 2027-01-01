@@ -64,21 +64,22 @@ class FailedLoginTest {
 		val header = ReplayHeader(PROTOCOL, "26.2", UUID(1, 2), "Alex", false, "Server")
 		ReplayWriter(file, header).use { writer ->
 			writer.write(ReplayFile.PLAY_FRAME, 1, byteArrayOf(LOGIN.toByte()))
-			writer.write(ReplayFile.PLAY_FRAME, 2, byteArrayOf(OTHER.toByte()))
+			writer.write(ReplayFile.PLAY_FRAME, 1, byteArrayOf(OTHER.toByte()))
 		}
 		val core = Core(failing)
 		ReplayReader(file, PROTOCOL).use { reader ->
 			val session = KeyframeCore.Session(file, reader, core.channel, Connection(PacketFlow.CLIENTBOUND), Clip(1, 5), null, false, emptyList(), emptyList())
 			core.session = session
 			core.advanceRecords(session)
-			if (core.channel.isOpen) core.advanceRecords(session)
 		}
 		return core
 	}
 
 	@Test
 	fun failedLoginClosesTheReplay() {
-		assertFalse(play(failing = LOGIN).channel.isOpen)
+		val core = play(failing = LOGIN)
+		assertEquals(listOf(LOGIN), core.seen)
+		assertFalse(core.channel.isOpen)
 	}
 
 	@Test

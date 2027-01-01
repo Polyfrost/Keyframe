@@ -47,6 +47,7 @@ import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
 import org.polyfrost.keyframe.recording.ServerPacks
 import org.polyfrost.keyframe.recording.readSetup
+import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Path
@@ -680,12 +681,11 @@ abstract class KeyframeCore {
 	fun pump() {
 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
-		if (!session.channel.isOpen) {
-			stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
-			if (session.preview) Editor.replayFailed()
-			return
-		}
-		LocalEvents.muted { pump(session) }
+		if (session.channel.isOpen) LocalEvents.muted { pump(session) }
+		if (session.channel.isOpen || this.session !== session) return
+		stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+		if (session.preview) Editor.replayFailed()
+		Notifications.error("Keyframe", "The replay stopped because a recorded packet could not be played back")
 	}
 
 	private fun pump(session: Session) {

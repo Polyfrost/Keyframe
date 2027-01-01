@@ -229,6 +229,9 @@ abstract class KeyframeCore {
 	protected open val terrainArrived: Boolean
 		get() = false
 
+	protected open val joined: Boolean
+		get() = Minecraft.getInstance().player != null
+
 	protected abstract fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection>
 
 	protected abstract fun frame(payload: ByteArray, skips: (Int) -> Boolean): Any?
@@ -296,7 +299,7 @@ abstract class KeyframeCore {
 		null
 	}
 
-	private var session: Session? = null
+	internal var session: Session? = null
 	private var tickEnded = 0L
 	private var burst = 0
 
@@ -746,7 +749,7 @@ abstract class KeyframeCore {
 		if (session.preview) checkpoint(session)
 	}
 
-	private fun advanceRecords(session: Session) {
+	internal fun advanceRecords(session: Session) {
 		session.tick++
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
@@ -771,6 +774,7 @@ abstract class KeyframeCore {
 						session.latest[id] = record.payload
 					}
 					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
+					if (id >= 0 && loginPlay[id] && !joined) session.channel.close()
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)

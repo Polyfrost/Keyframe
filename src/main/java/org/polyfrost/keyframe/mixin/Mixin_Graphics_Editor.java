@@ -26,8 +26,10 @@ abstract class Mixin_Graphics_Editor {
 		method = "blurBeforeThisStratum",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/state/gui/GuiRenderState;blurBeforeThisStratum()V")
 	)
-	private boolean keyframe$skipPreviewBlur(GuiRenderState state) {
-		return !ScreenReplay.INSTANCE.getExtractingPreview();
+	private boolean keyframe$splitPreviewBlur(GuiRenderState state) {
+		if (!ScreenReplay.INSTANCE.getExtractingPreview()) return true;
+		state.keyframe$blurBeforeThisStratum();
+		return false;
 	}
 
 	@ModifyVariable(method = ENTITY, at = @At("HEAD"), argsOnly = true, ordinal = 0)

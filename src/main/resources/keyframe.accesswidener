@@ -241,3 +241,15 @@ accessible field net/minecraft/client/gui/screens/achievement/StatsScreen tabNav
 #accessible class net/minecraft/client/gui/screens/achievement/StatsScreen$ItemStatisticsList
 #accessible class net/minecraft/client/gui/screens/achievement/StatsScreen$MobsStatisticsList
 #?}
+
+#? if >=1.21.11 {
+accessible field net/minecraft/client/renderer/GameRenderer resourcePool Lcom/mojang/blaze3d/resource/CrossFrameResourcePool;
+#?}
+
+#? if >=26.1 {
+inject-interface net/minecraft/client/renderer/state/gui/GuiRenderState org/polyfrost/keyframe/playback/PreviewBlur
+#?}
+
+#? if >=1.21.11 && <26.1 {
+#inject-interface net/minecraft/client/gui/render/state/GuiRenderState org/polyfrost/keyframe/playback/PreviewBlur
+#?}

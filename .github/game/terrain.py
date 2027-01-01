@@ -12,11 +12,11 @@ wt(60)
 print(call('world_create', name='terrain'))
 wt(100)
 cmd('/gamemode spectator')
-cmd('/tp @s 0 110 0')
+cmd('/tp @s 0 -45 0')
 time.sleep(30)
 ev(RC + '.toggle()')
 for x in range(0, 640, 8):
-    cmd(f'/tp @s {x} 110 0 -90 25')
+    cmd(f'/tp @s {x} -45 0 -90 20')
     time.sleep(0.5)
 cmd('/tick freeze')
 time.sleep(4)
@@ -47,7 +47,7 @@ def shown():
         return False
     if SIDE == 'old':
         return True
-    return 'rue' not in str(ev(f'{KF}.getTerrainWait$Keyframe().getActive()'))
+    return 'alse' in str(ev(f'{ED}.building'))
 
 
 def diff(a, b):
@@ -61,7 +61,7 @@ def jump(label, t):
     worst = 0
     while time.time() - t0 < 40:
         worst = max(worst, num('mc.getFrameTimeNs()'))
-        if shown():
+        if shown() and shown():
             break
     took = time.time() - t0
     wt(1)
@@ -82,7 +82,7 @@ print('open', ev(f'{ED}.open(java.nio.file.Paths.get("{path}"))'))
 time.sleep(15)
 total = int(ev(ED + '.total'))
 print('total', total, 'sodium', SODIUM, flush=True)
-print('terrainWait', ev(f'{KF}.getTerrainWait$Keyframe()'))
+print('building', ev(f'{ED}.building'))
 ev(f'{C}.hud = false')
 for i, t in enumerate((total - 30, 60, total // 2, 120, total - 60, 200)):
     jump(f'jump{i}', t)

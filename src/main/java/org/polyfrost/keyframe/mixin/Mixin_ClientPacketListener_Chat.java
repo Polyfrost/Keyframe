@@ -10,12 +10,12 @@ import net.minecraft.client.multiplayer.chat.ChatListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.LastSeenMessages;
 import net.minecraft.network.chat.MessageSignatureCache;
 import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.network.chat.SignedMessageBody;
 import net.minecraft.network.chat.SignedMessageValidator;
 import org.polyfrost.keyframe.playback.Keyframe;
+import org.polyfrost.keyframe.playback.ReplayChatKt;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -37,6 +37,13 @@ abstract class Mixin_ClientPacketListener_Chat {
 	}
 	//?}
 
+	@WrapOperation(method = "handlePlayerChat", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/chat/SignedMessageBody$Packed;unpack(Lnet/minecraft/network/chat/MessageSignatureCache;)Ljava/util/Optional;"))
+	private Optional<SignedMessageBody> keyframe$unpackReplayedChat(SignedMessageBody.Packed body, MessageSignatureCache cache, Operation<Optional<SignedMessageBody>> original) {
+		Optional<SignedMessageBody> unpacked = original.call(body, cache);
+		if (unpacked.isPresent() || !Keyframe.INSTANCE.getActive()) return unpacked;
+		return Optional.of(ReplayChatKt.unpackReplayedChat(body, cache));
+	}
+
 	@WrapOperation(method = "handlePlayerChat", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/chat/ChatListener;handlePlayerChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/network/chat/ChatType$Bound;)V"))
 	private void keyframe$mutePlayerChat(ChatListener listener, PlayerChatMessage message, GameProfile sender, ChatType.Bound bound, Operation<Void> original) {
 		if (Keyframe.INSTANCE.getMutesChatEvents()) Keyframe.INSTANCE.showPlayerChat(listener, message, sender, bound);
@@ -47,13 +54,6 @@ abstract class Mixin_ClientPacketListener_Chat {
 	private void keyframe$muteDisguisedChat(ChatListener listener, Component message, ChatType.Bound bound, Operation<Void> original) {
 		if (Keyframe.INSTANCE.getMutesChatEvents()) Keyframe.INSTANCE.showDisguisedChat(message, bound);
 		else original.call(listener, message, bound);
-	}
-
-	@WrapOperation(method = "handlePlayerChat", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/chat/SignedMessageBody$Packed;unpack(Lnet/minecraft/network/chat/MessageSignatureCache;)Ljava/util/Optional;"))
-	private Optional<SignedMessageBody> keyframe$unpackReplayedChat(SignedMessageBody.Packed packed, MessageSignatureCache cache, Operation<Optional<SignedMessageBody>> original) {
-		Optional<SignedMessageBody> body = original.call(packed, cache);
-		if (body.isPresent() || !Keyframe.INSTANCE.getActive()) return body;
-		return Optional.of(new SignedMessageBody(packed.content(), packed.timeStamp(), packed.salt(), LastSeenMessages.EMPTY));
 	}
 
 	@WrapOperation(method = "handlePlayerChat", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/chat/SignedMessageValidator;updateAndValidate(Lnet/minecraft/network/chat/PlayerChatMessage;)Lnet/minecraft/network/chat/PlayerChatMessage;"))

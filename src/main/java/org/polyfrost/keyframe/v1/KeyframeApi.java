@@ -9,6 +9,7 @@ import org.polyfrost.keyframe.recording.Thumbnail;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Static entry points for other mods to control Keyframe recording and playback and read its recordings.
@@ -164,6 +165,21 @@ public final class KeyframeApi {
 	}
 
 	/**
+	 * Opens the Keyframe editor on one clip of a recording. Works like {@link #openEditor(Path)}, but leaves out the
+	 * other clips in the file. If the file has no playable clip at {@code startTick}, the editor opens on the
+	 * last project and shows an error. A {@code startTick} of {@code -1} opens the whole file, like
+	 * {@link #openEditor(Path)}. Call on the client thread.
+	 *
+	 * @param recording a {@code .pbrm} file from {@link #recordingsDirectory()} or {@link #clipsDirectory()}
+	 * @param startTick the clip's {@link RecordingSummary#getStartTick()} from {@link #scanClips(Path, int)}, or
+	 *                  {@code -1} for the whole file
+	 * @since 1.0.3
+	 */
+	public static void openEditor(Path recording, int startTick) {
+		Editor.INSTANCE.open(recording, startTick);
+	}
+
+	/**
 	 * Reads a recording file and summarizes it. This reads the whole file, so call it off the client thread. A file
 	 * that can't be read comes back as an unplayable summary with no duration.
 	 *
@@ -175,14 +191,39 @@ public final class KeyframeApi {
 	 */
 	public static RecordingSummary scan(Path recording, int protocolVersion) {
 		RecordingInfo info = RecordingScanKt.scanRecording(recording, protocolVersion);
-		List<Thumbnail> thumbnails = info.getThumbnails();
-		byte[] thumbnail = thumbnails.isEmpty() ? null : thumbnails.get(thumbnails.size() / 2).getJpeg();
 		String name = Editor.INSTANCE.savedName(recording);
+		return summarize(info, name != null ? name : RecordingScanKt.recordingLabel(recording), Math.max(info.getLastTick() - info.getFirstTick(), 0));
+	}
+
+	/**
+	 * Reads a recording file and summarizes each clip in it, in the order they were recorded. Keyframe saves every
+	 * Shadow Replay clip from one session into the same file, so a file can hold several. This reads the whole file, so
+	 * call it off the client thread. A file with nothing to split, one that can't be read, or the one Keyframe is still
+	 * recording or saving comes back as one summary, like {@link #scan(Path, int)}. A clip's duration leaves out paused time.
+	 *
+	 * @param recording       a {@code .pbrm} file
+	 * @param protocolVersion the game's network protocol version; recordings made on a different one are not
+	 *                        playable
+	 * @return a summary of each clip, never empty
+	 * @see #openEditor(Path, int)
+	 * @since 1.0.3
+	 */
+	public static List<RecordingSummary> scanClips(Path recording, int protocolVersion) {
+		if (Recorder.INSTANCE.isWriting(recording)) return List.of(scan(recording, protocolVersion));
+		Map<String, String> names = Editor.INSTANCE.savedNames();
+		return RecordingScanKt.scanRecording(recording, protocolVersion).splitClips().stream()
+			.map(info -> summarize(info, Editor.INSTANCE.label(info, names), info.getLength()))
+			.toList();
+	}
+
+	private static RecordingSummary summarize(RecordingInfo info, String name, int durationTicks) {
+		Thumbnail cover = info.getCover();
 		return new RecordingSummary(
-			name != null ? name : RecordingScanKt.recordingLabel(recording),
+			name,
 			info.getPlayable(),
-			Math.max(info.getLastTick() - info.getFirstTick(), 0),
-			thumbnail
+			durationTicks,
+			cover == null ? null : cover.getJpeg(),
+			info.getClip() == null ? -1 : info.getStartTick()
 		);
 	}
 }

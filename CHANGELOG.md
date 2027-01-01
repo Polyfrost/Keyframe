@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Turning Keyframe off now also stops the "Save the kill?" and "Save the combo?" popups, the Shadow Replay keys, and the Edit button on the 1.8.9 title screen.
 - Keyboard and mouse input now allocates slightly less memory.
 - Watching a recording or clip from OneClient now opens it by itself instead of adding it to your current project.
+- OneClient can now list and watch each Shadow Replay clip by itself when several were saved in one session. This needs a OneClient update too.
 
 ## [1.0.2] - 2026-12-26
 

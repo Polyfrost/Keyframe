@@ -52,6 +52,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 private const val WORLD_TICKS = 6000
@@ -66,6 +67,10 @@ object Recorder {
 		get() = Minecraft.getInstance().gameDirectory.toPath().resolve(KeyframeConfig.clipsFolder.trim().ifEmpty { "keyframe/clips" })
 
 	private const val CLIP_SUFFIX = ".clip.${ReplayFile.EXTENSION}"
+
+	private val splitting = ConcurrentHashMap.newKeySet<Path>()
+
+	fun isWriting(file: Path): Boolean = file.toAbsolutePath().normalize().let { it == this.file?.toAbsolutePath()?.normalize() || it in splitting }
 
 	fun replayFile(name: String): Path =
 		if (name.endsWith(CLIP_SUFFIX)) clipsDirectory.resolve(name) else directory.resolve(name)
@@ -472,6 +477,9 @@ object Recorder {
 		paused = false
 		writeHeldClips()
 		ExternalAudio.stop()
+		val path = path!!
+		val key = path.toAbsolutePath().normalize()
+		splitting.add(key)
 		this.writer = null
 		this.connection = null
 		screenStates.reset()
@@ -481,7 +489,6 @@ object Recorder {
 		pendingWorld?.complete(null)
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
-		val path = path!!
 		val lastClipTick = lastClipTick
 		val clips = savedClips
 		val hasRecording = hasRecording
@@ -491,6 +498,8 @@ object Recorder {
 				split(path, clips, lastClipTick, hasRecording, protocol)
 			} catch (e: IOException) {
 				LOGGER.warn("Could not sort {} into clips and recordings", path, e)
+			} finally {
+				splitting.remove(key)
 			}
 		}
 		if (wait) saving.get()

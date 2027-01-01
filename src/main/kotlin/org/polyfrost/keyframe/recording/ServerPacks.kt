@@ -57,14 +57,15 @@ object ServerPacks {
 	@JvmStatic
 	fun record(packs: Map<UUID, Path>) {
 		active = packs
-		if (Recorder.writing) write(packs)
+		if (Recorder.writing) Recorder.writeResourcePacks(saveAll(packs))
 	}
 
-	internal fun recordActive() {
-		if (active.isNotEmpty()) write(active)
+	internal fun recordActive(writer: ReplayWriter) {
+		val packs = active
+		if (packs.isNotEmpty()) writer.reserve().completeAsync { ReplayRecord(ReplayFile.RESOURCE_PACKS, 0, saveAll(packs)) }
 	}
 
-	private fun write(packs: Map<UUID, Path>) {
+	private fun saveAll(packs: Map<UUID, Path>): ByteArray {
 		val saved = packs.mapNotNull { (id, path) ->
 			try {
 				id to save(path)
@@ -73,7 +74,7 @@ object ServerPacks {
 				null
 			}
 		}
-		Recorder.writeResourcePacks(encodePacks(saved))
+		return encodePacks(saved)
 	}
 
 	private fun save(path: Path): String {

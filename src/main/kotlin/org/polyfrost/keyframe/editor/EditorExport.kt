@@ -44,6 +44,8 @@ object EditorExport {
 	private var job: Job? = null
 
 	fun start(full: Project, base: ExportSettings): String? {
+		// its parts are still being read
+		if (joiner?.isAlive == true) return "The last export is still being finished. Try again in a moment"
 		val project = cropped(full)
 		if (project.clips.isEmpty()) return "The export range is too short to render"
 		val seconds = totalTicks(project.clips).toDouble() / TICKS_PER_SECOND
@@ -79,7 +81,8 @@ object EditorExport {
 		val file = Recorder.replayFile(clip.file)
 		try {
 			if (job.clips.size > 1) Notifications.info("Keyframe", "Rendering part ${index + 1} of ${job.clips.size}")
-			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty())
+			clearFinished(partDir(job, index), job.settings.container.extension)
+			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty(), setup = Editor.replayScan(file)?.setup)
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
 			Notifications.error("Keyframe", hideHome("Could not render part ${index + 1}: ${e.message}"))
@@ -114,15 +117,17 @@ object EditorExport {
 		Editor.open()
 	}
 
+	private var joiner: Thread? = null
+
 	private fun finish(job: Job) {
 		this.job = null
 		val settings = job.settings
 		val mc = Minecraft.getInstance()
-		val parts = job.clips.indices.map { partFile(job, it)!! }
 		val extension = settings.container.extension
 		val output = generateSequence(1) { it + 1 }.map { settings.outputDir.resolve(if (it == 1) "${job.stem}.$extension" else "${job.stem} $it.$extension") }.first { !Files.exists(it) }
-		thread(name = "Keyframe Export", isDaemon = true) {
+		joiner = thread(name = "Keyframe Export", isDaemon = true) {
 			val failure = try {
+				val parts = job.clips.indices.map { partFile(job, it) ?: throw IOException("part ${it + 1} is missing") }
 				join(Ffmpeg.resolve(settings.ffmpegPath, ffmpegInstallRoot), job, parts, output)
 			} catch (e: IOException) {
 				e.message ?: e.toString()
@@ -165,11 +170,7 @@ object EditorExport {
 
 	private fun partDir(job: Job, index: Int) = job.parts.resolve("$index")
 
-	private fun partFile(job: Job, index: Int): Path? = try {
-		partDir(job, index).listDirectoryEntries().firstOrNull { it.extension == job.settings.container.extension }
-	} catch (_: IOException) {
-		null
-	}
+	private fun partFile(job: Job, index: Int): Path? = finishedPart(partDir(job, index), job.settings.container.extension)
 
 	private fun failedWithLog(job: Job): Boolean = try {
 		partDir(job, job.next - 1).listDirectoryEntries("*.log").isNotEmpty()
@@ -190,4 +191,15 @@ object EditorExport {
 		val clips: List<TimelineClip> get() = project.clips
 		var next = 0
 	}
+}
+
+internal fun finishedPart(dir: Path, extension: String): Path? = try {
+	dir.listDirectoryEntries().firstOrNull { it.extension == extension }
+} catch (_: IOException) {
+	null
+}
+
+/** Deletes what an earlier export that failed left here, so that it can't be taken for the new part. */
+internal fun clearFinished(dir: Path, extension: String) {
+	if (!Files.notExists(dir)) dir.listDirectoryEntries("*.$extension").forEach(Files::delete)
 }

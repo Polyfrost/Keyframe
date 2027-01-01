@@ -24,8 +24,8 @@ import net.minecraft.client.Minecraft
 /*import org.polyfrost.keyframe.compat.map
 *///?}
 import org.polyfrost.keyframe.playback.Keyframe
-import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
-import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
+import org.polyfrost.design.ui.theme.PolyTheme
 import kotlin.math.abs
 
 private val SNAP_REACH = 6.dp
@@ -53,11 +53,12 @@ private fun snap(center: Float, half: Float, targets: List<Float>, reach: Float)
 	return center + shift to guide
 }
 
-@OptIn(ExperimentalOneConfigUiApi::class)
+// PolyDesign marks its theme as experimental
+@OptIn(ExperimentalDesignUiApi::class)
 @Composable
 internal fun TitleHandles(aspect: Float, modifier: Modifier = Modifier) {
 	if (!Editor.live || !Keyframe.previewing || Editor.flying) return
-	val accent = OneConfigTheme.accent
+	val accent = PolyTheme.accent
 	var hovered by remember { mutableStateOf<Int?>(null) }
 	var guideX by remember { mutableStateOf<Float?>(null) }
 	var guideY by remember { mutableStateOf<Float?>(null) }

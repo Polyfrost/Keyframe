@@ -85,8 +85,9 @@ data class KeyRef(val clip: Int, val key: Int)
 
 private data class EditorPrefs(val names: Map<String, String> = emptyMap(), val starred: List<String>? = null, val project: String? = null)
 
-private const val DEFAULT_PROJECT = "Untitled"
+internal const val DEFAULT_PROJECT = "Untitled"
 internal const val NAME_UNSAFE = "<>:\"/\\|?*"
+internal const val MAX_PROJECT_NAME = 64
 
 enum class LibraryTab(val title: String) {
 	ALL("All"),
@@ -129,6 +130,7 @@ object Editor {
 	private var quietTicks = 0
 	private val unreachable = HashSet<Pair<Path, Int>>()
 	private var projectLoaded = false
+	private var lastSavedProject: String? = null
 
 	var frozen = false
 		private set
@@ -256,16 +258,17 @@ object Editor {
 
 	fun open(recording: Path) {
 		open()
-		val name = recording.fileName.toString()
-		val existing = clips.indexOfFirst { it.file == name }
-		val index = if (existing >= 0) existing else {
+		val file = recording.fileName.toString()
+		val alone = project.isOnly(file) && (projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(file))
+		if (!alone) {
 			val info = cachedScan(recording) ?: scan(recording, protocol())
 			if (!info.playable) return
-			add(info)
-			clips.lastIndex
+			val (name, saved) = projectNameFor(label(info), info.fileName, projects) { readProject(projectFileOf(it), dropMissing = false) }
+			showProject(name, saved ?: Project(timelineClips(info)))
+			if (saved != null) savePrefs()
 		}
-		selected = index
-		seek(startTime(clips, index))
+		selected = 0
+		seek(0)
 	}
 
 	private fun leaveWorld() {
@@ -581,10 +584,7 @@ object Editor {
 	fun add(info: RecordingInfo) = add(listOf(info))
 
 	fun add(infos: List<RecordingInfo>) {
-		val added = infos.flatMap { info ->
-			info.clips.ifEmpty { listOf(Clip(info.firstTick, info.lastTick)) }.map { TimelineClip(info.fileName, it.start, it.end) }
-		}
-		commitClips(clips + added)
+		commitClips(clips + infos.flatMap(::timelineClips))
 		selected = clips.lastIndex
 	}
 
@@ -885,6 +885,10 @@ object Editor {
 		canUndo = history.canUndo
 		canRedo = history.canRedo
 		save(projectFile, project)
+		if (projectName !in projects) {
+			projects = listProjects()
+			savePrefs()
+		}
 	}
 
 	private fun save(file: Path, value: Any) {
@@ -1001,7 +1005,7 @@ object Editor {
 		if (clipboard?.file == info.fileName) clipboard = null
 		selected = null
 		project = project.copy(clips = clips.filter { it.file != info.fileName })
-		afterEdit()
+		if (projectName in projects) afterEdit()
 	}
 
 	private fun removeClip(path: Path, clip: Clip) {
@@ -1020,7 +1024,10 @@ object Editor {
 		if (upToDate) stamps[path] = stamp(path)
 	}
 
-	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), projectName))
+	private fun savePrefs() {
+		if (projectName in projects) lastSavedProject = projectName
+		save(prefsFile, EditorPrefs(names.toMap(), starred.toList(), lastSavedProject))
+	}
 
 	private fun projectFileOf(name: String): Path = projectsDir.resolve("$name.json")
 
@@ -1028,12 +1035,16 @@ object Editor {
 
 	fun openProject(name: String) {
 		if (name == projectName) return
-		switchProject(name, readProject(projectFileOf(name)))
+		showProject(name, readProject(projectFileOf(name)))
+		afterEdit()
+		projects = listProjects()
+		savePrefs()
 	}
 
 	fun newProject() {
 		val name = generateSequence(1) { it + 1 }.map { if (it == 1) DEFAULT_PROJECT else "$DEFAULT_PROJECT $it" }.first { n -> projects.none { it.equals(n, ignoreCase = true) } }
-		switchProject(name, Project())
+		showProject(name, Project())
+		afterEdit()
 	}
 
 	fun renameProject(name: String) {
@@ -1057,18 +1068,18 @@ object Editor {
 		savePrefs()
 	}
 
-	private fun switchProject(name: String, next: Project) {
+	/** Leaves the project's file alone, so a project that is only watched is never written until its first edit. */
+	private fun showProject(name: String, next: Project) {
 		stop()
 		menu = null
 		selected = null
 		selectedTitle = null
 		selectedKey = null
 		history.clear()
+		canUndo = false
+		canRedo = false
 		projectName = name
 		project = next
-		afterEdit()
-		projects = listProjects()
-		savePrefs()
 		seek(0)
 	}
 
@@ -1079,10 +1090,11 @@ object Editor {
 		emptyList()
 	}
 
-	private fun readProject(file: Path): Project {
+	private fun readProject(file: Path, dropMissing: Boolean = true): Project {
 		if (!file.exists()) return Project()
 		return try {
 			val saved = (GSON.fromJson(Files.readString(file), Project::class.java) ?: return Project()).normalized()
+			if (!dropMissing) return saved
 			val present = saved.clips.filter { readable(Recorder.replayFile(it.file)) }
 			if (present.size < saved.clips.size) Notifications.info("Keyframe", "Some clips were removed because their recordings are gone or from another version")
 			saved.copy(clips = present)
@@ -1127,6 +1139,7 @@ object Editor {
 		migrateOldEdit()
 		projects = listProjects()
 		projectName = last?.takeIf { it in projects } ?: projects.firstOrNull() ?: DEFAULT_PROJECT
+		lastSavedProject = projectName
 		project = readProject(projectFile)
 	}
 

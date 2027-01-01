@@ -1,6 +1,8 @@
 package org.polyfrost.keyframe.editor
 
 import org.polyfrost.keyframe.recording.Clip
+import org.polyfrost.keyframe.recording.RecordingInfo
+import java.text.Normalizer
 import kotlin.math.ceil
 
 const val TICKS_PER_SECOND = 20
@@ -88,6 +90,24 @@ data class TimelineTitle(
 
 data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List<TimelineTitle> = emptyList(), val range: Clip? = null) {
 	internal fun normalized(): Project = Project(clips.orEmpty().map { it.normalized() }, titles.orEmpty().map { it.normalized() }, range)
+
+	internal fun isOnly(file: String): Boolean = clips.isNotEmpty() && clips.all { it.file == file }
+}
+
+internal fun timelineClips(info: RecordingInfo): List<TimelineClip> =
+	info.clips.ifEmpty { listOf(Clip(info.firstTick, info.lastTick)) }.map { TimelineClip(info.fileName, it.start, it.end) }
+
+private fun sameProjectName(a: String, b: String): Boolean =
+	Normalizer.normalize(a, Normalizer.Form.NFC).equals(Normalizer.normalize(b, Normalizer.Form.NFC), ignoreCase = true)
+
+/** Picks the project to watch [file] in: one in [saved] that holds nothing else, with its contents, or a name no saved project uses. */
+internal fun projectNameFor(label: String, file: String, saved: List<String>, read: (String) -> Project): Pair<String, Project?> {
+	val base = label.filterNot { it.isISOControl() }.map { if (it in NAME_UNSAFE) '-' else it }.joinToString("")
+		.take(MAX_PROJECT_NAME).trim().trimEnd('.').ifEmpty { DEFAULT_PROJECT }
+	return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.firstNotNullOf { name ->
+		val taken = saved.find { sameProjectName(it, name) } ?: return@firstNotNullOf name to null
+		read(taken).takeIf { it.isOnly(file) }?.let { taken to it }
+	}
 }
 
 internal fun exportRange(project: Project): Clip {

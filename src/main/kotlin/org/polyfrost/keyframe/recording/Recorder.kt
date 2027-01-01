@@ -177,6 +177,7 @@ object Recorder {
 			Channels.resetWritten()
 			OpusFrames.reset()
 			this.writer = writer
+			ServerPacks.recordActive(writer)
 			ExternalAudio.start()
 			runCatching { Keyframe.sampleChatHistory() }.getOrNull()?.let { writer.write(ReplayFile.CHAT_HISTORY, currentTick, it) }
 		} catch (e: IOException) {

@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opening the editor while in a world now leaves the world first.
 - Long descriptions and tooltips in the editor, like the high frame rate export warning, now wrap instead of getting cut off.
 - On 1.8.9, the world no longer flickers behind the editor while thumbnails fill in during paused playback.
+- Editor shortcuts now follow the letters on your keyboard on AZERTY, QWERTZ and other layouts, flying stays on the keys where WASD sits, and the shortcuts sheet shows your own keys.
 - Editor shortcuts no longer fire while you type in a text field, like when renaming a project.
 - Memory use no longer keeps growing the longer you play with Keyframe on.
 - A damaged project or editor settings file is now set aside instead of being overwritten, and the editor tells you where it is. A crash while saving no longer damages these files.

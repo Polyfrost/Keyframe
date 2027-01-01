@@ -4,22 +4,74 @@ package org.polyfrost.keyframe.editor
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import com.mojang.blaze3d.platform.InputConstants
 import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import org.polyfrost.design.ui.components.Shortcut
 import org.polyfrost.design.ui.components.ShortcutGroup
 import org.polyfrost.design.ui.components.ShortcutInput
 import org.polyfrost.design.ui.components.ShortcutSheetDialog
 import org.polyfrost.oneconfig.api.platform.v1.DesktopHelper
+import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
 
 private fun keys(vararg labels: String): List<ShortcutInput> = labels.map { ShortcutInput.Key(it) }
 
+private fun keysAt(vararg positions: Int): List<ShortcutInput> = positions.map { ShortcutInput.Key(OneConfigKeybind.keyName(it)) }
+
+internal fun flyKeyNames(): List<String> =
+	listOf(InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D).map(OneConfigKeybind::keyName)
+
+private val SHORTCUT_KEYS = "ABCEFIJKLMOQRSTVWXYZ".associateWith { InputConstants.KEY_A + (it - 'A') } + mapOf(
+	',' to InputConstants.KEY_COMMA,
+	'.' to InputConstants.KEY_PERIOD,
+	'[' to InputConstants.KEY_LBRACKET,
+	']' to InputConstants.KEY_RBRACKET,
+	'-' to InputConstants.KEY_MINUS,
+	'=' to InputConstants.KEY_EQUALS,
+	'\\' to InputConstants.KEY_BACKSLASH,
+)
+
+internal val PRINTING_KEYS = (InputConstants.KEY_A..InputConstants.KEY_Z).toSet() + SHORTCUT_KEYS.values + (InputConstants.KEY_1..InputConstants.KEY_9) +
+	listOf(InputConstants.KEY_0, InputConstants.KEY_SEMICOLON, InputConstants.KEY_APOSTROPHE, InputConstants.KEY_SLASH, InputConstants.KEY_GRAVE)
+
+internal class EditorKeys(private val taken: Set<Int> = emptySet(), private val nameOf: (Int) -> String = OneConfigKeybind::keyName) {
+	private val shortcuts = HashMap<Int, Int>()
+	private val positions = HashMap<Int, Int>()
+
+	init {
+		for (key in PRINTING_KEYS - taken) {
+			val shortcut = SHORTCUT_KEYS[nameOf(key).singleOrNull()] ?: continue
+			if (positions.putIfAbsent(shortcut, key) == null) shortcuts[key] = shortcut
+		}
+		val printed = shortcuts.toMap()
+		for (shortcut in SHORTCUT_KEYS.values - positions.keys) {
+			val key = generateSequence(shortcut) { printed[it] }.last()
+			shortcuts[key] = shortcut
+			positions[shortcut] = key
+		}
+	}
+
+	fun shortcut(key: Int): Int? = if (key in taken) null else shortcuts[key] ?: key.takeIf { it !in PRINTING_KEYS }
+
+	fun label(shortcut: Char): String {
+		val key = SHORTCUT_KEYS.getValue(shortcut)
+		val position = positions.getValue(key)
+		val name = nameOf(position)
+		return if (shortcut.isLetter() && position == key && name.singleOrNull() !in 'A'..'Z') shortcut.toString() else name
+	}
+}
+
+@Composable
+internal fun rememberEditorKeys(): EditorKeys = remember { EditorKeys() }
+
 private fun shortcutGroups(): List<ShortcutGroup> {
+	val layout = EditorKeys()
+	fun shortcuts(vararg keys: Char): List<ShortcutInput> = keys(*keys.map(layout::label).toTypedArray())
 	val action = if (DesktopHelper.isMac) "Cmd" else "Ctrl"
 	val playback = ShortcutGroup(
 		"Playback",
 		listOf(
 			Shortcut("Play or pause", keys("Space")),
-			Shortcut("Play backward or forward, again to speed up", keys("J", "L")),
+			Shortcut("Play backward or forward, again to speed up", shortcuts('J', 'L')),
 			Shortcut("Step one tick", keys("Left", "Right")),
 			Shortcut("Step one second", keys("Shift", "Left", "Right")),
 			Shortcut("Jump to the previous or next edit", keys("Up", "Down")),
@@ -28,41 +80,41 @@ private fun shortcutGroups(): List<ShortcutGroup> {
 	val timeline = ShortcutGroup(
 		"Timeline",
 		listOf(
-			Shortcut("Split at the playhead", keys("S")),
-			Shortcut("Blade tool", keys("B")),
-			Shortcut("Select tool", keys("A")),
-			Shortcut("Trim the start or end to the playhead", keys("Q", "W")),
-			Shortcut("Set the export in or out point", keys("Shift", "I", "O")),
-			Shortcut("Clear the export in and out points", keys("Shift", "X")),
+			Shortcut("Split at the playhead", shortcuts('S')),
+			Shortcut("Blade tool", shortcuts('B')),
+			Shortcut("Select tool", shortcuts('A')),
+			Shortcut("Trim the start or end to the playhead", shortcuts('Q', 'W')),
+			Shortcut("Set the export in or out point", keys("Shift") + shortcuts('I', 'O')),
+			Shortcut("Clear the export in and out points", keys("Shift") + shortcuts('X')),
 			Shortcut("Delete the selection", keys("Delete")),
-			Shortcut("Zoom in or out", keys("=", "-")),
-			Shortcut("Reset the zoom", keys("\\")),
+			Shortcut("Zoom in or out", shortcuts('=', '-')),
+			Shortcut("Reset the zoom", shortcuts('\\')),
 		),
 	)
 	val editing = ShortcutGroup(
 		"Editing",
 		listOf(
-			Shortcut("Undo", keys(action, "Z")),
-			Shortcut("Redo", keys(action, "Shift", "Z")),
-			Shortcut("Cut, copy or paste", keys(action) + keys("X", "C", "V")),
-			Shortcut("Add a title at the playhead", keys("T")),
-			Shortcut("Export", keys(action, "E")),
+			Shortcut("Undo", keys(action) + shortcuts('Z')),
+			Shortcut("Redo", keys(action, "Shift") + shortcuts('Z')),
+			Shortcut("Cut, copy or paste", keys(action) + shortcuts('X', 'C', 'V')),
+			Shortcut("Add a title at the playhead", shortcuts('T')),
+			Shortcut("Export", keys(action) + shortcuts('E')),
 			Shortcut("Show these shortcuts", keys("?")),
 		),
 	)
 	val camera = ShortcutGroup(
 		"Camera",
 		listOf(
-			Shortcut("Start or stop the free camera", keys("F")),
-			Shortcut("Add a camera keyframe", keys("I")),
-			Shortcut("Jump to the previous or next keyframe", keys("[", "]")),
-			Shortcut("Fly", keys("W", "A", "S", "D")),
+			Shortcut("Start or stop the free camera", shortcuts('F')),
+			Shortcut("Add a camera keyframe", shortcuts('I')),
+			Shortcut("Jump to the previous or next keyframe", shortcuts('[', ']')),
+			Shortcut("Fly", keys(*flyKeyNames().toTypedArray())),
 			Shortcut("Rise or sink", keys("Space", "Shift")),
 			Shortcut("Fly faster", keys("Ctrl")),
 			Shortcut("Change fly speed", keys("Scroll")),
-			Shortcut("Tilt", keys("Q", "E")),
-			Shortcut("Zoom", keys("Z", "X")),
-			Shortcut("Level the view", keys("R")),
+			Shortcut("Tilt", keysAt(InputConstants.KEY_Q, InputConstants.KEY_E)),
+			Shortcut("Zoom", keysAt(InputConstants.KEY_Z, InputConstants.KEY_X)),
+			Shortcut("Level the view", shortcuts('R')),
 			Shortcut("Free the mouse", keys("Esc")),
 		),
 	)

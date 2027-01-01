@@ -79,6 +79,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -177,26 +178,20 @@ private const val CAMERA_ICON = "/assets/keyframe/ico/camera.svg"
 private const val GRID_ICON = "/assets/keyframe/ico/grid.svg"
 private const val PATH_ICON = "/assets/keyframe/ico/path.svg"
 internal const val KEYFRAME_ICON = "/assets/keyframe/ico/keyframe.svg"
-private val FLY_KEYS = setOf(
-	InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D,
-	InputConstants.KEY_SPACE, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT,
-	InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL,
-	InputConstants.KEY_Q, InputConstants.KEY_E, InputConstants.KEY_Z, InputConstants.KEY_X,
-)
-internal val FLY_INPUTS = mapOf(
-	Key.W to FlyInput.FORWARD,
-	Key.S to FlyInput.BACK,
-	Key.A to FlyInput.LEFT,
-	Key.D to FlyInput.RIGHT,
-	Key.Spacebar to FlyInput.UP,
-	Key.ShiftLeft to FlyInput.DOWN,
-	Key.ShiftRight to FlyInput.DOWN,
-	Key.CtrlLeft to FlyInput.BOOST,
-	Key.CtrlRight to FlyInput.BOOST,
-	Key.Q to FlyInput.TILT_LEFT,
-	Key.E to FlyInput.TILT_RIGHT,
-	Key.Z to FlyInput.ZOOM_IN,
-	Key.X to FlyInput.ZOOM_OUT,
+private val FLY_INPUTS = mapOf(
+	InputConstants.KEY_W to FlyInput.FORWARD,
+	InputConstants.KEY_S to FlyInput.BACK,
+	InputConstants.KEY_A to FlyInput.LEFT,
+	InputConstants.KEY_D to FlyInput.RIGHT,
+	InputConstants.KEY_SPACE to FlyInput.UP,
+	InputConstants.KEY_LSHIFT to FlyInput.DOWN,
+	InputConstants.KEY_RSHIFT to FlyInput.DOWN,
+	InputConstants.KEY_LCONTROL to FlyInput.BOOST,
+	InputConstants.KEY_RCONTROL to FlyInput.BOOST,
+	InputConstants.KEY_Q to FlyInput.TILT_LEFT,
+	InputConstants.KEY_E to FlyInput.TILT_RIGHT,
+	InputConstants.KEY_Z to FlyInput.ZOOM_IN,
+	InputConstants.KEY_X to FlyInput.ZOOM_OUT,
 )
 
 private class Shape(val name: String, val wide: Int, val tall: Int)
@@ -311,13 +306,14 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			Editor.menu = null
 			if (key == InputConstants.KEY_ESCAPE) return true
 		}
+		val printed = EditorKeys(if (Editor.flying && Editor.steering) FLY_INPUTS.keys else emptySet()).shortcut(key)
 		if (Editor.flying) {
-			if (Editor.steering && key in FLY_KEYS) return false
+			if (Editor.steering && key in FLY_INPUTS) return false
 			if (key == InputConstants.KEY_ESCAPE) {
 				Editor.releaseMouse()
 				return true
 			}
-			if (key == InputConstants.KEY_R) {
+			if (printed == InputConstants.KEY_R) {
 				FreeCamera.resetLens()
 				return true
 			}
@@ -331,7 +327,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 		val ctrl = modifiers and (InputConstants.MOD_CONTROL or InputConstants.MOD_SUPER) != 0
 		val shift = modifiers and InputConstants.MOD_SHIFT != 0
 		if (ctrl) {
-			when (key) {
+			when (printed) {
 				InputConstants.KEY_Z -> if (shift) Editor.redo() else Editor.undo()
 				InputConstants.KEY_Y -> Editor.redo()
 				InputConstants.KEY_K, InputConstants.KEY_B -> Editor.cutAt(Editor.playhead)
@@ -346,7 +342,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			}
 			return true
 		}
-		when (key) {
+		when (printed) {
 			InputConstants.KEY_SPACE, InputConstants.KEY_K -> Editor.togglePlaying()
 			InputConstants.KEY_J -> Editor.shuttleBack()
 			InputConstants.KEY_L -> Editor.shuttleForward()
@@ -365,7 +361,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> Editor.deleteSelected()
 			InputConstants.KEY_LEFT -> Editor.step(if (shift) -TICKS_PER_SECOND else -1)
 			InputConstants.KEY_RIGHT -> Editor.step(if (shift) TICKS_PER_SECOND else 1)
-			InputConstants.KEY_COMMA -> Editor.step(-1)
+			InputConstants.KEY_COMMA -> if (shift) return false else Editor.step(-1)
 			InputConstants.KEY_PERIOD -> Editor.step(1)
 			InputConstants.KEY_UP -> Editor.previousEdit()
 			InputConstants.KEY_DOWN -> Editor.nextEdit()
@@ -375,7 +371,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_MINUS -> Editor.zoomBy(0.5f)
 			InputConstants.KEY_BACKSLASH -> Editor.zoom = 1f
 			else -> {
-				if (key != InputConstants.KEY_Z || !shift) return false
+				if (printed != InputConstants.KEY_Z || !shift) return false
 				Editor.zoom = 1f
 			}
 		}
@@ -779,10 +775,13 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 				else -> null
 			}
 			Crossfade(message, animationSpec = tween(FADE_MILLIS)) { if (it != null) PreviewMessage(it) }
+			val flyKeys = remember { flyKeyNames().joinToString("") }
+			val exitKey = remember { EditorKeys().label('F') }
+			val addKey = remember { EditorKeys(FLY_INPUTS.keys).label('I') }
 			AnimatedVisibility(Editor.flying, Modifier.align(Alignment.BottomCenter).padding(8.dp), fadeIn(tween(FADE_MILLIS)), fadeOut(tween(FADE_MILLIS))) {
 				PreviewMessage(
-					if (!Editor.steering) "Click the preview to keep flying. F exits the free camera"
-					else "WASD to fly, mouse to look, scroll for speed (%.1f blocks/s)\nI adds a keyframe · ? shows all keys · Esc frees the mouse".format(Editor.flySpeed),
+					if (!Editor.steering) "Click the preview to keep flying. $exitKey exits the free camera"
+					else "%s to fly, mouse to look, scroll for speed (%.1f blocks/s)\n%s adds a keyframe · ? shows all keys · Esc frees the mouse".format(flyKeys, Editor.flySpeed, addKey),
 				)
 			}
 		}
@@ -791,7 +790,8 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 
 private fun steer(event: KeyEvent): Boolean {
 	if (!Editor.steering) return false
-	val input = FLY_INPUTS[event.key] ?: return false
+	if (event.key == Key.Unknown) return false
+	val input = FLY_INPUTS[event.utf16CodePoint] ?: return false
 	when (event.type) {
 		KeyEventType.KeyDown -> FreeCamera.held += input
 		KeyEventType.KeyUp -> FreeCamera.held -= input
@@ -1041,8 +1041,9 @@ private fun BarGroup(gap: Dp = 4.dp, content: @Composable () -> Unit) {
 
 @Composable
 internal fun Transport() {
+	val keys = rememberEditorKeys()
 	BarGroup(PANEL_GAP) {
-		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Comma and period step one tick", wrap = true) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Play or pause (Space or K). J and L shuttle. Step one tick with ${keys.label(',')} and ${keys.label('.')}", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton(if (Editor.playing) "Pause" else "Play", if (Editor.playing) PAUSE_ICON else PLAY_ICON, Modifier.width(84.dp), Editor.clips.isNotEmpty()) {
 				Editor.togglePlaying()
 			}
@@ -1056,6 +1057,7 @@ internal fun Transport() {
 
 @Composable
 internal fun EditTools() {
+	val keys = rememberEditorKeys()
 	BarGroup {
 		Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Split", "scissors", enabled = Editor.clips.isNotEmpty(), primary = Editor.blade) { Editor.cutAt(Editor.playhead) }
@@ -1071,7 +1073,7 @@ internal fun EditTools() {
 		Tooltip({ Label("Fly the camera around the replay (F)", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Free camera", CAMERA_ICON, enabled = Editor.flying || Editor.live, primary = Editor.flying) { Editor.toggleFlying() }
 		}
-		Tooltip({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", wrap = true) }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Save the current view as a camera keyframe (I). ${keys.label('[')} and ${keys.label(']')} jump between keyframes", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
 		}
 		Tooltip({ Label("Show rule-of-thirds and center guides. Never shown in exports", wrap = true) }, Modifier, Alignment.TopCenter) {
@@ -1085,6 +1087,7 @@ internal fun EditTools() {
 
 @Composable
 internal fun ViewTools() {
+	val keys = rememberEditorKeys()
 	AnimatedVisibility(Editor.hasMenuTime, enter = fadeIn(tween(FADE_MILLIS)), exit = fadeOut(tween(FADE_MILLIS))) {
 		Tooltip({ Label("Remove every moment a menu was open (shown in blue)", wrap = true) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Cut out menus", "eye-off") { Editor.removeMenus() }
@@ -1095,8 +1098,8 @@ internal fun ViewTools() {
 		PanelIcon("redo", "Redo (Ctrl+Shift+Z)", Editor.canRedo, above = true) { Editor.redo() }
 	}
 	BarGroup {
-		PanelIcon("minus", "Zoom out (-)", Editor.zoom > 1f, above = true) { Editor.zoomBy(0.5f) }
-		PanelIcon("plus", "Zoom in (=)", Editor.zoom < MAX_ZOOM, above = true) { Editor.zoomBy(2f) }
+		PanelIcon("minus", "Zoom out (${keys.label('-')})", Editor.zoom > 1f, above = true) { Editor.zoomBy(0.5f) }
+		PanelIcon("plus", "Zoom in (${keys.label('=')})", Editor.zoom < MAX_ZOOM, above = true) { Editor.zoomBy(2f) }
 	}
 }
 

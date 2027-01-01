@@ -221,10 +221,7 @@ abstract class KeyframeCore {
 	internal open val latestPlay = BitSet()
 	internal open val bundlePlay = BitSet()
 
-	protected open val hidesLoadingScreen = false
-
-	protected open val levelReady: Boolean
-		get() = true
+	protected abstract val levelReady: Boolean
 
 	protected open val terrainArrived: Boolean
 		get() = false
@@ -643,7 +640,7 @@ abstract class KeyframeCore {
 		val failed = session?.channel?.isOpen == false
 		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
-		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
+		if (screen is LevelLoadingScreen) return false
 		if (!failed) ScreenReplay.adopt(screen)
 		if (Minecraft.getInstance().gui.screen() !is EditorScreen) Minecraft.getInstance().gui.setScreen(EditorScreen())
 		return false

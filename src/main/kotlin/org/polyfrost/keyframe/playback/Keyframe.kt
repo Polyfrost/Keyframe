@@ -193,12 +193,11 @@ object Keyframe : KeyframeCore() {
 
 	override fun started() = WorldCapture.reset()
 
-	//? if >=1.21.11 {
-	override val hidesLoadingScreen = true
-
 	override val levelReady: Boolean
+		//? if >=1.21.11 {
 		get() = Minecraft.getInstance().connection?.hasClientLoaded() == true
-	//?}
+		//?} else
+		//get() = !previewing || Minecraft.getInstance().connection?.levelLoadStatusManager?.levelReady() == true
 
 	override val terrainArrived: Boolean
 		get() = Minecraft.getInstance().player?.let { Minecraft.getInstance().level?.chunkSource?.hasChunk(it.blockX shr 4, it.blockZ shr 4) } == true
@@ -521,6 +520,9 @@ object Keyframe : KeyframeCore() {
 		packet.read(frame)
 		return packet
 	}
+
+	override val levelReady: Boolean
+		get() = Minecraft.getInstance().connection?.started == true
 
 	override fun clearWorld(level: ClientLevel, player: LocalPlayer) {
 		level.entities.toList().filter { it !== player }.forEach {

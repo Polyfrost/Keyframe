@@ -697,7 +697,7 @@ abstract class KeyframeCore {
 		if (session.tick < session.rollTo) {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
-			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			do advance(session) while (session.channel.isOpen && session.tick < session.rollTo && System.nanoTime() < deadline)
 			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
 			if (session.scrubbing) ScreenReplay.flush()
 			return
@@ -774,7 +774,10 @@ abstract class KeyframeCore {
 						session.latest[id] = record.payload
 					}
 					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
-					if (id >= 0 && loginPlay[id] && !joined) session.channel.close()
+					if (id >= 0 && loginPlay[id] && !joined) {
+						session.channel.close()
+						return
+					}
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)

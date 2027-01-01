@@ -38,7 +38,7 @@ class FailedLoginTest {
 	@OptIn(ExperimentalPathApi::class)
 	fun cleanUp() = dir.deleteRecursively()
 
-	private class Core(private val failing: Int) : KeyframeCore() {
+	private class Core(failing: Int) : KeyframeCore() {
 		val seen = ArrayList<Int>()
 		val channel = EmbeddedChannel(object : ChannelInboundHandlerAdapter() {
 			override fun channelRead(ctx: ChannelHandlerContext, msg: Any) {

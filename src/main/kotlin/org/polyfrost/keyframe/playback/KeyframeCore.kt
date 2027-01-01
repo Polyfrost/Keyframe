@@ -716,8 +716,8 @@ abstract class KeyframeCore {
 
 		if (session.tick < session.rollTo || session.reading != null) {
 			if (session.preview && loaded && jumpAhead(session)) return
-			val deadline = System.nanoTime() + if (Editor.frozen) SWEEP_BUDGET_NANOS else ROLL_BUDGET_NANOS
-			val captureDeadline = if (Editor.frozen) deadline else Long.MAX_VALUE
+			val deadline = System.nanoTime() + if (Editor.sweeping) SWEEP_BUDGET_NANOS else ROLL_BUDGET_NANOS
+			val captureDeadline = if (Editor.sweeping) deadline else Long.MAX_VALUE
 			do advance(session, captureDeadline) while (session.tick < session.rollTo && System.nanoTime() < deadline)
 			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
 			if (session.scrubbing) ScreenReplay.flush()

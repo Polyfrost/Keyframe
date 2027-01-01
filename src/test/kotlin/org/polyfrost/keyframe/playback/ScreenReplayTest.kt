@@ -43,6 +43,61 @@ class ScreenReplayTest {
 		assertNull(decodeCursor(ReplayRecord(ReplayFile.INPUT, 7, ByteArray(3))))
 	}
 
+	private val held = HeldTransitions()
+
+	private fun frame(tick: Int, partial: Float) = held.onFrame(ReplayRecord(ReplayFile.CAMERA, tick, encodeCamera(partial, 0f, 0f)))
+
+	private fun transition(tick: Int, screen: String) = ReplayRecord(ReplayFile.SCREEN_TRANSITION, tick, encodeTransition(screen, null))
+
+	@Test
+	fun screenClosedBetweenFramesStaysUntilTheNextFrame() {
+		frame(6, 0.9f)
+		assertFalse(held.hold(transition(7, "Inventory")))
+		frame(7, 0.125f)
+		frame(7, 0.375f)
+		val close = transition(7, "")
+		assertTrue(held.hold(close))
+		frame(7, 0.625f)
+		frame(7, 0.875f)
+		assertNull(held.next(7.0))
+		assertNull(held.next(7.5))
+		assertEquals(close, held.next(7.625))
+		assertTrue(held.isEmpty)
+	}
+
+	@Test
+	fun screenChangedAfterTheLastFrameWaitsForTheNextTick() {
+		frame(7, 0.875f)
+		val close = transition(7, "")
+		assertTrue(held.hold(close))
+		assertNull(held.next(7.99))
+		assertEquals(close, held.next(Double.POSITIVE_INFINITY))
+	}
+
+	@Test
+	fun heldScreensKeepTheirOrder() {
+		frame(7, 0.125f)
+		val open = transition(7, "Inventory")
+		val close = transition(7, "")
+		assertTrue(held.hold(open))
+		frame(7, 0.375f)
+		assertTrue(held.hold(close))
+		frame(7, 0.625f)
+		assertEquals(open, held.next(7.5))
+		assertNull(held.next(7.5))
+		assertEquals(close, held.next(7.75))
+	}
+
+	@Test
+	fun screenChangesWithoutFramesAreNotHeld() {
+		assertFalse(held.hold(transition(7, "Inventory")))
+		frame(7, 0.5f)
+		assertTrue(held.hold(transition(7, "")))
+		held.clear()
+		assertTrue(held.isEmpty)
+		assertFalse(held.hold(transition(7, "")))
+	}
+
 	@Test
 	fun cursorInterpolatesBetweenSamples() {
 		val samples = listOf(CursorSample(10.0, 0f, 40f, 2, 1), CursorSample(11.0, 100f, 20f, 3, 0)).iterator()

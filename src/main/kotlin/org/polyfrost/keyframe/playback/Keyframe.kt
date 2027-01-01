@@ -87,6 +87,19 @@ import org.polyfrost.keyframe.recording.ReplayHeader
 import java.util.BitSet
 import java.util.UUID
 
+internal val SCREEN_TYPES: Set<PacketType<*>> = setOf(
+	GamePacketTypes.CLIENTBOUND_OPEN_SCREEN,
+	//? if >=1.21.11 {
+	GamePacketTypes.CLIENTBOUND_MOUNT_SCREEN_OPEN,
+	//?} else
+	//GamePacketTypes.CLIENTBOUND_HORSE_SCREEN_OPEN,
+	GamePacketTypes.CLIENTBOUND_OPEN_BOOK,
+	GamePacketTypes.CLIENTBOUND_OPEN_SIGN_EDITOR,
+	GamePacketTypes.CLIENTBOUND_CONTAINER_CLOSE,
+	GamePacketTypes.CLIENTBOUND_PLAYER_COMBAT_KILL,
+	GamePacketTypes.CLIENTBOUND_START_CONFIGURATION,
+)
+
 object Keyframe : KeyframeCore() {
 	private val BLOCKED_CHANNELS = setOf("voicechat:secret")
 
@@ -145,6 +158,11 @@ object Keyframe : KeyframeCore() {
 	override val chatPlay by lazy {
 		playIds(setOf(GamePacketTypes.CLIENTBOUND_SYSTEM_CHAT, GamePacketTypes.CLIENTBOUND_PLAYER_CHAT, GamePacketTypes.CLIENTBOUND_DISGUISED_CHAT))
 	}
+
+	private val screenPlay by lazy { playIds(SCREEN_TYPES) }
+	private val gameEventPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_GAME_EVENT)) }
+
+	override fun changesScreen(id: Int, payload: ByteArray) = screenPlay[id] || (gameEventPlay[id] && gameEventId(payload) in SCREEN_GAME_EVENTS)
 
 	override val bundlePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_BUNDLE_DELIMITER)) }
 
@@ -401,13 +419,17 @@ import net.minecraft.network.packet.s2c.play.AddEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.AddExperienceOrbS2CPacket
 import net.minecraft.network.packet.s2c.play.AddGlobalEntityS2CPacket
 import net.minecraft.network.packet.s2c.play.MapDataS2CPacket
+import net.minecraft.network.packet.s2c.play.OpenSignEditorS2CPacket
+import net.minecraft.network.packet.s2c.play.OpenInventoryMenuS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerMoveS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldChunkS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldChunksS2CPacket
 import net.minecraft.network.packet.s2c.play.AddMobS2CPacket
 import net.minecraft.network.packet.s2c.play.AddPaintingS2CPacket
 import net.minecraft.network.packet.s2c.play.AddPlayerS2CPacket
+import net.minecraft.network.packet.s2c.play.CloseInventoryMenuS2CPacket
 import net.minecraft.network.packet.s2c.play.DifficultyS2CPacket
+import net.minecraft.network.packet.s2c.play.GameEventS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerAbilitiesS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerHealthS2CPacket
 import net.minecraft.network.packet.s2c.play.PlayerXpS2CPacket
@@ -424,6 +446,7 @@ import net.minecraft.network.packet.s2c.play.ScoreboardObjectiveS2CPacket
 import net.minecraft.network.packet.s2c.play.ScoreboardScoreS2CPacket
 import net.minecraft.network.packet.s2c.play.TeamS2CPacket
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket
+import net.minecraft.network.packet.s2c.play.CustomPayloadS2CPacket
 import net.minecraft.network.packet.s2c.play.CompressionThresholdS2CPacket
 import net.minecraft.network.packet.s2c.play.SoundEventS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldEventS2CPacket
@@ -442,6 +465,13 @@ import java.nio.ByteBuffer
 import java.util.BitSet
 
 private const val MAX_PACKET_ID = 256
+
+internal fun changesScreen(packet: Packet<*>): Boolean = when (packet) {
+	is OpenInventoryMenuS2CPacket, is CloseInventoryMenuS2CPacket, is OpenSignEditorS2CPacket -> true
+	is CustomPayloadS2CPacket -> packet.channel == "MC|BOpen"
+	is GameEventS2CPacket -> packet.event in SCREEN_GAME_EVENTS
+	else -> false
+}
 
 object Keyframe : KeyframeCore() {
 	override val blockedConfig: BitSet? = null
@@ -519,6 +549,7 @@ object Keyframe : KeyframeCore() {
 		if (previewing) observeRecorded(payload, id)
 		val packet = NetworkProtocol.PLAY.createPacket(PacketFlow.CLIENTBOUND, id) ?: error("Unknown packet $id")
 		packet.read(frame)
+		if (changesScreen(packet)) ScreenReplay.settle()
 		return packet
 	}
 

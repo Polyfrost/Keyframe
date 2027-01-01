@@ -84,6 +84,11 @@ internal fun packetId(payload: ByteArray): Int {
 	return -1
 }
 
+/** Game events that open a screen: the credits and the demo messages. */
+internal val SCREEN_GAME_EVENTS = setOf(4, 5)
+
+internal fun gameEventId(payload: ByteArray): Int = payload.getOrNull(payload.indexOfFirst { it >= 0 } + 1)?.toInt() ?: -1
+
 internal interface CapturedWorld
 
 internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray) {
@@ -220,6 +225,8 @@ abstract class KeyframeCore {
 	protected abstract val chatPlay: BitSet
 	internal open val latestPlay = BitSet()
 	internal open val bundlePlay = BitSet()
+
+	protected open fun changesScreen(id: Int, payload: ByteArray) = false
 
 	protected open val hidesLoadingScreen = false
 
@@ -582,7 +589,7 @@ abstract class KeyframeCore {
 	private fun checkpoint(session: Session) {
 		if (session.checkpoints.removeAll { it.world.isCompletedExceptionally }) session.captureFailed = true
 		// One at a time, as each one holds every loaded chunk uncompressed until it is packed.
-		if (session.captureFailed || !loaded || session.checkpoints.any { !it.world.isDone }) return
+		if (session.captureFailed || !loaded || ScreenReplay.holding || session.checkpoints.any { !it.world.isDone }) return
 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
 		val pack = try {
@@ -747,6 +754,7 @@ abstract class KeyframeCore {
 	}
 
 	private fun advanceRecords(session: Session) {
+		ScreenReplay.settle()
 		session.tick++
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
@@ -770,9 +778,12 @@ abstract class KeyframeCore {
 						session.latest.remove(id)
 						session.latest[id] = record.payload
 					}
+					// These packets were handled after the held changes, so a late close would shut the screen they open.
+					if (id >= 0 && changesScreen(id, record.payload)) ScreenReplay.settle()
 					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)
+				ReplayFile.CAMERA -> ScreenReplay.onFrame(record)
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)
 				ReplayFile.CHAT_LINE -> onChatLine(record.payload)
 				ReplayFile.SESSION_BREAK -> crossBreak(session)
@@ -791,6 +802,7 @@ abstract class KeyframeCore {
 
 	private fun crossBreak(session: Session) {
 		LocalEvents.clearLoops()
+		ScreenReplay.settle()
 		session.worldChanged = true
 		session.checkpoints.clear()
 		session.rewound = false

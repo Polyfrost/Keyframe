@@ -252,7 +252,6 @@ object Keyframe : KeyframeCore() {
 
 	override fun stopped() {
 		WorldCapture.reset()
-		Minecraft.getInstance().clearDownloadedResourcePacks()
 		Minecraft.getInstance().gui.hud.chat.clearMessages(true)
 		//? if >=1.21.11
 		Minecraft.getInstance().gui.hud.chat.discardDraft()
@@ -561,7 +560,6 @@ object Keyframe : KeyframeCore() {
 		LocalEvents.clearPredictions()
 		WorldCapture.reset()
 		ArgentumCompat.forceUnbatchedFont(false)
-		Minecraft.getInstance().resourcePacks.removeServerPack()
 		Minecraft.getInstance().gui.chat.clearMessages()
 		Minecraft.getInstance().setCurrentServerEntry(null)
 	}

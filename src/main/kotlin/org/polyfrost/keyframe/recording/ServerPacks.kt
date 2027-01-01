@@ -2,7 +2,7 @@ package org.polyfrost.keyframe.recording
 
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeMod
-import org.polyfrost.keyframe.compat.pushServerPack
+import org.polyfrost.keyframe.compat.replaceServerPacks
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.tick
 *///?}
@@ -49,7 +49,7 @@ object ServerPacks {
 	private val directory: Path
 		get() = Minecraft.getInstance().gameDirectory.toPath().resolve("keyframe/packs")
 
-	private var replayed = emptyList<Pair<UUID, Path>>()
+	private var applied = emptyList<Pair<UUID, Path>>()
 
 	@JvmStatic
 	fun record(packs: Map<UUID, Path>) {
@@ -86,11 +86,17 @@ object ServerPacks {
 			LOGGER.warn("Could not read the recorded server resource packs", e)
 			emptyList()
 		}
-		replayed = packs.mapNotNull { (id, sha1) ->
+		apply(packs.mapNotNull { (id, sha1) ->
 			directory.resolve("$sha1.zip").takeIf(Files::exists).also { if (it == null) LOGGER.warn("Server resource pack {} is missing", sha1) }?.let { id to it }
-		}
-		push()
+		})
 	}
 
-	fun push() = replayed.forEach { (id, path) -> pushServerPack(id, path) }
+	fun clear() = apply(emptyList())
+
+	private fun apply(packs: List<Pair<UUID, Path>>) {
+		// Every change reloads all resources, and clips from one server usually share their packs
+		if (packs == applied) return
+		applied = packs
+		replaceServerPacks(packs)
+	}
 }

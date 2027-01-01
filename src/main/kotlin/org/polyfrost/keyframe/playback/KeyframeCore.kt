@@ -639,8 +639,10 @@ abstract class KeyframeCore {
 	}
 
 	@JvmOverloads
-	fun stop(next: Screen = TitleScreen()) {
+	fun stop(next: Screen = TitleScreen(), keepPacks: Boolean = false) {
 		val session = session ?: return
+		// The game has already removed the packs when a replayed packet closed the connection
+		val keep = keepPacks && session.channel.isOpen
 		this.session = null
 		FreeCamera.reset()
 		if (Export.active) Export.cancel()
@@ -652,7 +654,8 @@ abstract class KeyframeCore {
 		ConfigReplay.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
-		leaveReplay(next)
+		leaveReplay(next, keep)
+		if (!keep) ServerPacks.clear()
 		stopped()
 		AudioCapture.disarm()
 		if (optionsSaveDeferred) {
@@ -661,10 +664,10 @@ abstract class KeyframeCore {
 		}
 	}
 
-	private fun leaveReplay(next: Screen) {
+	private fun leaveReplay(next: Screen, keepPacks: Boolean) {
 		leavingReplay = true
 		try {
-			Minecraft.getInstance().disconnect(next, false)
+			Minecraft.getInstance().disconnect(next, keepPacks)
 		} finally {
 			leavingReplay = false
 		}
@@ -718,7 +721,7 @@ abstract class KeyframeCore {
 				if (!terrainArrived || session.loadWait++ >= MAX_LOAD_WAIT_TICKS) advance(session)
 				return
 			}
-			if (!holdForExport(session)) return stop(EditorScreen())
+			if (!holdForExport(session)) return stop(EditorScreen(), keepPacks = true)
 			if (!session.exporting) return
 		}
 		if (session.tick >= session.clip.end) {
@@ -797,11 +800,10 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		leaveReplay(EditorScreen())
+		leaveReplay(EditorScreen(), keepPacks = true)
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection
-		ServerPacks.push()
 	}
 
 	fun onChannelException(cause: Throwable) {

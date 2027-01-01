@@ -3,6 +3,7 @@ package org.polyfrost.keyframe.mixin;
 //? if 1.8.9 {
 /*import com.google.common.util.concurrent.ListenableFuture;
 import net.minecraft.client.resource.pack.ResourcePacks;
+import org.polyfrost.keyframe.compat.CompatKt;
 import org.polyfrost.keyframe.recording.ServerPacks;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -25,8 +26,12 @@ abstract class Mixin_ResourcePacks_Recording {
 		ServerPacks.record(Map.of(KEYFRAME$SERVER_PACK, file.toPath()));
 	}
 
-	@Inject(method = "removeServerPack", at = @At("HEAD"))
+	@Inject(method = "removeServerPack", at = @At("HEAD"), cancellable = true)
 	private void keyframe$clearPack(CallbackInfo ci) {
+		if (CompatKt.getKeepsServerPack()) {
+			ci.cancel();
+			return;
+		}
 		ServerPacks.record(Map.of());
 	}
 }

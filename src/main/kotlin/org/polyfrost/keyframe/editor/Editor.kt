@@ -43,6 +43,7 @@ import org.polyfrost.keyframe.playback.Voice
 import org.polyfrost.keyframe.recording.Clip
 import org.polyfrost.keyframe.recording.HighlightKind
 import org.polyfrost.keyframe.recording.Recorder
+import org.polyfrost.keyframe.recording.ServerPacks
 import org.polyfrost.keyframe.recording.RecordingInfo
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
@@ -273,6 +274,7 @@ object Editor {
 		if (Keyframe.active || mc.level == null) return
 		mc.connection?.connection?.disconnect(Component.literal("Opened the Keyframe editor"))
 		mc.disconnect(EditorScreen(), false)
+		ServerPacks.clear()
 	}
 
 	fun openElsewhere(open: () -> Unit) {
@@ -281,6 +283,7 @@ object Editor {
 	}
 
 	fun stepAside() {
+		if (!Keyframe.active) ServerPacks.clear()
 		if (!opened || away) return
 		stop()
 		releaseMouse()
@@ -299,8 +302,10 @@ object Editor {
 	fun close() {
 		exportPage = false
 		leave()
+		if (Keyframe.active) return Keyframe.stop()
+		ServerPacks.clear()
 		val mc = Minecraft.getInstance()
-		if (Keyframe.active) Keyframe.stop() else mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
+		mc.gui.setScreen(if (mc.level == null) TitleScreen() else null)
 	}
 
 	fun export() {
@@ -315,7 +320,7 @@ object Editor {
 			return
 		}
 		leave()
-		if (Keyframe.active) Keyframe.stop(EditorScreen())
+		if (Keyframe.active) Keyframe.stop(EditorScreen(), keepPacks = true)
 	}
 
 	private fun leave() {
@@ -471,6 +476,7 @@ object Editor {
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
+			if (!Keyframe.active) ServerPacks.clear()
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
 		}
 	}
@@ -567,7 +573,7 @@ object Editor {
 		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
 		pendingFile = file
 		pendingTick = tick
-		if (Keyframe.active) Keyframe.stop(EditorScreen())
+		if (Keyframe.active) Keyframe.stop(EditorScreen(), keepPacks = true)
 	}
 
 	private fun release() {
@@ -575,7 +581,7 @@ object Editor {
 		pendingFile = null
 		previewFile = null
 		play(false)
-		if (Keyframe.active) Keyframe.stop(EditorScreen())
+		if (Keyframe.active) Keyframe.stop(EditorScreen()) else ServerPacks.clear()
 	}
 
 	fun add(info: RecordingInfo) = add(listOf(info))
@@ -976,7 +982,7 @@ object Editor {
 		if (pendingFile == info.path) pendingFile = null
 		if (previewFile == info.path) {
 			previewFile = null
-			if (Keyframe.active) Keyframe.stop(EditorScreen())
+			if (Keyframe.active) Keyframe.stop(EditorScreen(), keepPacks = true)
 		}
 		val keepFile = keepsFile(info)
 		try {

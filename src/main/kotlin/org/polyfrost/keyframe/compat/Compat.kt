@@ -599,9 +599,11 @@ internal fun backBufferProblem(width: Int, height: Int): String? = null
 
 internal fun identifier(namespace: String, path: String): Identifier = Identifier.fromNamespaceAndPath(namespace, path)
 
-internal fun pushServerPack(id: UUID, path: Path) = Minecraft.getInstance().downloadedPackSource.run {
+internal fun replaceServerPacks(packs: List<Pair<UUID, Path>>) = Minecraft.getInstance().downloadedPackSource.run {
+	cleanupAfterDisconnect()
+	if (packs.isEmpty()) return@run
 	configureForLocalWorld()
-	pushLocalPack(id, path)
+	packs.forEach { (id, path) -> pushLocalPack(id, path) }
 }
 //?} else {
 /*import net.minecraft.text.LiteralText
@@ -775,8 +777,16 @@ internal object Component {
 	fun literal(text: String): Component = LiteralText(text)
 }
 
+var keepsServerPack = false
+	private set
+
 internal fun Minecraft.disconnect(next: Screen, keepResourcePacks: Boolean) {
-	setWorld(null)
+	keepsServerPack = keepResourcePacks
+	try {
+		setWorld(null)
+	} finally {
+		keepsServerPack = false
+	}
 	setScreen(next)
 }
 
@@ -1131,7 +1141,9 @@ object ArgentumCompat {
 	}
 }
 
-internal fun pushServerPack(id: UUID, path: Path) {
-	Minecraft.getInstance().resourcePacks.applyServerPack(path.toFile())
+internal fun replaceServerPacks(packs: List<Pair<UUID, Path>>) {
+	val resourcePacks = Minecraft.getInstance().resourcePacks
+	val pack = packs.lastOrNull() ?: return resourcePacks.removeServerPack()
+	resourcePacks.applyServerPack(pack.second.toFile())
 }
 *///?}

@@ -43,5 +43,5 @@ pluginManagement {
 }
 
 plugins {
-    id("org.polyfrost.mod.settings") version "0.1.0-SNAPSHOT"
+    id("org.polyfrost.mod.settings") version "0.1.+"
 }

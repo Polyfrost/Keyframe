@@ -47,8 +47,8 @@ abstract class Mixin_GameMenuScreen_Recording extends Screen {
 	private void keyframe$renderRecordTooltip(int mouseX, int mouseY, float tickDelta, CallbackInfo ci) {
 		for (Button button : this.buttons) {
 			if (!button.isHovered()) continue;
-			if (button.id == RECORD_BUTTON) this.renderTooltip(keyframe$recording() ? "Stop Recording" : "Start Recording", mouseX, mouseY);
-			if (button.id == PAUSE_BUTTON) this.renderTooltip(keyframe$paused() ? "Resume Recording" : "Pause Recording", mouseX, mouseY);
+			if (button.id == RECORD_BUTTON) this.renderTooltip(button.message.equals("■") ? "Stop Recording" : "Start Recording", mouseX, mouseY);
+			if (button.id == PAUSE_BUTTON) this.renderTooltip(button.message.equals("▶") ? "Resume Recording" : "Pause Recording", mouseX, mouseY);
 			if (button.id == CANCEL_BUTTON) this.renderTooltip("Cancel Recording", mouseX, mouseY);
 		}
 	}

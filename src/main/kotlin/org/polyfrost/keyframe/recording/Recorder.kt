@@ -40,6 +40,7 @@ import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.keyframe.playback.LocalEvents
 import org.polyfrost.keyframe.playback.Puppet
 import org.polyfrost.keyframe.playback.ScreenReplay
+import org.polyfrost.keyframe.playback.WorldCapture
 import org.polyfrost.keyframe.playback.WorldRecord
 import org.polyfrost.keyframe.playback.encodeTransition
 import org.polyfrost.keyframe.playback.packetId
@@ -255,7 +256,8 @@ object Recorder {
 
 	private fun captureWorld(latest: Map<Int, ByteArray>, tick: Int): (() -> ReplayRecord?)? {
 		// The game drops queued packets once the connection closes, so the world may lack some that are already written.
-		if (writer == null || connection?.isConnected != true) return null
+		val writer = writer ?: return null
+		val connection = connection?.takeIf { it.isConnected } ?: return null
 		val key = Keyframe.worldKey() ?: return null
 		val pack = Keyframe.captureLive(lastWorld) ?: return null
 		val transition = lastTransition
@@ -267,6 +269,8 @@ object Recorder {
 		return {
 			val world = pack()
 			lastWorld = world
+			// the player may have left this world while it was packed
+			if (this.writer !== writer || this.connection !== connection) lastWorld = null
 			Keyframe.encodeWorld(world)?.let { ReplayRecord(ReplayFile.WORLD, tick, WorldRecord(key, latest, transition, chat, it).encode()) }
 		}
 	}
@@ -433,10 +437,21 @@ object Recorder {
 		if (recording && KeyframeConfig.recordMainMenu) detach() else finish(wait = false)
 	}
 
+	private fun forgetWorld() {
+		worldDue = false
+		lastWorld = null
+		//? if >=1.21.1 {
+		playProtocol = null
+		// the client thread owns this data, but a connection can also close on another thread
+		Minecraft.getInstance().execute(WorldCapture::reset)
+		//?} else
+		//WorldCapture.reset()
+	}
+
 	private fun detach() {
 		writeHeldClips()
 		connection = null
-		worldDue = false
+		forgetWorld()
 		lastWorldTick = currentTick
 		Puppet.resetSampling()
 		screenStates.reset()
@@ -448,6 +463,7 @@ object Recorder {
 	@JvmOverloads
 	fun finish(wait: Boolean = true) {
 		val writer = writer ?: return
+		ShadowReplay.declineOffer()
 		if (recording) {
 			marker(ReplayFile.MARKER_STOP)
 			hasRecording = true
@@ -461,7 +477,7 @@ object Recorder {
 		screenStates.reset()
 		Channels.resetWritten()
 		LocalEvents.forgetLoops()
-		worldDue = false
+		forgetWorld()
 		pendingWorld?.complete(null)
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }

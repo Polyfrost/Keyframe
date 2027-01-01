@@ -335,6 +335,7 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 				InputConstants.KEY_Z -> if (shift) Editor.redo() else Editor.undo()
 				InputConstants.KEY_Y -> Editor.redo()
 				InputConstants.KEY_K, InputConstants.KEY_B -> Editor.cutAt(Editor.playhead)
+				InputConstants.KEY_A -> Editor.selectClips(Editor.clips.indices.toSet())
 				InputConstants.KEY_X -> Editor.cutSelected()
 				InputConstants.KEY_C -> Editor.copySelected()
 				InputConstants.KEY_V -> Editor.paste()

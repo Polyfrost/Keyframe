@@ -1,0 +1,45 @@
+name: Node check
+on:
+  push:
+    branches: ['support/board-0101-terrain-check']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [1.8.9-ornithe, 1.21.1-fabric, 1.21.11-fabric, 26.1-fabric, 26.2-fabric, 26.3-fabric, 26.4-fabric]
+    name: build ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :${{ matrix.node }}:compileTestKotlin :${{ matrix.node }}:test -x :polyfrostSuppressionReasons --continue --stacktrace
+  lint:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [head]
+    name: lint ${{ matrix.ref }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - if: matrix.ref != 'head'
+        run: git checkout ${{ matrix.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew polyCheck --continue
+      - if: always()
+        run: ./gradlew polyFix --continue || true; git diff --stat; git diff

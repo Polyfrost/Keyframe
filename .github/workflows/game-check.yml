@@ -1,0 +1,43 @@
+name: Game check
+on:
+  push:
+    branches: ['support/board-0101-terrain-check']
+permissions:
+  contents: read
+jobs:
+  game:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {node: 26.2-fabric, side: old, sodium: 'sodium', mods: 'https://cdn.modrinth.com/data/AANobbMI/versions/ptevCkYt/sodium-fabric-0.9.4%2Bmc26.2.jar'}
+          - {node: 26.2-fabric, side: new, sodium: 'sodium', mods: 'https://cdn.modrinth.com/data/AANobbMI/versions/ptevCkYt/sodium-fabric-0.9.4%2Bmc26.2.jar'}
+          - {node: 1.21.1-fabric, side: old, sodium: 'sodium', mods: 'https://cdn.modrinth.com/data/AANobbMI/versions/P6SEPTir/sodium-fabric-0.8.15%2Bmc1.21.1.jar'}
+          - {node: 1.21.1-fabric, side: new, sodium: 'sodium', mods: 'https://cdn.modrinth.com/data/AANobbMI/versions/P6SEPTir/sodium-fabric-0.8.15%2Bmc1.21.1.jar'}
+          - {node: 26.4-fabric, side: new, sodium: 'sodium', mods: 'https://cdn.modrinth.com/data/AANobbMI/versions/Q5eO2uNw/sodium-fabric-0.9.4%2Bmc26.4.jar'}
+          - {node: 26.2-fabric, side: new, sodium: 'vanilla', mods: ''}
+          - {node: 1.21.1-fabric, side: new, sodium: 'vanilla', mods: ''}
+    name: terrain ${{ matrix.sodium }} ${{ matrix.node }} ${{ matrix.side }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libopenal1 libegl1 libgles2 libegl-mesa0 ffmpeg
+      - if: matrix.side == 'old'
+        run: rm -rf src && git checkout 1e38340 -- src
+      - env:
+          RD: 10
+          SIDE: ${{ matrix.side }}
+        run: bash .github/game/run.sh ${{ matrix.node }} terrain ${{ matrix.mods }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terrain-${{ matrix.sodium }}-${{ matrix.node }}-${{ matrix.side }}
+          path: shots

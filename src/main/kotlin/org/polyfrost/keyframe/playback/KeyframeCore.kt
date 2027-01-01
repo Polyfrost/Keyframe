@@ -54,6 +54,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.lang.ref.WeakReference
 import java.util.BitSet
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -101,9 +102,36 @@ internal class SavedChunk(val hash: Long, val size: Int, val deflated: ByteArray
 
 internal class SavedWorld(val players: Set<UUID>, val chunks: Map<Long, SavedChunk>, val frames: List<ByteArray>, val titleTime: Int = 0) : CapturedWorld
 
-internal fun <T> packChunks(raw: Map<Long, T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.mapValues { (pos, chunk) ->
-	val bytes = encode(chunk)
-	previous?.chunks?.get(pos)?.takeIf { it.matches(bytes) } ?: SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
+/** How a loaded chunk was last saved. */
+internal class ChunkCapture {
+	/** Weak, so a chunk does not keep its save once no world holds it. */
+	@Volatile
+	var saved: WeakReference<SavedChunk>? = null
+}
+
+internal interface CapturedChunk {
+	fun `keyframe$getCapture`(): ChunkCapture? = throw AssertionError()
+
+	fun `keyframe$setCapture`(capture: ChunkCapture?): Unit = throw AssertionError()
+}
+
+//? if 1.8.9 {
+/*internal interface CapturedLight {
+	fun `keyframe$getChanged`(): Boolean = throw AssertionError()
+
+	fun `keyframe$setChanged`(changed: Boolean): Unit = throw AssertionError()
+}
+*///?}
+
+internal class RawChunk<T>(val capture: ChunkCapture, val packet: T)
+
+internal class RawChunks<T>(val unchanged: Map<Long, SavedChunk>, val changed: Map<Long, RawChunk<T>>)
+
+internal fun <T> packChunks(raw: RawChunks<T>, previous: SavedWorld?, encode: (T) -> ByteArray): Map<Long, SavedChunk> = raw.unchanged + raw.changed.mapValues { (pos, chunk) ->
+	val bytes = encode(chunk.packet)
+	val saved = previous?.chunks?.get(pos)?.takeIf { it.matches(bytes) } ?: SavedChunk(hashOf(bytes), bytes.size, deflate(bytes))
+	chunk.capture.saved = WeakReference(saved)
+	saved
 }
 
 internal fun hashOf(bytes: ByteArray): Long {

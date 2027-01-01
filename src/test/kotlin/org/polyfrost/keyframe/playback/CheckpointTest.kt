@@ -37,9 +37,14 @@ class CheckpointTest {
 
 	@Test
 	fun packingReusesOnlyUnchangedChunks() {
-		val first = SavedWorld(emptySet(), packChunks(mapOf(1L to "same", 2L to "old"), null, String::toByteArray), emptyList())
-		val second = packChunks(mapOf(1L to "same", 2L to "new"), first, String::toByteArray)
+		val capture = ChunkCapture()
+		val first = SavedWorld(emptySet(), packChunks(RawChunks(emptyMap(), mapOf(1L to RawChunk(capture, "same"), 2L to RawChunk(ChunkCapture(), "old"))), null, String::toByteArray), emptyList())
+		assertSame(first.chunks.getValue(1L), capture.saved?.get())
+		val kept = SavedChunk(0, 0, byteArrayOf())
+		val second = packChunks(RawChunks(mapOf(3L to kept), mapOf(1L to RawChunk(ChunkCapture(), "same"), 2L to RawChunk(capture, "new"))), first, String::toByteArray)
 		assertSame(first.chunks.getValue(1L), second.getValue(1L))
+		assertSame(kept, second.getValue(3L))
+		assertSame(second.getValue(2L), capture.saved?.get())
 		assertContentEquals("new".toByteArray(), second.getValue(2L).inflate())
 	}
 }

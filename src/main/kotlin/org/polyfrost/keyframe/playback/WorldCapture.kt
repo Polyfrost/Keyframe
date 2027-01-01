@@ -17,6 +17,7 @@ import it.unimi.dsi.fastutil.ints.IntOpenHashSet
 *///?}
 import net.minecraft.client.Minecraft
 //? if >1.8.9 {
+import net.minecraft.client.multiplayer.ClientChunkCache
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.network.PacketDecoder
 import net.minecraft.network.ProtocolInfo
@@ -83,6 +84,8 @@ import net.minecraft.network.packet.s2c.play.WorldChunkS2CPacket
 import net.minecraft.network.packet.s2c.play.WorldChunksS2CPacket
 import net.minecraft.network.chat.Component
 *///?}
+//? if 1.8.9
+//import net.minecraft.world.level.chunk.DataLayer
 import net.minecraft.world.level.chunk.LevelChunk
 //? if >1.8.9 {
 import net.minecraft.world.scores.DisplaySlot
@@ -117,7 +120,7 @@ object WorldCapture {
 		val connection = mc.connection ?: return null
 		settleLight(level)
 
-		val chunks = loadedChunks().associate { key(it) to chunkPacket(it, level) }
+		val chunks = readChunks { chunkPacket(it, level) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -242,7 +245,7 @@ object WorldCapture {
 		val player = mc.player ?: return null
 		val handler = mc.connection ?: return null
 
-		val chunks = loadedChunks().associate { key(it) to WorldChunkS2CPacket(it, true, ALL_SECTIONS) }
+		val chunks = readChunks { WorldChunkS2CPacket(it, true, ALL_SECTIONS) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -383,6 +386,13 @@ object WorldCapture {
 	private fun settleLight(level: ClientLevel) {
 		while (true) (level.lightUpdateQueue.poll() ?: break).run()
 		level.lightEngine.runLightUpdates()
+	}
+
+	/** Drops the saved copy of a chunk whose light changed, also when the chunk is out of view. */
+	@JvmStatic
+	fun forget(chunks: ClientChunkCache, x: Int, z: Int) {
+		val storage = chunks.storage
+		storage.chunks.get(storage.getIndex(x, z))?.takeIf { it.pos.x == x && it.pos.z == z }?.`keyframe$setCapture`(null)
 	}
 
 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)
@@ -530,6 +540,45 @@ object WorldCapture {
 
 	private fun key(chunk: LevelChunk) = (chunk.chunkX.toLong() shl 32) or (chunk.chunkZ.toLong() and 0xFFFFFFFFL)
 			*///?}
+
+	private fun <T> readChunks(packet: (LevelChunk) -> T): RawChunks<T> {
+		val unchanged = HashMap<Long, SavedChunk>()
+		val changed = HashMap<Long, RawChunk<T>>()
+		for (chunk in loadedChunks()) {
+			val inView = inView(chunk)
+			val saved = if (!inView || changed(chunk)) null else chunk.`keyframe$getCapture`()?.saved?.get()
+			if (saved != null) {
+				unchanged[key(chunk)] = saved
+				continue
+			}
+			val capture = ChunkCapture()
+			changed[key(chunk)] = RawChunk(capture, packet(chunk))
+			chunk.`keyframe$setCapture`(capture.takeIf { inView })
+			//? if >=1.21.11 {
+			chunk.tryMarkSaved()
+			//?} else if >1.8.9 {
+			/*chunk.isUnsaved = false
+			*///?} else {
+			/*chunk.setDirty(false)
+			light(chunk).forEach { it.`keyframe$setChanged`(false) }
+			*///?}
+		}
+		return RawChunks(unchanged, changed)
+	}
+
+	//? if >1.8.9 {
+	// Block entities change without marking their chunk.
+	private fun changed(chunk: LevelChunk) = chunk.isUnsaved || chunk.blockEntities.isNotEmpty()
+
+	// ScalableLux gives no light for a loaded chunk that is out of view.
+	private fun inView(chunk: LevelChunk) = Minecraft.getInstance().level?.chunkSource?.getChunkNow(chunk.pos.x, chunk.pos.z) === chunk
+	//?} else {
+	/*private fun inView(chunk: LevelChunk) = true
+
+	private fun changed(chunk: LevelChunk) = chunk.dirty || light(chunk).any { it.`keyframe$getChanged`() }
+
+	private fun light(chunk: LevelChunk): List<DataLayer> = chunk.sections.filterNotNull().flatMap { listOfNotNull(it.blockLightStorage, it.skyLightStorage) }
+	*///?}
 
 	private fun loadedChunks(): List<LevelChunk> {
 		//? if >1.8.9 {

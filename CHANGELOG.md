@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The editor's "Video settings" button is now an "Options" button.
 - Recording costs a little less on every frame.
 - Opening, exporting and skipping around long recordings in the editor is much faster.
+- On 1.21.1 and newer, clicking far ahead in a recording with a high render distance loads faster.
 - Playing back a recording in the editor stutters less every 10 seconds.
 - Dragging forward along the editor timeline now shows the footage under the cursor as you drag, instead of freezing until you slow down.
 

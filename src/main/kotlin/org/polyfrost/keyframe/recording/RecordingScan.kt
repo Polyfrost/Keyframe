@@ -184,9 +184,10 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	if (clipStart >= 0) clips += Clip(clipStart, last)
 	if (screenStart >= 0) screens += Clip(screenStart, last)
 	val firstTick = maxOf(first, 0)
+	val listed = clips + savedClips
 	return RecordingInfo(
 		path,
-		(clips + savedClips).map { Clip(maxOf(it.start, firstTick), it.end) }.filter { it.end > it.start }.fold(emptyList(), ::mergeClip).sortedBy { it.start },
+		listed.map { Clip(maxOf(it.start, firstTick), it.end) }.filter { it.end > it.start }.fold(emptyList(), ::mergeClip).sortedBy { it.start },
 		firstTick,
 		last,
 		normalizeActivity(packets),
@@ -202,7 +203,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		resumes = resumes,
 		setup = setup,
 		// a damaged tick can move the first snapshot past a clip, which then isn't listed
-		damaged = damaged || clips.any { it.end <= firstTick },
+		damaged = damaged || listed.any { it.end <= firstTick },
 	)
 }
 

@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.playback
 
+import org.polyfrost.keyframe.compat.MODIFIER_KEYS
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -20,6 +21,16 @@ class RecordedKeysTest {
 			assertFalse(RecordedKeys.anyDown(RecordedKeys.CONTROL, true))
 		}
 		assertTrue(RecordedKeys.anyDown(RecordedKeys.CONTROL, true))
+	}
+
+	@Test
+	fun leftAndRightKeysAreSeparate() {
+		RecordedKeys.held = 1
+		RecordedKeys.read {
+			assertTrue(RecordedKeys.isDown(MODIFIER_KEYS[0], false))
+			assertFalse(RecordedKeys.isDown(MODIFIER_KEYS[1], true))
+			assertTrue(RecordedKeys.isDown(-1, true))
+		}
 	}
 
 	@Test

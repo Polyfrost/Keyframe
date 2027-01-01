@@ -167,10 +167,13 @@ abstract class Mixin_GameRenderer_Core {
 			original.call(screen, mouseX, mouseY, tickDelta);
 		} else {
 			ScreenReplay.aim(screen, cursor);
+			RecordedKeys.INSTANCE.setReading(true);
 			try {
-				RecordedKeys.INSTANCE.read(() -> original.call(screen, cursor.getMouseX(), cursor.getMouseY(), tickDelta));
+				original.call(screen, cursor.getMouseX(), cursor.getMouseY(), tickDelta);
 			} catch (RuntimeException e) {
 				ScreenReplay.INSTANCE.drop(e);
+			} finally {
+				RecordedKeys.INSTANCE.setReading(false);
 			}
 			ScreenReplay.drawCursorOver(screen, cursor);
 		}

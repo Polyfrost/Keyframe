@@ -11,13 +11,13 @@ object RecordedKeys {
 	const val SUPER = 192
 
 	internal var held = UNKNOWN
-	private var reading = false
+	var reading = false
 
-	fun read(action: Runnable) {
+	inline fun read(action: () -> Unit) {
 		val outer = reading
 		reading = true
 		try {
-			action.run()
+			action()
 		} finally {
 			reading = outer
 		}

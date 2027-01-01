@@ -512,8 +512,10 @@ abstract class ScreenReplayCore {
 		showOverlays(state.debugOverlay, state.hideGui, state.profilerChart, state.chatPeek)
 		chatScroll = state.chatScroll
 		showHudKeys(state.hudsHiddenByKey, state.hudKeys)
-		RecordedKeys.held = state.heldKeys
-		if (state.heldKeys != RecordedKeys.UNKNOWN) RecordedKeys.read(ShulkerBoxTooltipCompat::refreshKeys)
+		if (RecordedKeys.held != state.heldKeys) {
+			RecordedKeys.held = state.heldKeys
+			RecordedKeys.read(ShulkerBoxTooltipCompat::refreshKeys)
+		}
 		val screen = (if (Keyframe.previewing) previewed else Minecraft.getInstance().gui.screen()) ?: return
 		if (screen.width == 0 || screen.javaClass.name != state.screen) return
 		try {

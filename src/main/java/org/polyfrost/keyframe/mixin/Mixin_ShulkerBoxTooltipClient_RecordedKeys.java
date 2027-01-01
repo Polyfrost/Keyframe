@@ -12,7 +12,13 @@ import org.spongepowered.asm.mixin.Pseudo;
 abstract class Mixin_ShulkerBoxTooltipClient_RecordedKeys {
 	@WrapMethod(method = "updatePreviewKeys", require = 0)
 	private static void keyframe$readRecordedKeys(Operation<Void> original) {
-		RecordedKeys.INSTANCE.read(() -> original.call());
+		boolean outer = RecordedKeys.INSTANCE.getReading();
+		RecordedKeys.INSTANCE.setReading(true);
+		try {
+			original.call();
+		} finally {
+			RecordedKeys.INSTANCE.setReading(outer);
+		}
 	}
 }
 //?}

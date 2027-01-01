@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundSource
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
 //? if >=1.21.1 {
+import com.mojang.blaze3d.audio.Channel
 import net.minecraft.client.resources.sounds.TickableSoundInstance
 import net.minecraft.core.Holder
 import net.minecraft.resources.Identifier
@@ -332,6 +333,8 @@ private fun variableRange(sound: String) = SoundEvent.createVariableRangeEvent(I
 
 private fun play(sound: ReplayedUiSound) = sound.also { Minecraft.getInstance().soundManager.play(it) }
 
+private fun pausable(instance: SoundInstance) = instance is ReplayedUiSound || instance.source != SoundSource.UI && instance.source != SoundSource.MUSIC
+
 object LocalEvents {
 	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 
@@ -386,15 +389,33 @@ object LocalEvents {
 
 	@JvmStatic
 	fun mutes(instance: SoundInstance): Boolean = Keyframe.silentExport || Keyframe.rolling || Keyframe.quietLeadIn ||
+		Keyframe.stopped && pausable(instance) && (instance is ReplayedUiSound || instance !is TickableSoundInstance) ||
 		Keyframe.active && instance.source == SoundSource.UI && instance !is ReplayedUiSound && (muteUi || !Keyframe.previewing)
 
-	fun settleLoops() = loops.settle()
+	fun settleLoops() {
+		if (!Keyframe.stopped) loops.settle()
+	}
 
 	fun clearLoops() = loops.clear()
 
 	fun stopWorldSounds() {
 		val sounds = Minecraft.getInstance().soundManager
 		SoundSource.entries.filterNot(::outlivesCut).forEach { sounds.stop(null, it) }
+	}
+
+	@JvmStatic
+	fun holdStopped() {
+		if (!Keyframe.stopped) return
+		for ((instance, channel) in Minecraft.getInstance().soundManager.soundEngine.instanceToChannel) {
+			if (pausable(instance)) channel.execute(Channel::pause)
+		}
+	}
+
+	fun stopMoments() {
+		val sounds = Minecraft.getInstance().soundManager
+		for (instance in sounds.soundEngine.instanceToChannel.keys) {
+			if (instance !is TickableSoundInstance && pausable(instance)) sounds.stop(instance)
+		}
 	}
 
 	@JvmStatic
@@ -433,7 +454,7 @@ object LocalEvents {
 			val mc = Minecraft.getInstance()
 			if (event is LocalBlockState) return predictBlock(event)
 			if (!live) return
-			if (event is LocalUiLoopEvent) return loops.settle()
+			if (event is LocalUiLoopEvent) return settleLoops()
 			if (event is LocalUiSound) {
 				play(ReplayedUiSound(event.sound, event.volume, event.pitch, false))
 				return
@@ -492,8 +513,17 @@ private fun play(sound: ReplayedUiSound) = sound.also { Minecraft.getInstance().
 
 private fun isUi(instance: SoundInstance) = Minecraft.getInstance().soundManager.get(instance.location)?.category == SoundSource.UI
 
+private fun pausable(instance: SoundInstance): Boolean {
+	if (instance is ReplayedUiSound) return true
+	val source = Minecraft.getInstance().soundManager.get(instance.location)?.category
+	return source != SoundSource.UI && source != SoundSource.MUSIC
+}
+
 object LocalEvents {
 	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
+
+	@JvmStatic
+	var soundFixChannels: Map<SoundInstance, PausableChannel>? = null
 
 	private var muteUi = false
 
@@ -535,9 +565,12 @@ object LocalEvents {
 
 	@JvmStatic
 	fun mutes(instance: SoundInstance): Boolean = Keyframe.silentExport || Keyframe.rolling || Keyframe.quietLeadIn ||
+		Keyframe.stopped && pausable(instance) && (instance is ReplayedUiSound || instance !is TickableSoundInstance) ||
 		Keyframe.active && instance !is ReplayedUiSound && isUi(instance) && (muteUi || !Keyframe.previewing)
 
-	fun settleLoops() = loops.settle()
+	fun settleLoops() {
+		if (!Keyframe.stopped) loops.settle()
+	}
 
 	fun clearLoops() = loops.clear()
 
@@ -549,6 +582,44 @@ object LocalEvents {
 			.mapNotNull { (_, channel) -> engine.eventsByChannel[channel] }
 			.forEach(sounds::stop)
 	}
+
+	@JvmStatic
+	fun holdStopped() {
+		if (!Keyframe.stopped) return
+		soundFixChannels?.let { channels ->
+			for ((instance, channel) in channels) if (pausable(instance)) channel.`keyframe$pause`()
+			return
+		}
+		val engine = Minecraft.getInstance().soundManager.engine
+		for ((channel, instance) in engine.eventsByChannel) {
+			if (pausable(instance)) engine.system.pause(channel)
+		}
+	}
+
+	// the engine drops every channel that isn't playing, paused ones too
+	@JvmStatic
+	fun keepsChannel(channel: String): Boolean {
+		if (!Keyframe.stopped) return false
+		val engine = Minecraft.getInstance().soundManager.engine
+		val instance = engine.eventsByChannel[channel] ?: return false
+		return pausable(instance) && engine.soundBuffer[channel] != 0 && !(instance is TickableSoundInstance && instance.isStopped)
+	}
+
+	fun stopMoments() {
+		val sounds = Minecraft.getInstance().soundManager
+		soundFixChannels?.let { channels ->
+			for (instance in channels.keys) if (isMoment(instance)) sounds.stop(instance)
+			return
+		}
+		val engine = sounds.engine
+		for ((channel, instance) in engine.eventsByChannel) {
+			if (!isMoment(instance)) continue
+			sounds.stop(instance)
+			engine.soundBuffer[channel] = 0
+		}
+	}
+
+	private fun isMoment(instance: SoundInstance) = instance !is TickableSoundInstance && pausable(instance)
 
 	@JvmStatic
 	fun levelEvent(type: Int, pos: BlockPos, data: Int) = write(LocalLevelEvent(type, pos.toLong(), data))
@@ -606,7 +677,7 @@ object LocalEvents {
 				return
 			}
 			if (!live) return
-			if (event is LocalUiLoopEvent) return loops.settle()
+			if (event is LocalUiLoopEvent) return settleLoops()
 			if (event is LocalUiSound) {
 				play(ReplayedUiSound(event.sound, event.volume, event.pitch, false))
 				return

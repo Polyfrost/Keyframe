@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Game sounds no longer play while a replay is paused in the editor.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

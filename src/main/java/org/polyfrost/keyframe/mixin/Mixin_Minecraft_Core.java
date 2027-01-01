@@ -172,7 +172,7 @@ abstract class Mixin_Minecraft_Core {
 		original.call(minecraft, now);
 		if (was != now && Keyframe.INSTANCE.getActive()) {
 			if (now) minecraft.getSoundManager().pause();
-			else minecraft.getSoundManager().resume();
+			else if (!Keyframe.INSTANCE.getStopped()) minecraft.getSoundManager().resume();
 		}
 	}
 

@@ -36,6 +36,7 @@ abstract class Mixin_SoundEngine_Audio {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void keyframe$drainLoopback(boolean paused, CallbackInfo ci) {
 		AudioCapture.tick();
+		LocalEvents.holdStopped();
 	}
 
 	@ModifyExpressionValue(

@@ -23,6 +23,15 @@ abstract class Mixin_SoundEngine_Events {
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void keyframe$drainLoopback(CallbackInfo ci) {
 		AudioCapture.tick();
+		LocalEvents.holdStopped();
+	}
+
+	@WrapOperation(
+		method = "tick",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/sounds/SoundEngine$System;playing(Ljava/lang/String;)Z")
+	)
+	private boolean keyframe$keepPausedChannel(@Coerce SoundSystem system, String channel, Operation<Boolean> original) {
+		return original.call(system, channel) || LocalEvents.keepsChannel(channel);
 	}
 
 	@ModifyExpressionValue(

@@ -1,6 +1,7 @@
 package org.polyfrost.keyframe.editor
 
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.ConnectScreen
 import org.polyfrost.keyframe.KeyframeMod
 import org.polyfrost.keyframe.KeyframeConfig
 //? if <1.21.1 {
@@ -10,6 +11,9 @@ import org.polyfrost.keyframe.compat.tick
 *///?}
 //? if >=1.21.11 <26.2 {
 /*import org.polyfrost.keyframe.compat.map
+*///?}
+//? if <26.2 {
+/*import org.polyfrost.keyframe.compat.screen
 *///?}
 import org.polyfrost.keyframe.export.Export
 import org.polyfrost.keyframe.export.ExportSettings
@@ -68,7 +72,7 @@ object EditorExport {
 	fun tick() {
 		val job = job ?: return
 		val mc = Minecraft.getInstance()
-		if (Keyframe.active || Export.busy || mc.level != null) return
+		if (Keyframe.active || Export.busy || mc.level != null || mc.gui.screen() is ConnectScreen) return
 
 		if (job.next > 0 && partFile(job, job.next - 1) == null) return abort(job)
 		if (job.next == job.clips.size) return finish(job)
@@ -109,6 +113,13 @@ object EditorExport {
 			part = if (job.clips.size > 1) "Rendering clip ${index + 1} of ${job.clips.size}" else null,
 			quietLeadIn = job.clips.getOrNull(index - 1).let { it == null || it.file != clip.file || it.end != clip.start },
 		)
+	}
+
+	fun drop() {
+		val job = job?.takeIf { Keyframe.active } ?: return
+		Keyframe.stop()
+		this.job = null
+		clean(job)
 	}
 
 	private fun abort(job: Job) {

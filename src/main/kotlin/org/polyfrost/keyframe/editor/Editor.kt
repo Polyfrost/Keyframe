@@ -357,6 +357,7 @@ object Editor {
 			!is EditorScreen -> return
 		}
 		away = false
+		if (!Keyframe.active) seek(playhead)
 	}
 
 	private fun update() {

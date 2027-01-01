@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On 1.8.9, joining a server while the editor is open now ends the replay and cancels a running export. Before, the replay could keep running in the world you joined.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

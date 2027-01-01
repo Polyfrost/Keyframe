@@ -748,6 +748,7 @@ abstract class KeyframeCore {
 
 	private fun advanceRecords(session: Session) {
 		session.tick++
+		LocalEvents.beginTick(session.tick)
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)

@@ -52,6 +52,7 @@ private const val UI_LOOP_STOP = 7
 private const val DESTROY_PROGRESS = 8
 private const val BLOCK_STATE = 9
 private const val PREDICTED_BLOCK_STATE = 10
+private const val HIT_SOUND_WINDOW_TICKS = 2
 
 internal const val REPLAY_BREAKER = Int.MIN_VALUE
 
@@ -339,6 +340,42 @@ object LocalEvents {
 
 	private var muteUi = false
 
+	private var replayTick = -1
+	private val localHits = HashMap<String, Int>()
+	private val serverHits = HashMap<String, Int>()
+
+	private fun hitSound(sound: String) = sound.contains("player.attack") || sound.contains("hurt")
+
+	private fun playedRecently(ticks: HashMap<String, Int>, sound: String): Boolean {
+		val tick = ticks[sound] ?: return false
+		return replayTick - tick in 0..HIT_SOUND_WINDOW_TICKS
+	}
+
+	@JvmStatic
+	fun beginTick(tick: Int) {
+		if (tick < replayTick) {
+			localHits.clear()
+			serverHits.clear()
+		}
+		replayTick = tick
+	}
+
+	// True when the server hit sound should play. A local hit sound (like BetterHitreg's own hit sound) replaces the server one near the same time.
+	@JvmStatic
+	fun serverSound(sound: String): Boolean {
+		if (!Keyframe.active || !hitSound(sound)) return true
+		if (playedRecently(localHits, sound)) return false
+		serverHits[sound] = replayTick
+		return true
+	}
+
+	private fun localHitPlayed(sound: String): Boolean {
+		if (!Keyframe.active || !hitSound(sound)) return false
+		if (playedRecently(serverHits, sound)) return true
+		localHits[sound] = replayTick
+		return false
+	}
+
 	@JvmStatic
 	var modCue = false
 
@@ -390,7 +427,11 @@ object LocalEvents {
 
 	fun settleLoops() = loops.settle()
 
-	fun clearLoops() = loops.clear()
+	fun clearLoops() {
+		loops.clear()
+		localHits.clear()
+		serverHits.clear()
+	}
 
 	fun stopWorldSounds() {
 		val sounds = Minecraft.getInstance().soundManager
@@ -440,17 +481,20 @@ object LocalEvents {
 			}
 			val level = mc.level ?: return
 			when (event) {
-				is LocalSound -> level.playSeededSound(
-					mc.player,
-					event.x,
-					event.y,
-					event.z,
-					Holder.direct(variableRange(event.sound)),
-					SoundSource.valueOf(event.source),
-					event.volume,
-					event.pitch,
-					event.seed,
-				)
+				is LocalSound -> {
+					if (localHitPlayed(event.sound)) return
+					level.playSeededSound(
+						mc.player,
+						event.x,
+						event.y,
+						event.z,
+						Holder.direct(variableRange(event.sound)),
+						SoundSource.valueOf(event.source),
+						event.volume,
+						event.pitch,
+						event.seed,
+					)
+				}
 				is LocalEntitySound -> level.getEntity(event.entity)?.let {
 					level.playSeededSound(mc.player, it, Holder.direct(variableRange(event.sound)), SoundSource.valueOf(event.source), event.volume, event.pitch, event.seed)
 				}
@@ -496,6 +540,9 @@ object LocalEvents {
 	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 
 	private var muteUi = false
+
+	@JvmStatic
+	fun beginTick(tick: Int) {}
 
 	@JvmStatic
 	var modCue = false

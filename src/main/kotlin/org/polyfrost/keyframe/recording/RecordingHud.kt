@@ -3,11 +3,11 @@ package org.polyfrost.keyframe.recording
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import org.polyfrost.compose.composables.NodeCanvas
-import org.polyfrost.compose.composables.PolyBox
-import org.polyfrost.compose.composables.PolyMcText
+import org.polyfrost.compose.composables.NodeBox
+import org.polyfrost.compose.composables.NodeMcText
 import org.polyfrost.compose.composables.PolyModifier
-import org.polyfrost.compose.composables.PolyRow
-import org.polyfrost.compose.composables.PolyText
+import org.polyfrost.compose.composables.NodeRow
+import org.polyfrost.compose.composables.NodeText
 import org.polyfrost.compose.composables.align
 import org.polyfrost.compose.composables.padding
 import org.polyfrost.compose.composables.size
@@ -132,8 +132,8 @@ class RecordingHud : Hud("keyframe_recording.json", "Recording", Category.INFO) 
 		val insets = PolyInsets(padLeft, padTop, padRight, padBottom)
 		val outer = if (static) hudBackground().size(staticW, staticH).padding(insets) else hudBackground().padding(insets)
 
-		PolyBox(modifier = outer) {
-			PolyRow(
+		NodeBox(modifier = outer) {
+			NodeRow(
 				gap = if (current.size > 0f && current.text.isNotEmpty()) current.gap else 0f,
 				modifier = if (static) PolyModifier.align(alignment) else PolyModifier,
 			) {
@@ -170,7 +170,7 @@ class RecordingHud : Hud("keyframe_recording.json", "Recording", Category.INFO) 
 				if (textUnderline) append("§n")
 				append(text)
 			}
-			PolyMcText(
+			NodeMcText(
 				styled,
 				color = color,
 				outlineColor = if (showShadow && fullShadow) PolyColor(shadowColor, shadowChroma, shadowChromaSpeed) else null,
@@ -179,7 +179,7 @@ class RecordingHud : Hud("keyframe_recording.json", "Recording", Category.INFO) 
 				modifier = modifier,
 			)
 		} else {
-			PolyText(
+			NodeText(
 				text,
 				color = color,
 				fontSize = POPPINS_SIZE * textScale,

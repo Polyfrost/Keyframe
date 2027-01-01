@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -49,8 +48,10 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -115,6 +116,7 @@ private const val THUMBNAIL_CACHE = 256
 private val EDGE_GRAB = 6.dp
 private val LABEL_MIN_WIDTH = 64.dp
 private const val DRAG_SLOP = 4f
+private val PRESS_BUTTONS = listOf(PointerButton.Primary, PointerButton.Secondary, PointerButton.Tertiary)
 private val TITLE_COLOR = Color(0xFF8E6BD8)
 private val RULER_SECONDS = listOf(1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800)
 
@@ -318,7 +320,7 @@ internal fun Timeline(modifier: Modifier = Modifier) {
 						.pointerHoverIcon(cursor(hover))
 						.pointerInput(Unit) {
 							awaitEachGesture {
-								val down = awaitFirstDown()
+								val down = awaitPress()
 								val start = down.position
 								val hit = current.hit(start)
 								if (currentEvent.button == PointerButton.Secondary) {
@@ -476,6 +478,15 @@ private fun RulerLabels(layout: Layout, viewportPx: Float) {
 			color,
 			9.sp,
 		)
+	}
+}
+
+// Compose's awaitFirstDown only reacts to the left mouse button
+private suspend fun AwaitPointerEventScope.awaitPress(): PointerInputChange {
+	while (true) {
+		val event = awaitPointerEvent()
+		val change = event.changes.first()
+		if (change.changedToDown() && event.button in PRESS_BUTTONS) return change
 	}
 }
 

@@ -112,7 +112,7 @@ private fun runsFor(keys: List<CameraKey>, ease: CameraEase): List<List<PathPoin
 }
 
 @Composable
-internal fun PathOverlay(modifier: Modifier) {
+internal fun PathOverlay(modifier: Modifier = Modifier) {
 	val frame by produceState(0L) { while (true) withFrameNanos { value = it } }
 	Canvas(modifier.clipToBounds()) {
 		frame

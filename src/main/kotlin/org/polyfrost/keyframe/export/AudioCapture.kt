@@ -52,7 +52,7 @@ object AudioCapture {
 		private set
 
 	@JvmStatic
-	lateinit var executor: SoundEngineExecutor
+	var executor: SoundEngineExecutor? = null
 
 	private var device = 0L
 	private val loads = ArrayDeque<CompletableFuture<*>>()
@@ -100,11 +100,13 @@ object AudioCapture {
 		reload()
 	}
 
+	private fun startedExecutor() = checkNotNull(executor) { "The sound engine has not started yet" }
+
 	private fun reload() {
 		switching = true
 		try {
 			Minecraft.getInstance().soundManager.reload()
-			runOnce(executor, SOUND_THREAD_TIMEOUT_NANOS) {}
+			runOnce(startedExecutor(), SOUND_THREAD_TIMEOUT_NANOS) {}
 		} finally {
 			switching = false
 		}
@@ -179,7 +181,7 @@ object AudioCapture {
 
 	fun onSoundThread(task: Runnable) {
 		//? if >1.8.9 {
-		if (::executor.isInitialized) executor.execute(task)
+		executor?.execute(task)
 	}
 
 	fun entityPosition(id: UUID): DoubleArray? =
@@ -198,9 +200,15 @@ object AudioCapture {
 	}
 
 	fun render(samples: Int, output: FileChannel?) {
-		loads.forEach { runCatching { it.join() } }
+		for (load in loads) {
+			try {
+				load.join()
+			} catch (_: Exception) {
+				// a sound that fails to load just stays silent
+			}
+		}
 		loads.clear()
-		runOnce(executor, SOUND_THREAD_TIMEOUT_NANOS) {
+		runOnce(startedExecutor(), SOUND_THREAD_TIMEOUT_NANOS) {
 			renderLoopback(device, samples, output)
 		}
 	}

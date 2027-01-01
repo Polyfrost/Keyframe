@@ -19,7 +19,6 @@ import org.polyfrost.keyframe.KeyframeConfig
 /*import org.polyfrost.keyframe.compat.Component
 import org.polyfrost.keyframe.compat.disconnect
 import org.polyfrost.keyframe.compat.execute
-import org.polyfrost.keyframe.compat.isWindowActive
 import org.polyfrost.keyframe.compat.open
 import org.polyfrost.keyframe.compat.tick
 *///?}
@@ -49,6 +48,7 @@ import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.copyRecords
 import org.polyfrost.keyframe.recording.holdsOtherClips
+import org.polyfrost.keyframe.recording.isUnlisted
 import org.polyfrost.keyframe.recording.decodeClip
 import org.polyfrost.keyframe.recording.THUMBNAIL_TICKS
 import org.polyfrost.keyframe.recording.recordedTime
@@ -107,6 +107,7 @@ internal enum class ClipFilter(val title: String, val matches: (HighlightKind?) 
 object Editor {
 	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
 	private val GSON = Gson()
+	private val files = SavedFiles(::reportDamaged)
 
 	private val history = History()
 	private val scans = HashMap<Path, RecordingInfo>()
@@ -888,11 +889,18 @@ object Editor {
 
 	private fun save(file: Path, value: Any) {
 		try {
-			Files.createDirectories(file.parent)
-			Files.writeString(file, GSON.toJson(value))
+			files.write(file, GSON.toJson(value))
 		} catch (e: IOException) {
 			LOGGER.warn("Could not save {}", file, e)
 		}
+	}
+
+	private fun reportDamaged(file: Path, movedTo: Path?, cause: Exception) {
+		if (movedTo != null) LOGGER.warn("Could not read {}, moved it to {}", file, movedTo, cause) else LOGGER.warn("Could not read {} or move it", file, cause)
+		val what = if (file == prefsFile) "The editor settings and recording names are" else "The project ${file.nameWithoutExtension} is"
+		val place = keyframeDir.parent.relativize(movedTo ?: file)
+		val next = if (movedTo != null) "The file is now $place" else "Until $place can be moved out of the way, changes to it are not saved"
+		Notifications.error("Keyframe", "$what damaged and could not be loaded. $next")
 	}
 
 	fun info(clip: TimelineClip): RecordingInfo? = scans[Recorder.replayFile(clip.file)]
@@ -1001,7 +1009,7 @@ object Editor {
 		val span = clip.start..clip.end
 		val upToDate = replayScan(path) != null
 		copyRecords(path, path, protocol()) {
-			when (it.type) {
+			isUnlisted(it, file.firstTick) || when (it.type) {
 				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
 				ReplayFile.MARKER -> maxOf(it.tick, file.firstTick) !in span
 				else -> true
@@ -1037,7 +1045,7 @@ object Editor {
 		}
 		try {
 			Files.createDirectories(projectsDir)
-			if (projectFile.exists()) Files.move(projectFile, projectFileOf(clean))
+			if (projectFile.exists()) files.rename(projectFile, projectFileOf(clean))
 		} catch (e: IOException) {
 			LOGGER.warn("Could not rename {}", projectFile, e)
 			Notifications.error("Keyframe", hideHome("Could not rename the project: ${e.message}"))
@@ -1079,7 +1087,7 @@ object Editor {
 			if (present.size < saved.clips.size) Notifications.info("Keyframe", "Some clips were removed because their recordings are gone or from another version")
 			saved.copy(clips = present)
 		} catch (e: Exception) {
-			LOGGER.warn("Could not read {}", file, e)
+			files.setAside(file, e)
 			Project()
 		}
 	}
@@ -1134,7 +1142,7 @@ object Editor {
 			starred = prefs.starred.orEmpty().toSet()
 			prefs.project
 		} catch (e: Exception) {
-			LOGGER.warn("Could not read the editor settings", e)
+			files.setAside(prefsFile, e)
 			null
 		}
 	}

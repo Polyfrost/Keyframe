@@ -1,7 +1,8 @@
 package org.polyfrost.keyframe.mixin;
 
 //? if 1.8.9 {
-/*import java.nio.IntBuffer;
+/*import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import java.nio.IntBuffer;
 import org.lwjgl.system.MemoryStack;
 import org.polyfrost.keyframe.export.AudioCapture;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,9 +19,9 @@ abstract class Mixin_SoundFixLibrary_Audio {
 		if (AudioCapture.getArmed()) cir.setReturnValue(AudioCapture.openSoundFix());
 	}
 
-	@Inject(method = "createAttributes", at = @At("RETURN"), cancellable = true)
-	private void keyframe$loopbackFormat(MemoryStack stack, boolean enableHrtf, CallbackInfoReturnable<IntBuffer> cir) {
-		if (AudioCapture.getArmed()) cir.setReturnValue(AudioCapture.attributes(stack, cir.getReturnValue()));
+	@ModifyReturnValue(method = "createAttributes", at = @At("RETURN"))
+	private IntBuffer keyframe$loopbackFormat(IntBuffer attributes, MemoryStack stack) {
+		return AudioCapture.getArmed() ? AudioCapture.attributes(stack, attributes) : attributes;
 	}
 }
 *///?}

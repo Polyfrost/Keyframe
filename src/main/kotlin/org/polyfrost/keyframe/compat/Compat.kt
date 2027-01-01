@@ -496,7 +496,7 @@ internal class GpuTextureView(val texture: GpuTexture) {
 	fun close() {}
 }
 
-internal val RenderTarget.colorTexture get() = GpuTexture(this)
+internal val RenderTarget.colorTexture: GpuTexture? get() = GpuTexture(this)
 
 internal class GpuFence(private val sync: Long) {
 	fun awaitCompletion(timeout: Long): Boolean =
@@ -516,9 +516,9 @@ internal class GpuBuffer(private val size: Int) {
 
 	fun map(read: Boolean, write: Boolean): MappedView {
 		GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, id)
-		val data = GL30.glMapBufferRange(GL21.GL_PIXEL_PACK_BUFFER, 0, size.toLong(), GL30.GL_MAP_READ_BIT)!!
+		val data = GL30.glMapBufferRange(GL21.GL_PIXEL_PACK_BUFFER, 0, size.toLong(), GL30.GL_MAP_READ_BIT)
 		GlStateManager._glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0)
-		return MappedView(id, data)
+		return MappedView(id, checkNotNull(data) { "OpenGL could not map a buffer of $size bytes" })
 	}
 
 	fun close() = GlStateManager._glDeleteBuffers(id)
@@ -728,8 +728,6 @@ internal fun Minecraft.resizeGui() {
 	screen?.resize(this, window.width, window.height)
 }
 
-internal val Minecraft.isWindowActive get() = Display.isActive()
-
 internal fun Minecraft.hasControlDown() = Screen.hasControlDown()
 
 internal fun Minecraft.hasAltDown() = Screen.isAltDown()
@@ -812,6 +810,8 @@ internal fun LevelRenderer.hasRenderedAllSections(): Boolean {
 	val dispatcher = renderer.chunkRenderDispatcher
 	return renderer.dirtyChunks.isEmpty() &&
 		dispatcher.pendingTasks.isEmpty() &&
+		// a worker holds a buffer from the start of a build until its upload is done
+		dispatcher.availableBuffers.remainingCapacity() == 0 &&
 		dispatcher.pendingUploads.isEmpty()
 }
 
@@ -912,7 +912,7 @@ internal class GpuTextureView(val texture: GpuTexture) {
 	fun close() {}
 }
 
-internal val RenderTarget.colorTexture
+internal val RenderTarget.colorTexture: GpuTexture?
 	get() = if (GLX.useFbo()) GpuTexture(colorTextureId, viewWidth, viewHeight, frameBufferId) else GpuTexture(-1, viewWidth, viewHeight)
 
 private val gl32 by lazy { GLContext.getCapabilities().OpenGL32 }
@@ -950,9 +950,9 @@ internal class GpuBuffer(private val size: Int) {
 	fun map(read: Boolean, write: Boolean): MappedView {
 		memory?.let { return MappedView(0, it.clear()) }
 		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, id)
-		val data = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size.toLong(), null)!!
+		val data = GL15.glMapBuffer(GL21.GL_PIXEL_PACK_BUFFER, GL15.GL_READ_ONLY, size.toLong(), null)
 		GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, 0)
-		return MappedView(id, data)
+		return MappedView(id, checkNotNull(data) { "OpenGL could not map a buffer of $size bytes" })
 	}
 
 	fun close() {

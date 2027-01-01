@@ -1,14 +1,14 @@
 mod.id = "keyframe"
 mod.name = "Keyframe"
 mod.group = "org.polyfrost.keyframe"
-mod.version = "1.0.2"
+mod.version = "1.1.0"
 
 publish.modrinth = "qNzq73p0"
-publish.github = "" # I'm too lazy to setup a github token + I dont think other mods do gh releases?
+publish.github = "Polyfrost/Keyframe"
 publish.curseforge = "" # no curseforge project atm
 
 deps.fabric_loader = "0.20.1"
-deps.oneconfig = "1.12.0"
+deps.oneconfig = "1.13.0"
 
 ["1.8.9"]
 deps.pylon = "0.2.9"

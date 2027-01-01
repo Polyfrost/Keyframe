@@ -78,6 +78,7 @@ class ScreenReplayTest {
 		sliders = listOf(0.75f),
 		tradeScroll = 3,
 		buttonIds = listOf(0, 108),
+		heldKeys = 5,
 	)
 
 	@Test
@@ -85,29 +86,32 @@ class ScreenReplayTest {
 		assertEquals(state, decodeScreenState(encodeScreenState(state)))
 		val empty = ScreenState(false, false, false, "", "", 0f, emptyList(), emptyList())
 		assertEquals(empty, decodeScreenState(encodeScreenState(empty)))
-		val noButtonIds = state.copy(buttonIds = emptyList())
-		val beforeButtonIds = encodeScreenState(noButtonIds).let { it.copyOf(it.size - 4) }
+		val noHeldKeys = state.copy(heldKeys = RecordedKeys.UNKNOWN)
+		val beforeHeldKeys = encodeScreenState(noHeldKeys).let { it.copyOf(it.size - 4) }
+		assertEquals(noHeldKeys, decodeScreenState(beforeHeldKeys))
+		val noButtonIds = noHeldKeys.copy(buttonIds = emptyList())
+		val beforeButtonIds = encodeScreenState(noButtonIds).let { it.copyOf(it.size - 8) }
 		assertEquals(noButtonIds, decodeScreenState(beforeButtonIds))
 		val noTradeScroll = noButtonIds.copy(tradeScroll = 0)
-		val beforeTradeScroll = encodeScreenState(noTradeScroll).let { it.copyOf(it.size - 8) }
+		val beforeTradeScroll = encodeScreenState(noTradeScroll).let { it.copyOf(it.size - 12) }
 		assertEquals(noTradeScroll, decodeScreenState(beforeTradeScroll))
 		val noControls = noTradeScroll.copy(buttons = emptyList(), sliders = emptyList())
-		val beforeControls = encodeScreenState(noControls).let { it.copyOf(it.size - 16) }
+		val beforeControls = encodeScreenState(noControls).let { it.copyOf(it.size - 20) }
 		assertEquals(noControls, decodeScreenState(beforeControls))
 		val noView = noControls.copy(selectedList = -1, mapView = emptyList())
-		val beforeView = encodeScreenState(noView).let { it.copyOf(it.size - 24) }
+		val beforeView = encodeScreenState(noView).let { it.copyOf(it.size - 28) }
 		assertEquals(noView, decodeScreenState(beforeView))
 		val noTradePage = noView.copy(tradePage = 0)
-		val beforeTradePage = encodeScreenState(noTradePage).let { it.copyOf(it.size - 28) }
+		val beforeTradePage = encodeScreenState(noTradePage).let { it.copyOf(it.size - 32) }
 		assertEquals(noTradePage, decodeScreenState(beforeTradePage))
 		val noDrag = noTradePage.copy(dragMode = -1, dragSlots = emptyList())
-		val beforeDrag = encodeScreenState(noDrag).let { it.copyOf(it.size - 36) }
+		val beforeDrag = encodeScreenState(noDrag).let { it.copyOf(it.size - 40) }
 		assertEquals(noDrag, decodeScreenState(beforeDrag))
 		val noPage = noDrag.copy(page = "")
-		val beforePage = encodeScreenState(noPage).let { it.copyOf(it.size - 40) }
+		val beforePage = encodeScreenState(noPage).let { it.copyOf(it.size - 44) }
 		assertEquals(noPage, decodeScreenState(beforePage))
 		val noHudKeys = noPage.copy(hudKeys = emptyList())
-		val beforeHudKeys = encodeScreenState(noHudKeys).let { it.copyOf(it.size - 44) }
+		val beforeHudKeys = encodeScreenState(noHudKeys).let { it.copyOf(it.size - 48) }
 		assertEquals(noHudKeys, decodeScreenState(beforeHudKeys))
 		val beforeChatScroll = beforeHudKeys.copyOf(beforeHudKeys.size - 4)
 		assertEquals(noHudKeys.copy(chatScroll = 0), decodeScreenState(beforeChatScroll))

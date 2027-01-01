@@ -11,6 +11,8 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import org.polyfrost.keyframe.playback.CursorSample;
+import org.polyfrost.keyframe.playback.Keyframe;
+import org.polyfrost.keyframe.playback.RecordedKeys;
 import org.polyfrost.keyframe.recording.Recorder;
 import org.polyfrost.keyframe.playback.ScreenReplay;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,6 +29,18 @@ abstract class Mixin_Gui_Cursor {
 	@Inject(method = "setScreen", at = @At("RETURN"))
 	private void keyframe$writeScreen(CallbackInfo ci) {
 		Recorder.INSTANCE.writeScreen();
+	}
+	//?}
+
+	//? if >=26.4 {
+	@WrapOperation(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;update(Lnet/minecraft/client/DeltaTracker;)V"))
+	private void keyframe$inline$updateWithRecordedKeys(Screen screen, DeltaTracker deltaTracker, Operation<Void> original) {
+		RecordedKeys.INSTANCE.setReading(Keyframe.INSTANCE.getActive() && !Keyframe.INSTANCE.getPreviewing());
+		try {
+			original.call(screen, deltaTracker);
+		} finally {
+			RecordedKeys.INSTANCE.setReading(false);
+		}
 	}
 	//?}
 
@@ -53,6 +67,7 @@ abstract class Mixin_Gui_Cursor {
 			//original.call(screen, graphics, mouseX, mouseY, delta);
 		} else {
 			ScreenReplay.INSTANCE.aim(screen, graphics, cursor);
+			RecordedKeys.INSTANCE.setReading(true);
 			try {
 				//? if >=26.4 {
 				ScreenReplay.INSTANCE.withMouse(graphics, cursor.getMouseX(), cursor.getMouseY(), () -> original.call(screen, graphics));
@@ -60,6 +75,8 @@ abstract class Mixin_Gui_Cursor {
 				//original.call(screen, graphics, cursor.getMouseX(), cursor.getMouseY(), delta);
 			} catch (RuntimeException e) {
 				ScreenReplay.INSTANCE.drop(e);
+			} finally {
+				RecordedKeys.INSTANCE.setReading(false);
 			}
 			ScreenReplay.INSTANCE.drawCursor(graphics, cursor);
 		}

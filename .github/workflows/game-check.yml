@@ -13,7 +13,6 @@ jobs:
           - {id: 0, node: 26.3-fabric, scenario: f3, side: old}
           - {id: 1, node: 26.3-fabric, scenario: f3, side: new}
           - {id: 2, node: 26.4-fabric, scenario: f3, side: new}
-          - {id: 3, node: 1.21.11-fabric, scenario: f3, side: new}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:

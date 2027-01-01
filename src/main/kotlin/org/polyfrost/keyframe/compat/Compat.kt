@@ -556,14 +556,6 @@ internal object CommandEncoder {
 		Minecraft.getInstance().mainRenderTarget.bindWrite(false)
 	}
 
-	fun shrinkTexture(source: GpuTexture, destination: GpuTexture) {
-		GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.target.frameBufferId)
-		GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, destination.target.frameBufferId)
-		GlStateManager._glBlitFrameBuffer(0, 0, source.getWidth(0), source.getHeight(0), 0, 0, destination.getWidth(0), destination.getHeight(0), GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR)
-		GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0)
-		Minecraft.getInstance().mainRenderTarget.bindWrite(false)
-	}
-
 	fun writeToTexture(texture: GpuTexture, image: NativeImage) {
 		GlStateManager._bindTexture(texture.target.colorTextureId)
 		image.upload(0, 0, 0, false)
@@ -1016,18 +1008,6 @@ internal object CommandEncoder {
 		readFrom(source) {
 			GlStateManager.bindTexture(destination.id)
 			GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, mip, x, y, sourceX, sourceY, width, height)
-		}
-	}
-
-	fun shrinkTexture(source: GpuTexture, destination: GpuTexture) {
-		readFrom(source) {
-			val previous = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-			val framebuffer = GL30.glGenFramebuffers()
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, framebuffer)
-			GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, destination.id, 0)
-			GL30.glBlitFramebuffer(0, 0, source.getWidth(0), source.getHeight(0), 0, 0, destination.getWidth(0), destination.getHeight(0), GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR)
-			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previous)
-			GL30.glDeleteFramebuffers(framebuffer)
 		}
 	}
 

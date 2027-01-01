@@ -99,11 +99,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mojang.blaze3d.platform.InputConstants
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 import net.minecraft.client.Minecraft
-import org.polyfrost.compose.backend.asComposeImageBitmap
-import org.polyfrost.compose.render.PolyBitmap
 import org.polyfrost.keyframe.KeyframeConfig
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.tick
@@ -736,17 +733,11 @@ internal fun PreviewArea(modifier: Modifier = Modifier) {
 		val top = (maxHeight - frameHeight) / 2
 		val surround = theme.pageBackground
 		val cover by animateColorAsState(if (Editor.live) Color.Black.copy(alpha = fadeAmount(Editor.clips, Editor.playhead)) else theme.pageBackground)
-		val picture = Editor.scrubPicture
-		val image = remember(picture) { picture?.let(PolyBitmap::decode)?.asComposeImageBitmap() }
 		Canvas(Modifier.fillMaxSize()) {
 			val x = left.toPx()
 			val y = top.toPx()
 			val w = frameWidth.toPx()
 			val h = frameHeight.toPx()
-			if (image != null) {
-				val from = (crop.u0 * image.width).toInt()
-				drawImage(image, IntOffset(from, 0), IntSize((crop.u1 * image.width).toInt() - from, image.height), IntOffset(x.toInt(), y.toInt()), IntSize(ceil(w).toInt(), ceil(h).toInt()))
-			}
 			drawRect(surround, Offset.Zero, Size(size.width, y))
 			drawRect(surround, Offset(0f, y + h), Size(size.width, size.height - y - h))
 			drawRect(surround, Offset(0f, y), Size(x, h))

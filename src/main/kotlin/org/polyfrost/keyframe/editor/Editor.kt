@@ -8,10 +8,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.gson.Gson
-//? if >=1.21.11
-import com.mojang.renderpearl.api.textures.GpuTexture
-//? if <1.21.11
-/*import org.polyfrost.keyframe.compat.GpuTexture*/
 import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.TitleScreen
@@ -73,7 +69,6 @@ import kotlin.io.path.exists
 import kotlin.io.path.extension
 import kotlin.io.path.listDirectoryEntries
 import kotlin.io.path.nameWithoutExtension
-import kotlin.math.abs
 
 private const val MAX_SHUTTLE = 8
 private const val REVERSE_STEP_TICKS = TICKS_PER_SECOND / 2
@@ -81,7 +76,6 @@ internal const val MAX_ZOOM = 64f
 private const val TITLE_TICKS = 3 * TICKS_PER_SECOND
 private const val SWEEP_DELAY_TICKS = 2 * TICKS_PER_SECOND
 private const val STUCK_TICKS = 10 * TICKS_PER_SECOND
-private const val SCRUB_REST_NANOS = 250_000_000L
 
 private const val MENU_SOUND_TICKS = 3
 
@@ -127,10 +121,6 @@ object Editor {
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
 	private var scrubbing = false
-	private var scrubbedAt = 0L
-	private var pictureDue = false
-	private var pictureClose = false
-	private var pictureTime = 0
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
 	private var detour: Pair<Path, Int>? = null
@@ -223,8 +213,6 @@ object Editor {
 	var speed by mutableIntStateOf(1)
 		private set
 	var reversing by mutableStateOf(false)
-		private set
-	internal var scrubPicture by mutableStateOf<ByteArray?>(null)
 		private set
 	var waiting by mutableStateOf(false)
 		private set
@@ -343,8 +331,6 @@ object Editor {
 		previewFile = null
 		detour = null
 		frozen = false
-		scrubPicture = null
-		ScrubPictures.clear()
 		PreviewTexture.close()
 		HudManager.viewport = null
 		KeyframeConfig.save()
@@ -353,8 +339,6 @@ object Editor {
 	fun tick() {
 		if (!opened) return
 		if (away) return comeBack()
-		pictureDue = true
-		ScrubPictures.refresh()
 		exportProblem = formatProblem(KeyframeConfig.chosenEncoder(), KeyframeConfig.container, KeyframeConfig.colorFormat, KeyframeConfig.sizeTarget != SizeTarget.BEST)
 		update()
 		if (FreeCamera.steering && !Minecraft.getInstance().isWindowActive) FreeCamera.releaseMouse()
@@ -452,7 +436,7 @@ object Editor {
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
-		if (tick < Keyframe.tick && (!Keyframe.held || pictureClose && System.nanoTime() - scrubbedAt < SCRUB_REST_NANOS)) return
+		if (tick < Keyframe.tick && !Keyframe.held && !Keyframe.shown) return
 		Keyframe.moveTo(tick, scrubbing = true)
 	}
 
@@ -486,7 +470,6 @@ object Editor {
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
-			scrubPicture = null
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
 		}
 	}
@@ -554,36 +537,8 @@ object Editor {
 	}
 
 	fun scrub(time: Int) {
-		val before = playhead
 		scrubbing = true
 		movePlayhead(time)
-		if (playhead == before) return
-		scrubbedAt = System.nanoTime()
-		pictureClose = false
-		val backward = playhead < previewTime() || Keyframe.rolling && scrubPicture != null
-		if (!backward) return run { scrubPicture = null }
-		val (index, file, tick) = target() ?: return
-		val picture = ScrubPictures.nearest(file, tick, Look.at(project, index, playhead)) ?: return
-		pictureClose = picture.closeTo(tick)
-		pictureTime = timeOf(index, picture.tick)
-		scrubPicture = picture.jpeg
-	}
-
-	private fun timeOf(index: Int, tick: Int): Int = startTime(clips, index) + clips[index].timelineOffset(tick)
-
-	private fun previewTime(): Int = if (playingIndex in clips.indices) timeOf(playingIndex, Keyframe.tick) else 0
-
-	internal fun previewDrawn(texture: GpuTexture) {
-		if (!pictureDue) return
-		pictureDue = false
-		if (scrubPicture != null) {
-			val arrived = !scrubbing || abs(previewTime() - playhead) <= abs(pictureTime - playhead)
-			if (arrived && (Keyframe.held || Keyframe.playing || Export.ready())) scrubPicture = null
-		}
-		if (!Thumbnails.canShrink || !Keyframe.settled || FreeCamera.fly != null || playingIndex !in clips.indices) return
-		val file = Keyframe.file ?: return
-		val look = Look.at(project, playingIndex, playhead)
-		if (ScrubPictures.wants(file, Keyframe.tick, look) && (scrubbing || Export.ready())) ScrubPictures.take(texture, file, Keyframe.tick, look)
 	}
 
 	private fun movePlayhead(time: Int) {
@@ -616,7 +571,6 @@ object Editor {
 
 	private fun release() {
 		FreeCamera.stopFlying()
-		scrubPicture = null
 		pendingFile = null
 		previewFile = null
 		play(false)

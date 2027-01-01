@@ -3,9 +3,7 @@ package org.polyfrost.keyframe.export
 //? if >=1.21.11 {
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.buffers.GpuBuffer
-import com.mojang.renderpearl.api.commands.CommandEncoder
 import com.mojang.renderpearl.api.textures.FilterMode
-import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import org.polyfrost.keyframe.compat.identifier
@@ -104,37 +102,6 @@ private val PIPELINE = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
 	.build()
 *///?}
 
-internal fun CommandEncoder.drawOver(output: GpuTextureView, pipeline: RenderPipeline, input: GpuTextureView, sampler: GpuSampler) {
-	//? if >=26.4 {
-	createRenderPass({ "Keyframe" }, RenderPassLayouts.COLOR_ONLY, output).use { pass ->
-		RenderSystem.bindDefaultUniforms(pass)
-		pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()))
-		pass.setUniform("InSampler", input, sampler)
-		pass.draw(3, 1, 0, 0)
-	}
-	//?} elif >=26.3 {
-	/*createRenderPass({ "Keyframe" }, output, Optional.empty()).use { pass ->
-		RenderSystem.bindDefaultUniforms(pass)
-		pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline))
-		pass.setUniform("InSampler", input, sampler)
-		pass.draw(3, 1, 0, 0)
-	}
-	*///?} elif >=26.2 {
-	/*createRenderPass({ "Keyframe" }, output, Optional.empty()).use { pass ->
-		RenderSystem.bindDefaultUniforms(pass)
-		pass.setPipeline(pipeline)
-		pass.bindTexture("InSampler", input, sampler)
-		pass.draw(3, 1, 0, 0)
-	}
-	*///?} else {
-	/*createRenderPass({ "Keyframe" }, output, OptionalInt.empty()).use { pass ->
-		pass.setPipeline(pipeline)
-		pass.bindTexture("InSampler", input, sampler)
-		pass.draw(0, 3)
-	}
-	*///?}
-}
-
 internal class Nv12Converter private constructor(
 	private val target: GpuTexture,
 	private val view: GpuTextureView,
@@ -151,11 +118,38 @@ internal class Nv12Converter private constructor(
 		}
 		val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST)
 		val encoder = device.createCommandEncoder()
-		encoder.drawOver(view, PIPELINE, input, sampler)
 		//? if >=26.4 {
+		encoder.createRenderPass({ "Keyframe NV12" }, RenderPassLayouts.COLOR_ONLY, view).use { pass ->
+			RenderSystem.bindDefaultUniforms(pass)
+			pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE, pass.activeSubpass()))
+			pass.setUniform("InSampler", input, sampler)
+			pass.draw(3, 1, 0, 0)
+		}
 		encoder.copyTextureToBuffer(target, buffer, 0L, 0)
-		//?} else
-		/*encoder.copyTextureToBuffer(target, buffer, 0L, Runnable {}, 0)*/
+		//?} elif >=26.3 {
+		/*encoder.createRenderPass({ "Keyframe NV12" }, view, Optional.empty()).use { pass ->
+			RenderSystem.bindDefaultUniforms(pass)
+			pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE))
+			pass.setUniform("InSampler", input, sampler)
+			pass.draw(3, 1, 0, 0)
+		}
+		encoder.copyTextureToBuffer(target, buffer, 0L, Runnable {}, 0)
+		*///?} elif >=26.2 {
+		/*encoder.createRenderPass({ "Keyframe NV12" }, view, Optional.empty()).use { pass ->
+			RenderSystem.bindDefaultUniforms(pass)
+			pass.setPipeline(PIPELINE)
+			pass.bindTexture("InSampler", input, sampler)
+			pass.draw(3, 1, 0, 0)
+		}
+		encoder.copyTextureToBuffer(target, buffer, 0L, Runnable {}, 0)
+		*///?} else {
+		/*encoder.createRenderPass({ "Keyframe NV12" }, view, OptionalInt.empty()).use { pass ->
+			pass.setPipeline(PIPELINE)
+			pass.bindTexture("InSampler", input, sampler)
+			pass.draw(0, 3)
+		}
+		encoder.copyTextureToBuffer(target, buffer, 0L, Runnable {}, 0)
+		*///?}
 	}
 
 	private var closed = false

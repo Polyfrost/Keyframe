@@ -378,6 +378,13 @@ abstract class KeyframeCore {
 	val held: Boolean
 		get() = session?.let { it.preview && !it.playing && it.settle == 0 && it.tick >= it.rollTo && loaded } == true
 
+	val shown: Boolean
+		get() = session?.let { it.preview && !it.playing && it.shown && it.tick >= it.rollTo && loaded } == true
+
+	fun frameShown() {
+		session?.takeIf { it.tick >= it.rollTo }?.shown = true
+	}
+
 	var playing: Boolean
 		get() = session?.playing == true
 		set(value) {
@@ -450,7 +457,7 @@ abstract class KeyframeCore {
 		val session = session ?: return
 		if (tick <= session.tick) return
 		session.rollTo = tick
-		session.settle = SETTLE_TICKS
+		session.hold()
 	}
 
 	private fun rewind(tick: Int): Boolean {
@@ -464,7 +471,7 @@ abstract class KeyframeCore {
 		session.tick = 0
 		session.pending = null
 		session.rollTo = tick
-		session.settle = SETTLE_TICKS
+		session.hold()
 		session.rewound = true
 		session.latest.clear()
 		session.carried.clear()
@@ -488,7 +495,7 @@ abstract class KeyframeCore {
 		swapReaders(session, readers)
 		session.tick = checkpoint.tick
 		session.rollTo = maxOf(tick, checkpoint.tick)
-		session.settle = SETTLE_TICKS
+		session.hold()
 		session.rewound = true
 		session.latest = LinkedHashMap(checkpoint.latest)
 		session.carried = LinkedHashMap(checkpoint.carried)
@@ -542,7 +549,7 @@ abstract class KeyframeCore {
 		swapReaders(session, readers)
 		session.tick = at - 1
 		session.rollTo = maxOf(tick, at)
-		session.settle = SETTLE_TICKS
+		session.hold()
 		session.rewound = true
 		session.latest = LinkedHashMap(record.latest)
 		session.carried.clear()
@@ -855,6 +862,7 @@ abstract class KeyframeCore {
 		var scrubbing = false
 		var scaled = false
 		var settle = SETTLE_TICKS
+		var shown = false
 		var tick = 0
 		var pending: ReplayRecord? = null
 		var handedOff = false
@@ -867,5 +875,10 @@ abstract class KeyframeCore {
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()
 		var carried = LinkedHashMap<String, ReplayRecord>()
+
+		fun hold() {
+			settle = SETTLE_TICKS
+			shown = false
+		}
 	}
 }

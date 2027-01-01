@@ -35,7 +35,6 @@ import org.polyfrost.keyframe.compat.GpuTexture
 *///?}
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.export.Export
-import org.polyfrost.keyframe.export.Shrinker
 import org.polyfrost.keyframe.playback.FreeCamera
 import org.polyfrost.keyframe.playback.Keyframe
 import org.slf4j.LoggerFactory
@@ -143,19 +142,15 @@ internal fun thumbnailOrLatest(thumbnails: List<Thumbnail>, tick: Int): Thumbnai
 }
 
 object Thumbnails {
-	private class Request(val width: Int, val height: Int, val save: (ByteArray) -> Unit, val done: (ByteArray?) -> Unit)
-
-	private class Pending(val fence: GpuFence, val request: Request, val width: Int, val height: Int)
+	private class Pending(val fence: GpuFence, val file: Path, val tick: Int, val packs: Int, val width: Int, val height: Int)
 
 	private val lists = HashMap<Pair<Path, Int>, MutableList<Thumbnail>>()
 	private val worker = Executors.newSingleThreadExecutor { Thread(it, "Keyframe Thumbnails").apply { isDaemon = true } }
-	private val shrinker = Shrinker()
 	private var pending: Pending? = null
 	private var busy = false
 	private var readback: GpuBuffer? = null
 	private var readbackBytes = 0L
 	private var failed = false
-	private var shrinkFailed = false
 	private var lastRecorded: Pair<Path, Int>? = null
 	private var packs by mutableIntStateOf(selectedPacks())
 
@@ -211,49 +206,16 @@ object Thumbnails {
 			.onFailure { LOGGER.warn("Timeline thumbnails did not finish before the game closed", it) }
 	}
 
-	internal val canShrink: Boolean
-		get() = !busy && !shrinkFailed && working
-
-	/** Makes a small JPEG of [texture] in the background, unless another one is still being made. */
-	internal fun shrink(texture: GpuTexture, height: Int, done: (ByteArray?) -> Unit) {
-		if (!canShrink) return
-		val width = texture.getWidth(0) * height / maxOf(texture.getHeight(0), 1)
-		if (width <= 0) return
-		try {
-			capture(shrinker.shrink(texture, width, height), Request(width, height, {}, done))
-		} catch (e: RuntimeException) {
-			LOGGER.warn("Could not capture pictures for dragging backward", e)
-			shrinkFailed = true
-		}
-	}
-
-	internal fun closeShrinker() = shrinker.close()
-
 	private fun start(texture: GpuTexture, file: Path, tick: Int, packs: Int) {
-		val (outWidth, outHeight) = thumbnailSize(texture.getWidth(0), texture.getHeight(0))
-		val save = { jpeg: ByteArray ->
-			try {
-				appendThumbnail(thumbnailFile(file), Thumbnail(tick, jpeg, packs))
-			} catch (e: IOException) {
-				LOGGER.warn("Could not save a thumbnail for {}", file, e)
-			}
-		}
-		val request = Request(outWidth, outHeight, save) { jpeg ->
-			val list = lists[file to packs]
-			if (jpeg == null || list == null) return@Request
-			val at = list.binarySearchBy(tick) { it.tick }
-			list.add(if (at < 0) -at - 1 else at, Thumbnail(tick, jpeg, packs))
-			revision++
-		}
 		try {
-			capture(texture, request)
+			capture(texture, file, tick, packs)
 		} catch (e: RuntimeException) {
 			LOGGER.warn("Could not capture timeline thumbnails", e)
 			failed = true
 		}
 	}
 
-	private fun capture(texture: GpuTexture, request: Request) {
+	private fun capture(texture: GpuTexture, file: Path, tick: Int, packs: Int) {
 		val width = texture.getWidth(0)
 		val height = texture.getHeight(0)
 		if (width <= 0 || height <= 0) return
@@ -277,7 +239,7 @@ object Thumbnails {
 		/*encoder.copyTextureToBuffer(texture, buffer, 0L, Runnable {}, 0)
 		*///?} else
 		/*encoder.copyTextureToBuffer(texture, buffer, 0, Runnable {}, 0)*/
-		pending = Pending(encoder.createFence(), request, width, height)
+		pending = Pending(encoder.createFence(), file, tick, packs, width, height)
 		busy = true
 	}
 
@@ -286,18 +248,28 @@ object Thumbnails {
 		pending = null
 		job.fence.close()
 		val buffer = readback ?: return run { busy = false }
+		val (outWidth, outHeight) = thumbnailSize(job.width, job.height)
 		val view = buffer.map(true, false)
 		val mc = Minecraft.getInstance()
-		val request = job.request
 		worker.execute {
-			val jpeg = runCatching { encode(downscale(view.data(), job.width, job.height, request.width, request.height), request.width, request.height) }
-				.onFailure { LOGGER.warn("Could not encode a preview picture", it) }
+			val thumbnail = runCatching { Thumbnail(job.tick, encode(downscale(view.data(), job.width, job.height, outWidth, outHeight), outWidth, outHeight), job.packs) }
+				.onFailure { LOGGER.warn("Could not encode a thumbnail for {}", job.file, it) }
 				.getOrNull()
-			if (jpeg != null) request.save(jpeg)
+			if (thumbnail != null) {
+				try {
+					appendThumbnail(thumbnailFile(job.file), thumbnail)
+				} catch (e: IOException) {
+					LOGGER.warn("Could not save a thumbnail for {}", job.file, e)
+				}
+			}
 			mc.execute {
 				view.close()
 				busy = false
-				request.done(jpeg)
+				val list = lists[job.file to job.packs]
+				if (thumbnail == null || list == null) return@execute
+				val at = list.binarySearchBy(thumbnail.tick) { it.tick }
+				list.add(if (at < 0) -at - 1 else at, thumbnail)
+				revision++
 			}
 		}
 	}

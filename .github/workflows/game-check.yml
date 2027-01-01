@@ -1,0 +1,38 @@
+name: Game check
+on:
+  push:
+    branches: ['support/preview-window-size-f3-check']
+permissions:
+  contents: read
+jobs:
+  game:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: 0, node: 26.3-fabric, scenario: f3, side: old}
+          - {id: 1, node: 26.3-fabric, scenario: f3, side: new}
+          - {id: 2, node: 26.4-fabric, scenario: f3, side: new}
+          - {id: 3, node: 1.21.11-fabric, scenario: f3, side: new}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libopenal1 libegl1 libgles2 libegl-mesa0
+      - if: matrix.side == 'old'
+        run: rm -rf src && git checkout ff838a6 -- src
+      - env:
+          SIDE: ${{ matrix.side }}
+        run: bash .github/game/run.sh ${{ matrix.node }} ${{ matrix.scenario }} ${{ matrix.mods }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-${{ matrix.id }}-${{ matrix.node }}-${{ matrix.side }}
+          path: shots

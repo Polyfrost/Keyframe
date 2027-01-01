@@ -634,8 +634,12 @@ abstract class KeyframeCore {
 		}
 	}
 
+	internal fun editorScreen(): EditorScreen = Minecraft.getInstance().gui.screen() as? EditorScreen ?: EditorScreen()
+
 	fun allowsScreen(screen: Screen?): Boolean {
 		if (ScreenReplay.clicking) return false
+		// Opening the current editor again would rebuild its UI and end a running timeline drag
+		if (screen is EditorScreen && screen === Minecraft.getInstance().gui.screen()) return false
 		val failed = session?.channel?.isOpen == false
 		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
@@ -804,7 +808,7 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		leaveReplay(EditorScreen())
+		leaveReplay(editorScreen())
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection

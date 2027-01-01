@@ -120,7 +120,8 @@ object Editor {
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
 	private var probedFfmpeg: String? = null
-	private var scrubbing = false
+	var scrubbing = false
+		private set
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
 	private var detour: Pair<Path, Int>? = null
@@ -344,7 +345,7 @@ object Editor {
 		if (FreeCamera.steering && !Minecraft.getInstance().isWindowActive) FreeCamera.releaseMouse()
 		syncFlying()
 		flySpeed = FreeCamera.speed.toFloat()
-		waiting = !frozen && (pendingFile != null || (Keyframe.previewing && !Keyframe.settled && !scrubbing))
+		waiting = !frozen && (pendingFile != null || (Keyframe.previewing && !Keyframe.settled && (!scrubbing || !Keyframe.loaded)))
 		live = Keyframe.previewing || frozen
 	}
 
@@ -432,12 +433,24 @@ object Editor {
 	}
 
 	fun followScrub() {
-		if (!scrubbing || !opened || away || pendingFile != null || detour != null || !Keyframe.previewing || !Keyframe.settled) return
+		if (!scrubbing || !opened || away || detour != null) return
 		val (index, file, tick) = target() ?: return
-		if (file != previewFile) return
+		if (pendingFile != null) {
+			playingIndex = index
+			pendingFile = file
+			pendingTick = tick
+			return
+		}
+		if (Keyframe.previewing) {
+			if (!Keyframe.settled) return
+			val reloads = file != previewFile || tick < Keyframe.tick
+			if (reloads && Keyframe.loaded && !Keyframe.held && !Keyframe.shown) return
+		} else if (previewFile == null || file == previewFile) {
+			// This recording failed, so only another one is worth loading during the drag
+			return
+		}
 		playingIndex = index
-		if (tick < Keyframe.tick && !Keyframe.held && !Keyframe.shown) return
-		Keyframe.moveTo(tick, scrubbing = true)
+		show(file, tick, scrubbing = true)
 	}
 
 	private fun follow() {
@@ -463,11 +476,11 @@ object Editor {
 		val info = replayScan(file) ?: previewScan?.takeIf { it.path == file } ?: return scanForPreview(file)
 		previewScan = null
 		pendingFile = null
+		previewFile = file
 		try {
 			// a recording from another version fails to open with a better message
 			if (!info.playable) ReplayReader(file, protocol()).use { throw IOException("The file is damaged") }
 			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries, worlds = info.worlds, setup = info.setup)
-			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
 			Notifications.error("Keyframe", hideHome("This recording could not be loaded: ${e.message}"))
@@ -541,6 +554,10 @@ object Editor {
 		movePlayhead(time)
 	}
 
+	fun endScrub() {
+		scrubbing = false
+	}
+
 	private fun movePlayhead(time: Int) {
 		playhead = Math.clamp(time.toLong(), 0, total)
 	}
@@ -562,11 +579,11 @@ object Editor {
 		show(file, tick)
 	}
 
-	private fun show(file: Path, tick: Int) {
-		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
+	private fun show(file: Path, tick: Int, scrubbing: Boolean = false) {
+		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick, scrubbing)) return
 		pendingFile = file
 		pendingTick = tick
-		if (Keyframe.active) Keyframe.stop(EditorScreen())
+		if (Keyframe.active) Keyframe.stop(Keyframe.editorScreen())
 	}
 
 	private fun release() {

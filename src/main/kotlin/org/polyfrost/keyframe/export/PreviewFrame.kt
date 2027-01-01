@@ -53,7 +53,7 @@ object PreviewFrame {
 	}
 
 	@JvmOverloads
-	fun fitGui(graphics: GuiGraphicsExtractor, screenScale: Int? = null, extract: Runnable) {
+	fun fitGui(graphics: GuiGraphicsExtractor, screenScale: Int? = null, fitWindow: Boolean = false, extract: Runnable) {
 		if (!Keyframe.previewing || Editor.away || PreviewTexture.bounds == null) {
 			HudManager.viewport = null
 			return extract.run()
@@ -74,6 +74,14 @@ object PreviewFrame {
 		windowGuiHeight = guiHeight
 		windowWidth = window.width
 		windowHeight = window.height
+		if (fitWindow) {
+			//? if >=1.21.11 {
+			val scale = window.guiScale
+			//?} else
+			//val scale = window.guiScale.toInt()
+			window.width = area.width * scale
+			window.height = area.height * scale
+		}
 		try {
 			extract.run()
 		} finally {
@@ -81,25 +89,16 @@ object PreviewFrame {
 			unfitActive = false
 			window.guiScaledWidth = guiWidth
 			window.guiScaledHeight = guiHeight
+			window.width = windowWidth
+			window.height = windowHeight
 			graphics.pose().popMatrix()
 		}
 	}
 
-	fun fitHud(graphics: GuiGraphicsExtractor, extract: Runnable) = fitGui(graphics) {
-		//? if >=1.21.11 {
-		if (fitScale == 0f) return@fitGui extract.run()
-		val window = Minecraft.getInstance().window
-		window.width = window.guiScaledWidth * window.guiScale
-		window.height = window.guiScaledHeight * window.guiScale
-		try {
-			extract.run()
-		} finally {
-			window.width = windowWidth
-			window.height = windowHeight
-		}
-		//?} else
-		//extract.run()
-	}
+	fun fitHud(graphics: GuiGraphicsExtractor, extract: Runnable) = fitGui(graphics, null, true, extract)
+
+	@JvmStatic
+	fun scissorHeight(height: Int): Int = if (fitScale == 0f) height else windowHeight
 
 	fun unfit() {
 		if (fitScale == 0f || unfitActive) return

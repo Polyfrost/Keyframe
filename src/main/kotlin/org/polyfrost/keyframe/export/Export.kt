@@ -170,6 +170,7 @@ object Export {
 				mc.execute { nv12?.close() }
 				done("Export failed: ${e.message ?: e}")
 			} catch (e: OutOfMemoryError) {
+				LOGGER.warn("Ran out of memory while starting the export", e)
 				mc.execute { nv12?.close() }
 				done("Export failed: not enough memory for ${settings.width}x${settings.height}")
 			}
@@ -295,11 +296,20 @@ object Export {
 	@JvmStatic
 	fun discardsFrame(): Boolean {
 		val session = session ?: return false
-		return session.armed && session.frame >= 0 && !session.readyBefore && System.nanoTime() - session.lastReady < READINESS_TIMEOUT
+		if (!session.armed || session.frame < 0 || System.nanoTime() - session.lastReady >= READINESS_TIMEOUT) return false
+		// drawing the level can queue chunks, and the capture has to follow this answer even if they finish right after it
+		if (session.readyBefore) session.readyBefore = ready()
+		return !session.readyBefore
 	}
 
 	@JvmStatic
-	fun partialTick(): Float = session?.schedule?.partial() ?: 0f
+	fun repeatsFrame(): Boolean {
+		val session = session?.takeIf { it.armed } ?: return false
+		return (session.clockFrame == session.frame).also { session.clockFrame = session.frame }
+	}
+
+	@JvmStatic
+	fun partialTick(): Float = if (Keyframe.exportEnded) 0f else session?.schedule?.partial() ?: 0f
 
 	@JvmStatic
 	fun acquireSurface(): Boolean {
@@ -636,7 +646,11 @@ object Export {
 
 	private fun failed(session: Session, reason: String) {
 		val tail = logTail(session.log).takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-		runCatching { deleteTemps(session) }
+		try {
+			deleteTemps(session)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not delete the temporary files", e)
+		}
 		done("Export failed at frame ${session.frame}: $reason$tail. Log: ${session.log}")
 	}
 
@@ -650,9 +664,11 @@ object Export {
 		session.nv12?.close()
 		session.writer.interrupt()
 		session.process.destroyForcibly().waitFor()
-		runCatching {
+		try {
 			deleteTemps(session)
 			Files.deleteIfExists(session.log)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not delete the temporary files", e)
 		}
 	}
 
@@ -777,6 +793,7 @@ object Export {
 		var armed = false
 		var ticking = false
 		var readyBefore = false
+		var clockFrame = Int.MIN_VALUE
 		var lastReady = 0L
 		var warned = false
 		var fadeIn = 0.0

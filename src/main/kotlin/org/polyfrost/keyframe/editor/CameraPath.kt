@@ -71,7 +71,7 @@ internal fun cameraPose(keys: List<CameraKey>, ease: CameraEase, time: Double, v
 	var end = keys.subList(at, keys.size).indexOfFirst { it.player }.let { if (it < 0) keys.size else at + it }
 	if (start > 0 && glides(keys[start - 1])) start--
 	if (end < keys.size && glides(keys[end - 1])) end++
-	val path = keys.subList(start, end).map { if (it.player) it.copy(pose = view!!) else it }
+	val path = keys.subList(start, end).map { if (it.player && view != null) it.copy(pose = view) else it }
 	return pathPose(path, ease, time)
 }
 

@@ -28,6 +28,9 @@ object PreviewFrame {
 
 	private var windowGuiWidth = 0
 	private var windowGuiHeight = 0
+	private var fitGuiWidth = 0
+	private var fitGuiHeight = 0
+	private var unfitActive = false
 
 	fun draw(graphics: GuiGraphicsExtractor) {
 		val area = PreviewTexture.bounds ?: return
@@ -69,25 +72,29 @@ object PreviewFrame {
 			extract.run()
 		} finally {
 			fitScale = 0f
+			unfitActive = false
 			window.guiScaledWidth = guiWidth
 			window.guiScaledHeight = guiHeight
 			graphics.pose().popMatrix()
 		}
 	}
 
-	fun unfitted(draw: Runnable) {
-		if (fitScale == 0f) return draw.run()
+	fun unfit() {
+		if (fitScale == 0f || unfitActive) return
+		unfitActive = true
 		val window = Minecraft.getInstance().window
-		val fitWidth = window.guiScaledWidth
-		val fitHeight = window.guiScaledHeight
+		fitGuiWidth = window.guiScaledWidth
+		fitGuiHeight = window.guiScaledHeight
 		window.guiScaledWidth = windowGuiWidth
 		window.guiScaledHeight = windowGuiHeight
-		try {
-			draw.run()
-		} finally {
-			window.guiScaledWidth = fitWidth
-			window.guiScaledHeight = fitHeight
-		}
+	}
+
+	fun refit() {
+		if (!unfitActive) return
+		unfitActive = false
+		val window = Minecraft.getInstance().window
+		window.guiScaledWidth = fitGuiWidth
+		window.guiScaledHeight = fitGuiHeight
 	}
 
 	private fun exportGuiHeight(guiScale: Int): Int {

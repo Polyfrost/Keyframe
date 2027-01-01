@@ -2,9 +2,9 @@ package org.polyfrost.keyframe.mixin;
 
 //? if 1.8.9 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.entity.Entity;
 import org.objectweb.asm.Opcodes;
@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.LevelRenderer;
+import org.polyfrost.keyframe.camera.ViewCapture;
 import org.polyfrost.keyframe.compat.ArgentumCompat;
 import org.polyfrost.keyframe.playback.CursorSample;
 import net.minecraft.client.DeltaTracker;
@@ -91,9 +92,11 @@ abstract class Mixin_GameRenderer_Core {
 		ArgentumCompat.finishCulling(renderer);
 	}
 
-	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))
-	private float keyframe$freeCameraFov(float fov) {
-		return Puppet.freeCameraFov(fov);
+	// Zoom mods change the return value, and only a method wrapper is sure to run after them.
+	@WrapMethod(method = "getFov")
+	private float keyframe$fov(float tickDelta, boolean worldPass, Operation<Float> original) {
+		float fov = original.call(tickDelta, worldPass);
+		return worldPass ? ViewCapture.fov(fov) : fov;
 	}
 
 	@Inject(method = "transformCamera", at = @At("HEAD"))
@@ -183,7 +186,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 abstract class Mixin_GameRenderer_Core {
 	// Owner-qualified because Stonecutter turns a bare "render" into "extractRenderState" on 26.1 to 26.3.
+	// The released 1.21.11 jar can't find an owner-qualified method without a descriptor.
+	//? if >=26.1 {
 	@Inject(method = "Lnet/minecraft/client/renderer/GameRenderer;render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render"))
+	//?} else
+	//@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
 	private void keyframe$captureRecordingThumbnail(CallbackInfo ci) {
 		PreviewTexture.captureRecording();
 	}

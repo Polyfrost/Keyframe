@@ -855,7 +855,7 @@ object ScreenReplay : ScreenReplayCore() {
 	fun extractPreviewDebugOverlay(graphics: GuiGraphicsExtractor) {
 		//? if >=1.21.11 {
 		if (!Keyframe.previewing || !Export.renderHud()) return
-		PreviewFrame.fitGui(graphics) { withPreviewedScreen { Minecraft.getInstance().gui.hud.extractDebugOverlay(graphics) } }
+		PreviewFrame.fitHud(graphics) { withPreviewedScreen { Minecraft.getInstance().gui.hud.extractDebugOverlay(graphics) } }
 		//?}
 	}
 

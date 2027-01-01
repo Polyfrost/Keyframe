@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Adding a recording to the timeline makes the editor stutter less while it creates missing thumbnails.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

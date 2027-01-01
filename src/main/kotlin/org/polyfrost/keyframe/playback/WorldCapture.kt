@@ -1,7 +1,7 @@
 package org.polyfrost.keyframe.playback
 
 //? if >1.8.9 {
-import com.mojang.datafixers.util.Pair
+import com.mojang.datafixers.util.Pair as EquipmentPair
 import io.netty.buffer.ByteBuf
 import io.netty.buffer.ByteBufUtil
 //?} else {
@@ -106,18 +106,31 @@ object WorldCapture {
 
 	fun reset() = spawnData.clear()
 
-	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?): (() -> SavedWorld)? = encoder(channel)?.let { capture(it, previous) }
+	internal fun readChunks(): Iterator<Pair<Long, Packet<*>>?>? {
+		val level = Minecraft.getInstance().level ?: return null
+		return iterator {
+			while (true) {
+				(level.lightUpdateQueue.poll() ?: break).run()
+				yield(null)
+			}
+			level.lightEngine.runLightUpdates()
+			for (chunk in loadedChunks()) yield(key(chunk) to chunkPacket(chunk, level))
+		}
+	}
 
-	internal fun captureLive(previous: SavedWorld?): (() -> SavedWorld)? = Recorder.playProtocol?.let { capture(encoder(it), previous) }
+	internal fun capture(channel: EmbeddedChannel, previous: SavedWorld?, chunks: Map<Long, Packet<*>>): (() -> SavedWorld)? =
+		encoder(channel)?.let { capture(it, previous, chunks) }
 
-	private fun capture(encode: (Packet<*>) -> ByteArray, previous: SavedWorld?): (() -> SavedWorld)? {
+	internal fun captureLive(previous: SavedWorld?): (() -> SavedWorld)? {
+		val protocol = Recorder.playProtocol ?: return null
+		return capture(encoder(protocol), previous, readChunks()?.asSequence()?.filterNotNull()?.toMap() ?: return null)
+	}
+
+	private fun capture(encode: (Packet<*>) -> ByteArray, previous: SavedWorld?, chunks: Map<Long, Packet<*>>): (() -> SavedWorld)? {
 		val mc = Minecraft.getInstance()
 		val level = mc.level ?: return null
 		val player = mc.player ?: return null
 		val connection = mc.connection ?: return null
-		settleLight(level)
-
-		val chunks = loadedChunks().associate { key(it) to chunkPacket(it, level) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -234,15 +247,20 @@ object WorldCapture {
 		)
 	}
 
+	internal fun readChunks(): Iterator<Pair<Long, Packet<*>>?>? {
+		if (Minecraft.getInstance().level == null) return null
+		return loadedChunks().asSequence().map { key(it) to WorldChunkS2CPacket(it, true, ALL_SECTIONS) }.iterator()
+	}
+
+	internal fun captureLive(previous: LegacyWorld?): (() -> LegacyWorld)? = readChunks()?.let { capture(previous, it.asSequence().filterNotNull().toMap()) }
+
 	@Synchronized
-	internal fun capture(previousWorld: LegacyWorld?): (() -> LegacyWorld)? {
+	internal fun capture(previousWorld: LegacyWorld?, chunks: Map<Long, Packet<*>>): (() -> LegacyWorld)? {
 		val previous = previousWorld?.world
 		val mc = Minecraft.getInstance()
 		val level = mc.level ?: return null
 		val player = mc.player ?: return null
 		val handler = mc.connection ?: return null
-
-		val chunks = loadedChunks().associate { key(it) to WorldChunkS2CPacket(it, true, ALL_SECTIONS) }
 
 		val frames = ArrayList<ByteArray>()
 		fun add(packet: Packet<*>) {
@@ -289,7 +307,7 @@ object WorldCapture {
 		for (entity in entities + player) {
 			entity.entityData.nonDefaultValues?.let { add(ClientboundSetEntityDataPacket(entity.id, it)) }
 			if (entity is LivingEntity) {
-				val equipment = EquipmentSlot.entries.map { Pair(it, entity.getItemBySlot(it).copy()) }.filterNot { it.second.isEmpty }
+				val equipment = EquipmentSlot.entries.map { EquipmentPair(it, entity.getItemBySlot(it).copy()) }.filterNot { it.second.isEmpty }
 				if (equipment.isNotEmpty() && entity !== player) add(ClientboundSetEquipmentPacket(entity.id, equipment))
 				val attributes = entity.attributes.syncableAttributes
 				if (attributes.isNotEmpty()) add(ClientboundUpdateAttributesPacket(entity.id, attributes))
@@ -335,16 +353,20 @@ object WorldCapture {
 		val gone = connection.onlinePlayerIds.filter { it !in world.players }
 		if (gone.isNotEmpty()) frames += encode(ClientboundPlayerInfoRemovePacket(gone))
 		val loaded = HashSet<Long>()
+		val restores = ArrayList<() -> ByteArray?>()
 		for (chunk in loadedChunks()) {
 			val pos = key(chunk)
 			loaded += pos
 			val saved = world.chunks[pos]
-			when {
-				saved == null -> frames += encode(ClientboundForgetLevelChunkPacket(chunk.pos))
-				!saved.matches(encode(chunkPacket(chunk, level))) -> frames += saved.inflate()
+			if (saved == null) {
+				frames += encode(ClientboundForgetLevelChunkPacket(chunk.pos))
+			} else {
+				val packet = chunkPacket(chunk, level)
+				restores += { if (saved.matches(encode(packet))) null else saved.inflate() }
 			}
 		}
-		for ((pos, saved) in world.chunks) if (pos !in loaded) frames += saved.inflate()
+		for ((pos, saved) in world.chunks) if (pos !in loaded) restores += saved::inflate
+		frames += restores.parallelStream().map<ByteArray?> { it() }.toList().filterNotNull()
 		frames += world.frames
 		return frames
 	}

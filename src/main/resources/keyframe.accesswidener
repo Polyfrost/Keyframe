@@ -1,6 +1,8 @@
 classTweaker v1 official
 
 #? if >=1.21.1 {
+accessible field net/minecraft/client/sounds/SoundManager soundEngine Lnet/minecraft/client/sounds/SoundEngine;
+accessible field net/minecraft/client/sounds/SoundEngine instanceToChannel Ljava/util/Map;
 accessible field net/minecraft/client/gui/screens/inventory/AbstractSignEditScreen messages [Ljava/lang/String;
 accessible field net/minecraft/client/gui/screens/advancements/AdvancementsScreen tabs Ljava/util/Map;
 accessible field net/minecraft/client/gui/screens/advancements/AdvancementsScreen selectedTab Lnet/minecraft/client/gui/screens/advancements/AdvancementTab;
@@ -172,7 +174,10 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible field net/minecraft/world/entity/player/Player itemUseTimer I
 #accessible field net/minecraft/client/sounds/SoundEngine started Z
 #accessible field net/minecraft/client/sounds/SoundManager engine Lnet/minecraft/client/sounds/SoundEngine;
+#accessible class net/minecraft/client/sounds/SoundEngine$System
+#accessible field net/minecraft/client/sounds/SoundEngine system Lnet/minecraft/client/sounds/SoundEngine$System;
 #accessible field net/minecraft/client/sounds/SoundEngine eventsByChannel Ljava/util/Map;
+#accessible field net/minecraft/client/sounds/SoundEngine soundBuffer Ljava/util/Map;
 #accessible field net/minecraft/client/sounds/SoundEngine channelsByCategory Lcom/google/common/collect/Multimap;
 #accessible field net/minecraft/world/effect/MobEffectInstance duration I
 #accessible field net/minecraft/client/renderer/LevelRenderer dirtyChunks Ljava/util/Set;

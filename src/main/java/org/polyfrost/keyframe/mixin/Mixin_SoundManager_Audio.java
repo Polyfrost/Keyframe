@@ -30,7 +30,7 @@ abstract class Mixin_SoundManager_Audio {
 
 	@Inject(method = "resume", at = @At("HEAD"), cancellable = true, order = 1100)
 	private void keyframe$keepPaused(CallbackInfo ci) {
-		if (Keyframe.INSTANCE.getActive() && Minecraft.getInstance().isPaused()) ci.cancel();
+		if (Keyframe.INSTANCE.getStopped() || (Keyframe.INSTANCE.getActive() && Minecraft.getInstance().isPaused())) ci.cancel();
 	}
 }
 //?}

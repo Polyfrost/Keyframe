@@ -558,6 +558,7 @@ object Editor {
 		detour = null
 		frozen = false
 		quietTicks = 0
+		if (Keyframe.stopped) LocalEvents.stopMoments()
 		movePlayhead(time)
 		val (index, file, tick) = target() ?: return release()
 		playingIndex = index

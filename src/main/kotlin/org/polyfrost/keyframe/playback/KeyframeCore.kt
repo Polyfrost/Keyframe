@@ -381,8 +381,14 @@ abstract class KeyframeCore {
 	var playing: Boolean
 		get() = session?.playing == true
 		set(value) {
-			session?.playing = value
+			val session = session ?: return
+			if (session.playing == value) return
+			session.playing = value
+			if (value && !Minecraft.getInstance().isPaused) Minecraft.getInstance().soundManager.resume()
 		}
+
+	val stopped: Boolean
+		get() = session?.let { it.preview && !it.playing } == true
 
 	var speed: Int
 		get() = session?.speed ?: 1

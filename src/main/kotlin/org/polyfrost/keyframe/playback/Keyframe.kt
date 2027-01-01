@@ -23,6 +23,8 @@ import net.minecraft.client.player.LocalPlayer
 *///?}
 import net.minecraft.client.multiplayer.ClientLevel
 //? if >1.8.9 {
+//? if <1.21.11
+//import net.minecraft.client.gui.screens.ReceivingLevelScreen
 import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl
 import net.minecraft.client.multiplayer.ClientRegistryLayer
 import net.minecraft.client.multiplayer.CommonListenerCookie
@@ -78,6 +80,8 @@ import net.minecraft.network.chat.ComponentSerialization
 /*import org.polyfrost.keyframe.compat.hud
 import org.polyfrost.keyframe.compat.overlay
 *///?}
+//? if 1.21.1
+//import org.polyfrost.keyframe.compat.screen
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -198,10 +202,29 @@ object Keyframe : KeyframeCore() {
 
 	override val levelReady: Boolean
 		get() = Minecraft.getInstance().connection?.hasClientLoaded() == true
-	//?}
+	//?} else {
+	/*override val behindLoadingScreen: Boolean
+		get() = Minecraft.getInstance().gui.screen() is ReceivingLevelScreen ||
+			ScreenReplay.previewed is ReceivingLevelScreen && FreeCamera.current == null
+	*///?}
 
-	override val terrainArrived: Boolean
-		get() = Minecraft.getInstance().player?.let { Minecraft.getInstance().level?.chunkSource?.hasChunk(it.blockX shr 4, it.blockZ shr 4) } == true
+	override val playerChunksPresent: Boolean
+		get() {
+			val mc = Minecraft.getInstance()
+			val chunks = mc.level?.chunkSource ?: return false
+			val center = mc.player?.blockPosition() ?: return false
+			// A section compiles only once all chunks around it are there.
+			return (-1..1).all { x -> (-1..1).all { z -> chunks.hasChunk((center.x shr 4) + x, (center.z shr 4) + z) } }
+		}
+
+	private var wasFrozen = false
+
+	override fun freezeWorld(frozen: Boolean) {
+		val ticks = Minecraft.getInstance().level?.tickRateManager() ?: return
+		if (frozen) wasFrozen = ticks.isFrozen
+		ticks.setFrozen(frozen || wasFrozen)
+		ticks.tick()
+	}
 
 	override fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection> {
 		val channel = EmbeddedChannel(false, false)

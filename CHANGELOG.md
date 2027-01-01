@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The player and camera no longer jump back and forth after moving the playhead, or when an export runs out of recording.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

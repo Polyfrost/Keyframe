@@ -70,7 +70,18 @@ private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSIT
 private const val CHECKPOINT_TICKS = 200
 private const val MAX_CHECKPOINTS = 256
 private const val SKIP_AHEAD_TICKS = 600
-private const val MAX_LOAD_WAIT_TICKS = 600
+
+private const val LOAD_TIMEOUT_NANOS = 35_000_000_000L
+
+internal enum class LoadStep { ADVANCE, WAIT, START }
+
+// Reading records only goes past the clip's first tick while they have not brought the world around the player yet.
+internal fun loadStep(tick: Int, clip: Clip, hasLevel: Boolean, hasChunks: Boolean, timedOut: Boolean): LoadStep = when {
+	hasLevel && timedOut -> LoadStep.START
+	hasLevel && hasChunks -> LoadStep.WAIT
+	tick < clip.end -> LoadStep.ADVANCE
+	else -> LoadStep.START
+}
 
 internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
 
@@ -226,8 +237,21 @@ abstract class KeyframeCore {
 	protected open val levelReady: Boolean
 		get() = true
 
-	protected open val terrainArrived: Boolean
+	/**
+	 * Whether a loading screen hides the world although it counts as [loaded]. A seek in the same world shows none: the
+	 * world stays visible while its chunks rebuild, so playback goes on.
+	 */
+	protected open val behindLoadingScreen: Boolean
 		get() = false
+
+	/**
+	 * Whether the world around the player can finish loading without more recorded packets. 1.8.9 never waits: its loading
+	 * screen closes on a recorded packet, and the world is visible while its chunks build.
+	 */
+	protected open val playerChunksPresent: Boolean
+		get() = false
+
+	protected open fun freezeWorld(frozen: Boolean) {}
 
 	protected abstract fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection>
 
@@ -331,8 +355,11 @@ abstract class KeyframeCore {
 	fun time(partialTick: Float): Double {
 		val session = session ?: return 0.0
 		if (session.preview && !session.playing) return session.tick.toDouble()
-		return session.tick + partialTick.toDouble()
+		return recordedTime(partialTick)
 	}
+
+	/** Where the recorded camera and cursor are. A tick's samples run up to the next tick, and stay there until it is read. */
+	fun recordedTime(partialTick: Float): Double = tick + if (session?.resting == true) 1.0 else partialTick.toDouble()
 
 	val previewing: Boolean
 		get() = session?.preview == true
@@ -368,9 +395,6 @@ abstract class KeyframeCore {
 
 	val quietLeadIn: Boolean
 		get() = session?.let { it.export?.quietLeadIn == true && it.tick < it.clip.start } == true
-
-	val exportEnded: Boolean
-		get() = session?.let { it.export != null && it.tick >= it.clip.end } == true
 
 	val canRewind: Boolean
 		get() = session?.let { !it.worldChanged || it.checkpoints.any { checkpoint -> checkpoint.tick < it.tick } || fileWorld(it, it.tick - 1) != null } == true
@@ -686,12 +710,17 @@ abstract class KeyframeCore {
 	}
 
 	private fun pump(session: Session) {
+		// A paused world stays in the middle of its tick.
+		if (!Minecraft.getInstance().isPaused) session.resting = true
+		Puppet.startTick()
 		if (Minecraft.getInstance().gui.overlay() != null) return
-		Voice.pump(session.preview && !session.playing)
+		Voice.pump(session.preview && (!session.playing || session.frozen))
 		if (Minecraft.getInstance().level == null) session.connection.tick()
 		ScreenReplay.flush()
 
 		if (session.tick < session.rollTo) {
+			session.expectWorld()
+			freeze(session, false)
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
 			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
@@ -706,18 +735,19 @@ abstract class KeyframeCore {
 			if (session.settle > 0) session.settle--
 			val rate = session.clipSpeed * if (session.playing) session.speed else 1
 			scaleTicks(session, rate)
+			if (!session.playing) freeze(session, false)
 			if (session.playing && burst < ceil(rate)) {
-				if (session.tick < session.clip.end) advance(session)
+				if (!session.starting || !awaitsWorld(session)) {
+					session.starting = inMenu
+					if (session.tick < session.clip.end) advance(session)
+				}
 				ScreenReplay.tickPreview()
 			}
 			return
 		}
 
 		if (session.export != null) {
-			if (!loaded && !inMenu && !session.exporting) {
-				if (!terrainArrived || session.loadWait++ >= MAX_LOAD_WAIT_TICKS) advance(session)
-				return
-			}
+			if (!session.handedOff && awaitsWorld(session)) return
 			if (!holdForExport(session)) return stop(EditorScreen())
 			if (!session.exporting) return
 		}
@@ -728,10 +758,29 @@ abstract class KeyframeCore {
 		advance(session)
 	}
 
+	private fun awaitsWorld(session: Session): Boolean {
+		val step = if (loaded && !behindLoadingScreen || inMenu) LoadStep.START else {
+			val timedOut = session.waitingSince != 0L && System.nanoTime() - session.waitingSince > LOAD_TIMEOUT_NANOS
+			loadStep(session.tick, session.clip, Minecraft.getInstance().level != null, playerChunksPresent, timedOut)
+		}
+		val wait = step == LoadStep.WAIT
+		if (wait && session.waitingSince == 0L) session.waitingSince = System.nanoTime()
+		freeze(session, wait)
+		if (step == LoadStep.ADVANCE) advance(session)
+		return step != LoadStep.START
+	}
+
+	private fun freeze(session: Session, frozen: Boolean) {
+		if (frozen == session.frozen) return
+		session.frozen = frozen
+		freezeWorld(frozen)
+	}
+
 	private fun holdForExport(session: Session): Boolean {
 		if (!session.handedOff) {
 			session.handedOff = true
 			val ticks = session.clip.end - session.clip.start
+			logger.info("Exporting ticks {} to {}, starting at tick {}", session.clip.start, session.clip.end, session.tick)
 			Export.start(session.export!!, exportFrames(ticks, session.export.fps, session.export.speed), maxOf(session.clip.start - session.tick, 0))
 		}
 		if (Export.ticking) {
@@ -748,6 +797,8 @@ abstract class KeyframeCore {
 
 	private fun advanceRecords(session: Session) {
 		session.tick++
+		session.resting = false
+		Puppet.startTick()
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)
@@ -756,7 +807,7 @@ abstract class KeyframeCore {
 			Puppet.ageWhileRolling()
 		}
 		while (true) {
-			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return
+			val record = session.pending ?: session.reader.next { type, _ -> type != ReplayFile.WORLD } ?: return ranOut(session)
 			if (record.tick > session.tick) {
 				session.pending = record
 				return
@@ -781,6 +832,12 @@ abstract class KeyframeCore {
 		}
 	}
 
+	private fun ranOut(session: Session) {
+		if (session.export == null || session.ranOut || session.tick >= session.clip.end) return
+		session.ranOut = true
+		logger.warn("The recording ends at tick {}, before the end of the clip at tick {}", session.tick, session.clip.end)
+	}
+
 	private fun seedState(record: ReplayRecord) {
 		try {
 			decodeWorld(record.payload)?.let(::seeded)
@@ -792,6 +849,7 @@ abstract class KeyframeCore {
 	private fun crossBreak(session: Session) {
 		LocalEvents.clearLoops()
 		session.worldChanged = true
+		session.expectWorld()
 		session.checkpoints.clear()
 		session.rewound = false
 		Puppet.clearSnapshot()
@@ -811,6 +869,7 @@ abstract class KeyframeCore {
 	private fun skipsPlay(session: Session, id: Int): Boolean {
 		if (worldChangePlay[id]) {
 			session.worldChanged = true
+			session.expectWorld()
 			session.checkpoints.clear()
 			session.rewound = false
 		}
@@ -859,7 +918,11 @@ abstract class KeyframeCore {
 		var pending: ReplayRecord? = null
 		var handedOff = false
 		var exporting = false
-		var loadWait = 0
+		var starting = true
+		var waitingSince = 0L
+		var frozen = false
+		var resting = false
+		var ranOut = false
 		var rewound = false
 		var worldChanged = false
 		var captureFailed = false
@@ -867,5 +930,10 @@ abstract class KeyframeCore {
 		val badWorlds = HashSet<Int>()
 		var latest = LinkedHashMap<Int, ByteArray>()
 		var carried = LinkedHashMap<String, ReplayRecord>()
+
+		fun expectWorld() {
+			starting = true
+			waitingSince = 0L
+		}
 	}
 }

@@ -101,6 +101,20 @@ class ExportScheduleTest {
 	}
 
 	@Test
+	fun `the clip starts on its first tick and ends before its last after any pre-roll`() {
+		for (fps in fpsValues) for (preRoll in 0..MAX_PRE_ROLL_TICKS) for (speed in listOf(0.25f, 0.5f, 1f, 2f, 4f)) {
+			val length = 100
+			val schedule = TickSchedule(fps)
+			var tick = -preRoll
+			for (frame in -preRollFrames(preRoll, fps) until exportFrames(length, fps, speed)) {
+				if (frame == 0) assertEquals(0, tick, "fps=$fps preRoll=$preRoll speed=$speed")
+				assertTrue(tick < length, "fps=$fps preRoll=$preRoll speed=$speed frame=$frame")
+				tick += schedule.step(50_000_000L, if (frame + 1 > 0) speed else 1f)
+			}
+		}
+	}
+
+	@Test
 	fun `pre-roll is capped at 40 ticks`() {
 		assertEquals(0, preRollFrames(0, 60))
 		assertEquals(30, preRollFrames(10, 60))

@@ -578,7 +578,7 @@ abstract class ScreenReplayCore {
 	}
 
 	protected fun sample(deltaTracker: DeltaTracker, width: Int, height: Int): CursorSample? {
-		val sample = track?.at(Keyframe.tick + deltaTracker.getGameTimeDeltaPartialTick(true).toDouble()) ?: return null
+		val sample = track?.at(Keyframe.recordedTime(deltaTracker.getGameTimeDeltaPartialTick(true))) ?: return null
 		return CursorSample(sample.time, width / 2 + sample.x, height / 2 + sample.y, sample.guiScale)
 	}
 }

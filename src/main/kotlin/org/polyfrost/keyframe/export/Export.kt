@@ -103,7 +103,7 @@ internal fun frameNanos(frame: Long, fps: Int): Long = frame * NANOS_PER_SECOND 
 internal fun audioSamples(frame: Long, fps: Int): Int =
 	((frame + 1) * AUDIO_SAMPLE_RATE / fps - frame * AUDIO_SAMPLE_RATE / fps).toInt()
 
-internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps / 20
+internal fun preRollFrames(preRollTicks: Int, fps: Int): Int = ceil(minOf(preRollTicks, MAX_PRE_ROLL_TICKS) * fps / 20.0).toInt()
 
 private val HOME = System.getProperty("user.home").orEmpty().trimEnd('/', '\\')
 
@@ -274,7 +274,7 @@ object Export {
 			return
 		}
 
-		session.pendingTicks = session.schedule.step(nanosPerTick(), if (session.frame >= 0) session.settings.speed else 1f)
+		session.pendingTicks = session.schedule.step(nanosPerTick(), if (session.frame > 0) session.settings.speed else 1f)
 		session.now = session.origin + frameNanos((session.frame - session.firstFrame).toLong(), session.settings.renderFps)
 	}
 
@@ -309,7 +309,7 @@ object Export {
 	}
 
 	@JvmStatic
-	fun partialTick(): Float = if (Keyframe.exportEnded) 0f else session?.schedule?.partial() ?: 0f
+	fun partialTick(): Float = session?.schedule?.partial() ?: 0f
 
 	@JvmStatic
 	fun acquireSurface(): Boolean {

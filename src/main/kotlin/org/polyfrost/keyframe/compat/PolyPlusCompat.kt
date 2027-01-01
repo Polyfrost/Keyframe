@@ -8,6 +8,8 @@ import java.lang.reflect.Method
 
 private const val PAUSE_PACKAGE = "org.polyfrost.polyplus.client.gui.pausescreen"
 private const val PAUSE_SCREEN = "$PAUSE_PACKAGE.OneClientPauseScreen"
+private const val REPLAY_PROVIDERS = "org.polyfrost.polyplus.compat.replay.ReplayProviders"
+private const val IDLE_VIEW = "$PAUSE_PACKAGE.IdleView"
 private const val STEP_TICKS = 2
 private const val STEP_NANOS = 100_000_000L
 private const val MAX_STEPS = 150
@@ -59,6 +61,26 @@ object PolyPlusCompat {
 				?: Class.forName("org.polyfrost.polyplus.client.PolyPlusPauseConfig").getMethod("getPauseScreenStyle").invoke(null)
 		}
 	}
+
+	private val recordingIdleView by lazy {
+		if (!FabricLoader.getInstance().isModLoaded("polyplus")) return@lazy null
+		attempt {
+			val providers = Class.forName(REPLAY_PROVIDERS)
+			val available = providers.getMethod("getAvailable").invoke(providers.getField("INSTANCE").get(null)) as List<*>
+			val starters = available.filter { provider ->
+				provider != null && runCatching { provider.javaClass.getMethod("getId").invoke(provider) as? String }.getOrNull() == "keyframe"
+			}
+			if (starters.isEmpty()) return@attempt null
+			val constructor = Class.forName(IDLE_VIEW).getDeclaredConstructor(List::class.java).apply { isAccessible = true }
+			constructor.newInstance(starters)
+		}
+	}
+
+	/**
+	 * PolyPlus hides its recording widget while a replay is active. Keyframe replays recorded pause
+	 * screens, so hand PolyPlus the idle recording view it would have shown while recording.
+	 */
+	fun replayRecordingView(): Any? = if (!FabricLoader.getInstance().isModLoaded("polyplus")) null else recordingIdleView
 
 	private fun <T> attempt(call: () -> T): T? = try {
 		call()

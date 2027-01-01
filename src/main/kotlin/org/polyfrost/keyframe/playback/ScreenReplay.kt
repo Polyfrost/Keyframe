@@ -31,6 +31,7 @@ import net.minecraft.client.gui.screen.game.CommandBlockScreen
 import net.minecraft.client.gui.screen.menu.AchievementsScreen
 import net.minecraft.client.gui.screen.menu.StatsListener
 import net.minecraft.client.gui.screen.menu.StatsScreen
+import net.minecraft.client.gui.screen.menu.options.SoundsScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.server.command.source.CommandExecutor
 import net.minecraft.world.entity.Entity
@@ -43,6 +44,7 @@ import org.lwjgl.input.Mouse
 import org.lwjgl.opengl.GL11
 import org.polyfrost.compose.minecraft.platform.McWindow
 import org.polyfrost.compose.minecraft.screen.ComposeScreen
+import kotlin.reflect.KMutableProperty0
 *///?}
 
 //? if >=1.21.1 {
@@ -205,6 +207,7 @@ data class ScreenState(
 	val buttons: List<String> = emptyList(),
 	val sliders: List<Float> = emptyList(),
 	val tradeScroll: Int = 0,
+	val buttonIds: List<Int> = emptyList(),
 )
 
 internal fun encodeScreenState(state: ScreenState): ByteArray {
@@ -242,6 +245,8 @@ internal fun encodeScreenState(state: ScreenState): ByteArray {
 		writeInt(state.sliders.size)
 		state.sliders.forEach { writeFloat(it) }
 		writeInt(state.tradeScroll)
+		writeInt(state.buttonIds.size)
+		state.buttonIds.forEach { writeInt(it) }
 	}
 	return bytes.toByteArray()
 }
@@ -273,6 +278,7 @@ internal fun decodeScreenState(payload: ByteArray): ScreenState? = try {
 			if (available() == 0) emptyList() else readList { readText() },
 			if (available() == 0) emptyList() else readList { readFloat() },
 			if (available() == 0) 0 else readInt(),
+			if (available() == 0) emptyList() else readList { readInt() },
 		)
 	}
 } catch (_: IOException) {
@@ -492,7 +498,7 @@ abstract class ScreenReplayCore {
 		if (screen == null) PolyPlusCompat.skip(screenAge)
 	}
 
-	private fun applyState() {
+	protected fun applyState() {
 		val state = state ?: return
 		if (Keyframe.rolling) return
 		tabList = state.tabList
@@ -561,7 +567,7 @@ abstract class ScreenReplayCore {
 		return try {
 			val type = Class.forName(name, false, javaClass.classLoader)
 			if (!Screen::class.java.isAssignableFrom(type)) return null
-			construct(type, listOfNotNull(current, pauseScreen(), mc.options, player, player?.stats, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle)), ::placeholder) as Screen?
+			construct(type, listOfNotNull(current, pauseScreen(), mc.options, mc.languageManager, player, player?.stats, mc.level, mc, false, PolyPlusCompat.style(name, recordedStyle)), ::placeholder) as Screen?
 		} catch (e: ReflectiveOperationException) {
 			logger.warn("Could not rebuild screen {}", name, e)
 			null
@@ -999,8 +1005,8 @@ object ScreenReplay : ScreenReplayCore() {
 		widgets<ListWidget>(screen).zip(state.scrollAreas).forEach { (list, amount) ->
 			list.scrollAmount = amount.toFloat()
 		}
-		widgets<Button>(screen).zip(state.buttons).forEach { (button, text) -> button.message = text }
-		widgets<OptionSliderWidget>(screen).zip(state.sliders).forEach { (slider, value) -> slider.value = value }
+		recordedLabels(widgets<Button>(screen), state.buttons, state.buttonIds).forEach { (button, text) -> button.message = text }
+		sliders(screen).zip(state.sliders).forEach { (slider, value) -> slider.set(value) }
 		if (creative != null && creative.scrollPosition != state.creativeScroll) {
 			creative.scrollPosition = state.creativeScroll
 			(creative.menu as CreativeInventoryScreen.CreativePlayerMenu).scrollItems(state.creativeScroll)
@@ -1067,6 +1073,14 @@ object ScreenReplay : ScreenReplayCore() {
 
 	private inline fun <reified T> widgets(screen: Screen): List<T> = screen.`keyframe$getWidgets`().filterIsInstance<T>()
 
+	private fun sliders(screen: Screen): List<KMutableProperty0<Float>> = widgets<Button>(screen).mapNotNull {
+		when (it) {
+			is OptionSliderWidget -> it::value
+			is SoundsScreen.SoundSliderWidget -> it::sliderButtonPos
+			else -> null
+		}
+	}
+
 	val typing: Boolean
 		get() = Minecraft.getInstance().screen?.let { widgets<EditBox>(it) }.orEmpty().any { it.isFocused }
 
@@ -1097,7 +1111,8 @@ object ScreenReplay : ScreenReplayCore() {
 				selectedList = selectedList(screen),
 				mapView = mapView(screen),
 				buttons = screen?.let { widgets<Button>(it) }.orEmpty().map { it.message },
-				sliders = screen?.let { widgets<OptionSliderWidget>(it) }.orEmpty().map { it.value },
+				buttonIds = screen?.let { widgets<Button>(it) }.orEmpty().map { it.id },
+				sliders = screen?.let(::sliders).orEmpty().map { it.get() },
 			),
 		)
 	}
@@ -1151,7 +1166,10 @@ object ScreenReplay : ScreenReplayCore() {
 			val scale = window.width.toFloat() / guiWidth
 			val pointer = cursor?.let { CursorSample(it.time, it.x * scale, it.y * scale, it.guiScale) }
 			try {
-				if (screen.width != window.width || screen.height != window.height) init(screen, mc, window.width, window.height)
+				if (screen.width != window.width || screen.height != window.height) {
+					init(screen, mc, window.width, window.height)
+					applyState()
+				}
 				drawingPreview = screen
 				BlockEntityRenderDispatcher.INSTANCE.let { if (it.textRenderer == null) it.textRenderer = mc.font }
 				try {

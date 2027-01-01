@@ -29,7 +29,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Camera.class)
 abstract class Mixin_Camera_Puppet {
-	@SuppressWarnings("UnusedVariable")
 	@Shadow private boolean detached;
 	@Shadow @Final private Quaternionf rotation;
 	@Shadow @Final private Vector3f forwards;
@@ -103,9 +102,7 @@ abstract class Mixin_Camera_Puppet {
 	}
 
 	//? if >=26.1 {
-	@SuppressWarnings("UnusedVariable")
 	@Shadow private float fovModifier;
-	@SuppressWarnings("UnusedVariable")
 	@Shadow private float oldFovModifier;
 
 	@Inject(method = "<init>", at = @At("RETURN"))

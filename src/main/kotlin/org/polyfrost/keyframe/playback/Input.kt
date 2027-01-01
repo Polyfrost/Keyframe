@@ -20,7 +20,9 @@ object InputGate {
 	@JvmStatic
 	fun mouse(next: Operation<Boolean>): Boolean {
 		if (!Keyframe.blocksInput) return next.call()
-		while (next.call()) continue
+		while (next.call()) {
+			// drop every queued event
+		}
 		return false
 	}
 

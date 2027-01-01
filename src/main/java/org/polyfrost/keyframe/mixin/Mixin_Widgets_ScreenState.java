@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin({EditBox.class, ListWidget.class, Button.class})
 abstract class Mixin_Widgets_ScreenState {
-	@Inject(method = "<init>", at = @At("RETURN"))
+	// a bare name would only match the first constructor
+	@Inject(method = "<init>*", at = @At("RETURN"))
 	private void keyframe$track(CallbackInfo ci) {
 		WidgetTracker.created(this);
 	}

@@ -186,7 +186,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 abstract class Mixin_GameRenderer_Core {
 	// Owner-qualified because Stonecutter turns a bare "render" into "extractRenderState" on 26.1 to 26.3.
+	// The released 1.21.11 jar can't find an owner-qualified method without a descriptor.
+	//? if >=26.1 {
 	@Inject(method = "Lnet/minecraft/client/renderer/GameRenderer;render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render"))
+	//?} else
+	//@Inject(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
 	private void keyframe$captureRecordingThumbnail(CallbackInfo ci) {
 		PreviewTexture.captureRecording();
 	}

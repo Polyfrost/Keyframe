@@ -264,10 +264,13 @@ internal class History {
 
 internal fun formatTime(ticks: Int): String {
 	val seconds = ticks / TICKS_PER_SECOND
-	return "%d:%02d".format(seconds / 60, seconds % 60)
+	return "${seconds / 60}:${twoDigits(seconds % 60)}"
 }
 
-internal fun formatTimecode(ticks: Int): String = "%s.%02d".format(formatTime(ticks), ticks % TICKS_PER_SECOND * 100 / TICKS_PER_SECOND)
+internal fun formatTimecode(ticks: Int): String = "${formatTime(ticks)}.${twoDigits(ticks % TICKS_PER_SECOND * 100 / TICKS_PER_SECOND)}"
+
+// format would use the digits of the system language, like Arabic ones
+private fun twoDigits(value: Int): String = value.toString().padStart(2, '0')
 
 internal fun formatSpeed(speed: Float): String = if (speed < 1f) "${speed}×".removePrefix("0") else "${speed.toInt()}×"
 

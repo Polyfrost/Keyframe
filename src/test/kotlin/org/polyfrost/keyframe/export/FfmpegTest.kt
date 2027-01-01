@@ -1,13 +1,19 @@
 package org.polyfrost.keyframe.export
 
+import com.sun.net.httpserver.HttpServer
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.io.path.createDirectories
@@ -166,7 +172,7 @@ class FfmpegTest {
 		val file = root.resolve("download")
 		val progress = mutableListOf<Float>()
 
-		Ffmpeg.copyBounded(ByteArrayInputStream(ByteArray(8)), file, 8, 8, progress::add)
+		Ffmpeg.copyBounded(ByteArrayInputStream(ByteArray(8)), file, 8, 8, progress = progress::add)
 		assertEquals(1f, progress.last())
 
 		assertFailsWith<IOException> {
@@ -187,6 +193,97 @@ class FfmpegTest {
 	fun `system path that runs is returned`() {
 		val binary = writeInstall("system", passing)
 		assertEquals(binary, Ffmpeg.resolve(" $binary ", root) { error("should not download") })
+	}
+
+	@Test
+	fun `failed install falls back to the system ffmpeg`() {
+		val system = writeInstall("system", passing)
+		assertEquals(system, Ffmpeg.installOr(system) { throw IOException("HTTP 403") })
+
+		val installed = root.resolve("installed")
+		assertEquals(installed, Ffmpeg.installOr(system) { installed })
+
+		val failure = assertFailsWith<IOException> { Ffmpeg.installOr(null) { throw IOException("HTTP 403") } }
+		assertContains(assertNotNull(failure.message), "HTTP 403")
+	}
+
+	@Test
+	fun `download saves the body and reports errors`() {
+		val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+		server.createContext("/ok") {
+			it.sendResponseHeaders(200, 4)
+			it.responseBody.use { body -> body.write("data".toByteArray()) }
+		}
+		server.start()
+		val file = root.resolve("download")
+		val url = "http://127.0.0.1:${server.address.port}"
+		try {
+			Ffmpeg.download("$url/ok", file, 0) {}
+			assertEquals("data", file.readText())
+			assertContains(assertNotNull(assertFailsWith<IOException> { Ffmpeg.download("$url/missing", file, 0) {} }.message), "404")
+		} finally {
+			server.stop(0)
+		}
+		assertFailsWith<IOException> { Ffmpeg.download("$url/ok", file, 0) {} }
+	}
+
+	@Test
+	fun `download picks up after the server stops sending`() {
+		val release = CountDownLatch(1)
+		val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+		server.executor = Executors.newCachedThreadPool()
+		server.createContext("/stalls") {
+			if (it.requestHeaders.getFirst("Range") == null) {
+				it.sendResponseHeaders(200, 8)
+				it.responseBody.write("half".toByteArray())
+				it.responseBody.flush()
+				release.await()
+				it.close()
+			} else {
+				it.sendResponseHeaders(206, 4)
+				it.responseBody.use { body -> body.write("done".toByteArray()) }
+			}
+		}
+		server.start()
+		val file = root.resolve("download")
+		try {
+			Ffmpeg.download("http://127.0.0.1:${server.address.port}/stalls", file, 0, 500) {}
+			assertEquals("halfdone", file.readText())
+		} finally {
+			release.countDown()
+			server.stop(0)
+			(server.executor as ExecutorService).shutdownNow()
+		}
+	}
+
+	@Test
+	fun `download picks up where a broken connection left off`() {
+		val ranges = mutableListOf<String?>()
+		val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+		server.createContext("/resumes") {
+			val range = it.requestHeaders.getFirst("Range")
+			ranges += range
+			if (range == null) {
+				it.sendResponseHeaders(200, 8)
+				it.responseBody.write("half".toByteArray())
+				it.responseBody.flush()
+				it.close()
+			} else {
+				it.sendResponseHeaders(206, 4)
+				it.responseBody.use { body -> body.write("done".toByteArray()) }
+			}
+		}
+		server.start()
+		val file = root.resolve("download")
+		try {
+			val seen = mutableListOf<Float>()
+			Ffmpeg.download("http://127.0.0.1:${server.address.port}/resumes", file, 0) { seen += it }
+			assertEquals("halfdone", file.readText())
+			assertEquals(listOf(null, "bytes=4-"), ranges)
+			assertEquals(1f, seen.last())
+		} finally {
+			server.stop(0)
+		}
 	}
 
 	@Test

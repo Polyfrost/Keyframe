@@ -1,20 +1,20 @@
 package org.polyfrost.keyframe.export
 
+import org.polyfrost.keyframe.KeyframeMod
+import org.slf4j.LoggerFactory
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.security.DigestInputStream
 import java.security.MessageDigest
-import java.time.Duration
 import java.util.HexFormat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -89,6 +89,8 @@ object Ffmpeg {
 
 	private const val BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59"
 	private const val RIEDL = "https://ffmpeg.martin-riedl.de/download"
+	private val LOGGER = LoggerFactory.getLogger(KeyframeMod.MOD_ID)
+	private const val DOWNLOAD_ATTEMPTS = 5
 	private const val MAX_DOWNLOAD_BYTES = 512L * 1024 * 1024
 	private val HASH_DIRECTORY = Regex("[0-9a-f]{64}")
 
@@ -127,22 +129,35 @@ object Ffmpeg {
 
 	private val HARDWARE = VideoEncoder.entries.filter { it.ffmpegName.substringAfter('_') in setOf("nvenc", "amf", "qsv", "vaapi", "videotoolbox") }
 
-	private val systemWithHardware: Path? by lazy {
+	private val systemFfmpeg: Path? by lazy {
 		onPath(System.getenv("PATH").orEmpty(), if (File.separatorChar == '\\') "ffmpeg.exe" else "ffmpeg")
-			?.takeIf { ffmpeg -> runs(ffmpeg) && HARDWARE.any { succeeds(probeCommand(ffmpeg, it)) } }
+			?.takeIf(::runs)
 	}
+
+	private val systemWithHardware: Path? by lazy {
+		systemFfmpeg?.takeIf { ffmpeg -> HARDWARE.any { succeeds(probeCommand(ffmpeg, it)) } }
+	}
+
+	private var fallback: Path? = null
 
 	fun resolve(ffmpegPath: String, installRoot: Path, progress: (Float) -> Unit = {}): Path {
 		if (ffmpegPath.isNotBlank()) return system(ffmpegPath.trim())
 		systemWithHardware?.let { return it }
 
 		val pin = pinFor(System.getProperty("os.name"), System.getProperty("os.arch"))
-			?: throw IOException("No ffmpeg build is available for this platform. Set ffmpegPath to your own ffmpeg install.")
-		try {
-			return install(pin, installRoot) { download(pin.url, it, progress) }
-		} catch (e: IOException) {
-			throw IOException("Could not install ffmpeg (${e.message ?: e.javaClass.simpleName}). Set ffmpegPath to your own ffmpeg install.", e)
+			?: return systemFfmpeg ?: throw IOException("No ffmpeg build is available for this platform. Set ffmpegPath to your own ffmpeg install.")
+		return synchronized(this) {
+			fallback ?: installOr(systemFfmpeg) { install(pin, installRoot) { download(pin.url, it, progress = progress) } }
 		}
+	}
+
+	internal fun installOr(system: Path?, install: () -> Path): Path = try {
+		install()
+	} catch (e: IOException) {
+		if (system == null) throw IOException("Could not install ffmpeg (${e.message ?: e.javaClass.simpleName}). Set ffmpegPath to your own ffmpeg install.", e)
+		LOGGER.warn("Could not install ffmpeg, using {}", system, e)
+		fallback = system
+		system
 	}
 
 	private val supported = ConcurrentHashMap<Path, List<VideoEncoder>>()
@@ -378,13 +393,17 @@ object Ffmpeg {
 		return binary
 	}
 
-	internal fun copyBounded(input: InputStream, file: Path, total: Long, limit: Long, progress: (Float) -> Unit) {
-		Files.newOutputStream(file).use { output ->
+	internal fun copyBounded(input: InputStream, file: Path, total: Long, limit: Long, offset: Long = 0, progress: (Float) -> Unit) {
+		val mode = if (offset > 0) StandardOpenOption.APPEND else StandardOpenOption.TRUNCATE_EXISTING
+		Files.newOutputStream(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE, mode).use { output ->
 			val buffer = ByteArray(1 shl 16)
-			var written = 0L
+			var written = offset
 			while (true) {
 				val count = input.read(buffer)
-				if (count < 0) break
+				if (count < 0) {
+					if (written < total) throw IOException("the connection closed early")
+					break
+				}
 				written += count
 				if (written > limit) throw IOException("the download is larger than $limit bytes")
 				output.write(buffer, 0, count)
@@ -419,20 +438,36 @@ object Ffmpeg {
 		return false
 	}
 
-	private fun download(url: String, file: Path, progress: (Float) -> Unit) {
-		HttpClient.newBuilder()
-			.followRedirects(HttpClient.Redirect.NORMAL)
-			.connectTimeout(Duration.ofSeconds(30))
-			.build()
-			.use { client ->
-				val request = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).build()
-				val response = client.send(request, HttpResponse.BodyHandlers.ofInputStream())
-				response.body().use { body ->
-					if (response.statusCode() != 200) throw IOException("the download returned HTTP ${response.statusCode()}")
-					val total = response.headers().firstValueAsLong("content-length").orElse(-1)
-					copyBounded(body, file, total, MAX_DOWNLOAD_BYTES, progress)
-				}
+	internal fun download(url: String, file: Path, retryMillis: Long = 1000, stallMillis: Int = 60_000, progress: (Float) -> Unit) {
+		for (attempt in 1..DOWNLOAD_ATTEMPTS) {
+			try {
+				return fetch(url, file, stallMillis, progress)
+			} catch (e: IOException) {
+				if (attempt == DOWNLOAD_ATTEMPTS) throw e
+				LOGGER.warn("The ffmpeg download broke off, attempt {} of {}", attempt, DOWNLOAD_ATTEMPTS, e)
+				Thread.sleep(retryMillis * attempt)
 			}
+		}
+	}
+
+	/** Uses [HttpURLConnection] because its read timeout covers every read, so a download that stalls halfway ends too. */
+	private fun fetch(url: String, file: Path, stallMillis: Int, progress: (Float) -> Unit) {
+		val have = if (Files.exists(file)) Files.size(file) else 0L
+		val connection = URI.create(url).toURL().openConnection() as HttpURLConnection
+		connection.connectTimeout = 30_000
+		connection.readTimeout = stallMillis
+		if (have > 0) connection.setRequestProperty("Range", "bytes=$have-")
+		try {
+			val offset = when (val status = connection.responseCode) {
+				200 -> 0L
+				206 -> have
+				else -> throw IOException("the download returned HTTP $status")
+			}
+			val length = connection.contentLengthLong
+			copyBounded(connection.inputStream, file, if (length < 0) -1 else offset + length, MAX_DOWNLOAD_BYTES, offset, progress)
+		} finally {
+			connection.disconnect()
+		}
 	}
 
 	private fun verify(archive: Path, sha256: String) {

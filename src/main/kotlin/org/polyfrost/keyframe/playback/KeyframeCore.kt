@@ -375,6 +375,11 @@ abstract class KeyframeCore {
 	val canRewind: Boolean
 		get() = session?.let { !it.worldChanged || it.checkpoints.any { checkpoint -> checkpoint.tick < it.tick } || fileWorld(it, it.tick - 1) != null } == true
 
+	private var stepped = false
+
+	val agesEffects: Boolean
+		get() = session == null || stepped
+
 	val held: Boolean
 		get() = session?.let { it.preview && !it.playing && it.settle == 0 && it.tick >= it.rollTo && loaded } == true
 
@@ -675,6 +680,7 @@ abstract class KeyframeCore {
 	}
 
 	fun pump() {
+		stepped = false
 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
 		if (!session.channel.isOpen) {
@@ -748,9 +754,11 @@ abstract class KeyframeCore {
 
 	private fun advanceRecords(session: Session) {
 		session.tick++
+		stepped = session.tick >= session.rollTo
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)
+		if (!stepped && !Puppet.recordedPause) Puppet.ageEffects()
 		if (session.tick < session.rollTo && loaded) {
 			Minecraft.getInstance().gui.hud.tick(false)
 			Puppet.ageWhileRolling()

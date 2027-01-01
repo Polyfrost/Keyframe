@@ -348,6 +348,8 @@ abstract class PuppetCore {
 
 	internal var snapshot: Snapshot? = null
 		private set
+	val recordedPause: Boolean
+		get() = snapshot?.has(PAUSED) == true
 	private var previous: Snapshot? = null
 	internal val pendingSlots = HashMap<Int, ByteArray>()
 	internal val knownSlots = HashMap<Int, ByteArray>()
@@ -430,7 +432,7 @@ object Puppet : PuppetCore() {
 	private val sampledSlots = HashMap<Int, ItemStack>()
 
 	val paused: Boolean
-		get() = Keyframe.held || snapshot?.has(PAUSED) == true && Minecraft.getInstance().connection?.hasClientLoaded() == true
+		get() = Keyframe.held || recordedPause && Minecraft.getInstance().connection?.hasClientLoaded() == true
 
 	private var livePerspective: CameraType? = null
 	private var beforeFree: CameraType? = null
@@ -486,10 +488,12 @@ object Puppet : PuppetCore() {
 		Minecraft.getInstance().level?.entitiesForRendering()?.forEach {
 			if (it is LivingEntity && it.hurtTime > 0) it.hurtTime--
 		}
-		val player = Minecraft.getInstance().player ?: return
-		player.activeEffectsMap.values.forEach { it.tickClient() }
 		//? if >=26.3
-		player.itemActivation().tick()
+		Minecraft.getInstance().player?.itemActivation()?.tick()
+	}
+
+	fun ageEffects() {
+		Minecraft.getInstance().player?.activeEffectsMap?.values?.forEach { it.tickClient() }
 	}
 
 	fun beforeTick(player: LocalPlayer) {
@@ -954,7 +958,7 @@ object Puppet : PuppetCore() {
 
 	@JvmStatic
 	val paused: Boolean
-		get() = Keyframe.held || snapshot?.has(PAUSED) == true && Keyframe.loaded
+		get() = Keyframe.held || recordedPause && Keyframe.loaded
 
 	override fun playPortalTrigger() {
 		val mc = Minecraft.getInstance()
@@ -970,7 +974,10 @@ object Puppet : PuppetCore() {
 			if (it !== mc.player && !it.removed && it.health <= 0f && ++it.deathTime >= 20) it.remove()
 		}
 		mc.level?.unloadEntities()
-		val player = mc.player?.takeIf { it.health > 0f } ?: return
+	}
+
+	fun ageEffects() {
+		val player = Minecraft.getInstance().player?.takeIf { it.health > 0f } ?: return
 		for (effect in player.activeEffects) {
 			if (effect.duration > 0) effect.duration = effect.duration - 1
 		}

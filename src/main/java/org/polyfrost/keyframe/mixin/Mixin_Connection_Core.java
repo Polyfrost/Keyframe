@@ -2,7 +2,10 @@ package org.polyfrost.keyframe.mixin;
 
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
-//? if 1.8.9 {
+//? if >1.8.9 {
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import net.minecraft.network.chat.Component;
+//?} else {
 /*import net.minecraft.network.protocol.Packet;
 import org.polyfrost.keyframe.playback.PacketTap;
 import org.spongepowered.asm.mixin.Shadow;
@@ -44,6 +47,16 @@ abstract class Mixin_Connection_Core {
 		Recorder.INSTANCE.close((Connection) (Object) this);
 	}
 
+	//? if >1.8.9 {
+	@WrapWithCondition(
+		method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;disconnect(Lnet/minecraft/network/chat/Component;)V")
+	)
+	private boolean keyframe$keepOpenDuringReplay(Connection connection, Component reason) {
+		return !Keyframe.INSTANCE.getActive();
+	}
+
+	//?}
 	@Inject(method = "exceptionCaught", at = @At("HEAD"), cancellable = true, order = 1100)
 	private void keyframe$logDuringKeyframe(ChannelHandlerContext ctx, Throwable cause, CallbackInfo ci) {
 		if (Keyframe.INSTANCE.getActive()) {

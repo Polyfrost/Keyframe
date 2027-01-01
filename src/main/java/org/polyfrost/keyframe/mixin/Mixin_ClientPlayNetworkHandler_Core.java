@@ -2,12 +2,18 @@ package org.polyfrost.keyframe.mixin;
 
 //? if 1.8.9 {
 /*import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.scoreboard.criterion.ScoreboardCriterion;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.packet.c2s.play.CloseInventoryMenuC2SPacket;
 import net.minecraft.network.packet.s2c.play.ChatMessageS2CPacket;
@@ -72,6 +78,24 @@ abstract class Mixin_ClientPlayNetworkHandler_Core {
 	)
 	private void keyframe$onMessage(ChatMessageS2CPacket packet, CallbackInfo ci) {
 		if (packet.getType() != ACTION_BAR) Highlights.onMessage(packet.getMessage().getString());
+	}
+
+	@WrapOperation(
+		method = "handleScoreboardObjective",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/scores/Scoreboard;createObjective(Ljava/lang/String;Lnet/minecraft/scoreboard/criterion/ScoreboardCriterion;)Lnet/minecraft/world/scores/Objective;")
+	)
+	private Objective keyframe$replaceDuplicateObjective(Scoreboard scoreboard, String name, ScoreboardCriterion criterion, Operation<Objective> original) {
+		Keyframe.INSTANCE.clearExistingObjective(scoreboard, name);
+		return original.call(scoreboard, name, criterion);
+	}
+
+	@WrapOperation(
+		method = "handleTeam",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/scores/Scoreboard;addTeam(Ljava/lang/String;)Lnet/minecraft/world/scores/PlayerTeam;")
+	)
+	private PlayerTeam keyframe$replaceDuplicateTeam(Scoreboard scoreboard, String name, Operation<PlayerTeam> original) {
+		Keyframe.INSTANCE.clearExistingTeam(scoreboard, name);
+		return original.call(scoreboard, name);
 	}
 }
 *///?}

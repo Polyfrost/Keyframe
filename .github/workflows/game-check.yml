@@ -1,0 +1,38 @@
+name: Game check
+on:
+  push:
+    branches: ['support/thumbnail-sweep-stutter-check2']
+permissions:
+  contents: read
+jobs:
+  ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      SIDES: base head
+      RUNS: A1:base B1:head A2:base B2:head
+      PATCH: timing.patch
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: check
+      - uses: actions/checkout@v4
+        with:
+          ref: 1e383406285f55a6aba40a100a849da63ee4a0d7
+          path: base
+      - uses: actions/checkout@v4
+        with:
+          ref: ca159354cbf24e19292c677032be2f3021bb2fd9
+          path: head
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libopenal1 libegl1 libgles2 libegl-mesa0
+      - run: bash check/.github/game/ab.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ab
+          path: shots

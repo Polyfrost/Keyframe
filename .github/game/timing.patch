@@ -1,0 +1,36 @@
+diff --git a/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt b/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt
+index 6a09793..6fd1362 100644
+--- a/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt
++++ b/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt
+@@ -563,7 +563,11 @@ object Editor {
+ 	}
+ 
+ 	private fun show(file: Path, tick: Int) {
+-		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
++		val t0 = System.nanoTime()
++		val from = Keyframe.tick
++		val moved = Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)
++		LOGGER.info("KFT show at {} {} -> {} {} ms {} sweeping {}", System.currentTimeMillis(), from, tick, (System.nanoTime() - t0) / 1000000, if (moved) "moved" else "RESTART", detour != null)
++		if (moved) return
+ 		pendingFile = file
+ 		pendingTick = tick
+ 		if (Keyframe.active) Keyframe.stop(EditorScreen())
+diff --git a/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt b/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt
+index 596c99f..1c96d77 100644
+--- a/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt
++++ b/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt
+@@ -675,6 +675,14 @@ abstract class KeyframeCore {
+ 	}
+ 
+ 	fun pump() {
++		val t0 = System.nanoTime()
++		val from = session?.tick
++		pumpTimed()
++		val ms = (System.nanoTime() - t0) / 1000000
++		if (ms > 10) logger.info("KFT pump at {} {} ms tick {} -> {} rollTo {} frozen {}", System.currentTimeMillis(), ms, from, session?.tick, session?.rollTo, Editor.frozen)
++	}
++
++	private fun pumpTimed() {
+ 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
+ 		val session = session ?: return
+ 		if (!session.channel.isOpen) {

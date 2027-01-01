@@ -1,0 +1,175 @@
+diff --git a/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt b/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt
+index 30d0a9c..f6b34d0 100644
+--- a/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt
++++ b/src/main/kotlin/org/polyfrost/keyframe/editor/Editor.kt
+@@ -566,7 +566,13 @@ object Editor {
+ 	}
+ 
+ 	private fun show(file: Path, tick: Int) {
+-		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
++		val t0 = System.nanoTime()
++		val from = Keyframe.tick
++		org.polyfrost.keyframe.playback.Kft.drain()
++		val moved = Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)
++		LOGGER.info("KFT show at {} {} -> {} {} ms {} sweeping {}", System.currentTimeMillis(), from, tick, (System.nanoTime() - t0) / 1000000, if (moved) "moved" else "RESTART", detour != null)
++		LOGGER.info("KFT parts show {}", org.polyfrost.keyframe.playback.Kft.drain())
++		if (moved) return
+ 		pendingFile = file
+ 		pendingTick = tick
+ 		if (Keyframe.active) Keyframe.stop(EditorScreen())
+diff --git a/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt b/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt
+index 04456f3..6b0d694 100644
+--- a/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt
++++ b/src/main/kotlin/org/polyfrost/keyframe/playback/KeyframeCore.kt
+@@ -495,29 +495,29 @@ abstract class KeyframeCore {
+ 		val player = mc.player ?: return false
+ 		if (!session.preview || !loaded) return false
+ 		val frames = try {
+-			restoreWorld(session.channel, checkpoint.world.join())
++			Kft.time("restoreWorld") { restoreWorld(session.channel, checkpoint.world.join()) }
+ 		} catch (e: Exception) {
+ 			logger.warn("Could not restore checkpoint at tick {}", checkpoint.tick, e)
+ 			null
+ 		} ?: return false
+-		val readers = openReaders(session, checkpoint.tick + 1, checkpoint.tick) ?: return false
+-		swapReaders(session, readers)
++		val readers = Kft.time("openReaders") { openReaders(session, checkpoint.tick + 1, checkpoint.tick) } ?: return false
++		Kft.time("swapReaders") { swapReaders(session, readers) }
+ 		session.tick = checkpoint.tick
+ 		session.rollTo = maxOf(tick, checkpoint.tick)
+ 		session.settle = SETTLE_TICKS
+ 		session.rewound = true
+ 		session.latest = LinkedHashMap(checkpoint.latest)
+ 		session.carried = LinkedHashMap(checkpoint.carried)
+-		clearWorld(level, player)
+-		session.latest.values.forEach(::feedFrame)
+-		frames.forEach(::feedFrame)
+-		restored(checkpoint.world.join())
++		Kft.time("clearWorld") { clearWorld(level, player) }
++		Kft.time("feedLatest") { session.latest.values.forEach(::feedFrame) }
++		Kft.time("feedFrames") { frames.forEach(::feedFrame) }
++		Kft.time("restored") { restored(checkpoint.world.join()) }
+ 		checkpoint.chat?.let(::onChatHistory)
+ 		for (key in listOf("transition", "state")) checkpoint.carried[key]?.let { carry(session, it) }
+ 		checkpoint.carried.filterKeys { it.startsWith("channel:") }.values.forEach { carry(session, it) }
+ 		checkpoint.carried["snapshot"]?.let { carry(session, it) }
+ 		Puppet.restoreSlots(checkpoint.slots)
+-		session.pending = generateSequence { session.reader.next { _, recordTick -> recordTick > checkpoint.tick } }.firstOrNull { it.tick > checkpoint.tick }
++		session.pending = Kft.time("skip") { generateSequence { session.reader.next { _, recordTick -> recordTick > checkpoint.tick } }.firstOrNull { it.tick > checkpoint.tick } }
+ 		return true
+ 	}
+ 
+@@ -606,10 +606,10 @@ abstract class KeyframeCore {
+ 		val previous = session.checkpoints.lastOrNull { it.tick <= session.tick }
+ 		if (previous != null && session.tick - previous.tick < CHECKPOINT_TICKS) return
+ 		val pack = try {
+-			val reading = session.reading ?: ChunkReading(readChunks() ?: return).also { session.reading = it }
+-			if (!reading.readUntil(deadline)) return
++			val reading = session.reading ?: ChunkReading(Kft.time("beginRead") { readChunks() } ?: return).also { session.reading = it }
++			if (!Kft.time("readUntil") { reading.readUntil(deadline) }) return
+ 			session.reading = null
+-			captureWorld(session.channel, previous?.world?.join(), reading.chunks)
++			Kft.time("captureWorld") { captureWorld(session.channel, previous?.world?.join(), reading.chunks) }
+ 		} catch (e: Exception) {
+ 			logger.warn("Could not capture a checkpoint at tick {}, rewinds will replay from the session start", session.tick, e)
+ 			session.captureFailed = true
+@@ -698,6 +698,15 @@ abstract class KeyframeCore {
+ 	}
+ 
+ 	fun pump() {
++		val t0 = System.nanoTime()
++		val from = session?.tick
++		pumpTimed()
++		val ms = (System.nanoTime() - t0) / 1000000
++		if (ms > 10) logger.info("KFT pump at {} {} ms tick {} -> {} rollTo {} frozen {}", System.currentTimeMillis(), ms, from, session?.tick, session?.rollTo, Editor.frozen)
++		if (ms > 10) logger.info("KFT parts pump {}", Kft.drain()) else Kft.drain()
++	}
++
++	private fun pumpTimed() {
+ 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
+ 		val session = session ?: return
+ 		if (!session.channel.isOpen) {
+@@ -765,7 +774,7 @@ abstract class KeyframeCore {
+ 	}
+ 
+ 	private fun advance(session: Session, captureDeadline: Long = Long.MAX_VALUE) {
+-		if (session.reading == null) advanceRecords(session)
++		if (session.reading == null) Kft.time("records") { advanceRecords(session) }
+ 		if (session.preview) checkpoint(session, captureDeadline)
+ 	}
+ 
+@@ -775,7 +784,7 @@ abstract class KeyframeCore {
+ 		ConfigReplay.at(session.tick)
+ 		Voice.advance(session.tick, session.tick >= session.rollTo)
+ 		if (session.tick < session.rollTo && loaded) {
+-			Minecraft.getInstance().gui.hud.tick(false)
++			Kft.time("hudTick") { Minecraft.getInstance().gui.hud.tick(false) }
+ 			Puppet.ageWhileRolling()
+ 		}
+ 		while (true) {
+@@ -850,7 +859,7 @@ abstract class KeyframeCore {
+ 			val packet = frame(record.payload) { id -> isChat = chat?.get(id) == true; skips(id) } ?: return
+ 			replayingChat = isChat
+ 			try {
+-				session?.channel?.writeInbound(packet)
++				Kft.time("pkt" + packetId(record.payload)) { session?.channel?.writeInbound(packet) }
+ 			} finally {
+ 				replayingChat = false
+ 			}
+diff --git a/src/main/kotlin/org/polyfrost/keyframe/playback/Kft.kt b/src/main/kotlin/org/polyfrost/keyframe/playback/Kft.kt
+new file mode 100644
+index 0000000..f9b7d6c
+--- /dev/null
++++ b/src/main/kotlin/org/polyfrost/keyframe/playback/Kft.kt
+@@ -0,0 +1,21 @@
++package org.polyfrost.keyframe.playback
++
++internal object Kft {
++	val parts = java.util.concurrent.ConcurrentHashMap<String, LongArray>()
++
++	inline fun <T> time(name: String, block: () -> T): T {
++		val t = System.nanoTime()
++		try {
++			return block()
++		} finally {
++			add(name, System.nanoTime() - t)
++		}
++	}
++
++	fun add(name: String, nanos: Long) {
++		parts.compute(name) { _, v -> (v ?: LongArray(3)).also { it[0] += nanos; it[1]++; it[2] = maxOf(it[2], nanos) } }
++	}
++
++	fun drain(): String = parts.entries.sortedByDescending { it.value[0] }.filter { it.value[0] > 1_000_000 }
++		.joinToString(" ") { "${it.key}=${"%.1f".format(it.value[0] / 1e6)}/${it.value[1]}/max${"%.1f".format(it.value[2] / 1e6)}" }.also { parts.clear() }
++}
+diff --git a/src/main/kotlin/org/polyfrost/keyframe/playback/WorldCapture.kt b/src/main/kotlin/org/polyfrost/keyframe/playback/WorldCapture.kt
+index 7b9930a..c706b17 100644
+--- a/src/main/kotlin/org/polyfrost/keyframe/playback/WorldCapture.kt
++++ b/src/main/kotlin/org/polyfrost/keyframe/playback/WorldCapture.kt
+@@ -355,12 +355,12 @@ object WorldCapture {
+ 			if (saved == null) {
+ 				frames += encode(ClientboundForgetLevelChunkPacket(chunk.pos))
+ 			} else {
+-				val packet = chunkPacket(chunk, level)
++				val packet = Kft.time("restorePacket") { chunkPacket(chunk, level) }
+ 				restores += { if (saved.matches(encode(packet))) null else saved.inflate() }
+ 			}
+ 		}
+ 		for ((pos, saved) in world.chunks) if (pos !in loaded) restores += saved::inflate
+-		frames += restores.parallelStream().map<ByteArray?> { it() }.toList().filterNotNull()
++		frames += Kft.time("compareInflate") { restores.parallelStream().map<ByteArray?> { it() }.toList().filterNotNull() }.also { Kft.add("changedChunks" + it.size + "of" + restores.size, 2_000_000) }
+ 		frames += world.frames
+ 		return frames
+ 	}
+@@ -397,8 +397,8 @@ object WorldCapture {
+ 	//private fun key(chunk: LevelChunk) = chunk.pos.toLong()
+ 
+ 	private fun settleLight(level: ClientLevel) {
+-		while (true) (level.lightUpdateQueue.poll() ?: break).run()
+-		level.lightEngine.runLightUpdates()
++		Kft.time("lightQueue") { while (true) { val job = level.lightUpdateQueue.poll() ?: break; Kft.time("lightJob") { job.run() } } }
++		Kft.time("lightRun") { level.lightEngine.runLightUpdates() }
+ 	}
+ 
+ 	private fun chunkPacket(chunk: LevelChunk, level: ClientLevel) = ClientboundLevelChunkWithLightPacket(chunk, level.lightEngine, null, null)

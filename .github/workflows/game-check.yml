@@ -22,7 +22,7 @@ jobs:
           path: base
       - uses: actions/checkout@v4
         with:
-          ref: ca159354cbf24e19292c677032be2f3021bb2fd9
+          ref: 0872c0ab9e42fdd1e41c1e43ae690fec200c1f52
           path: head
       - uses: actions/setup-java@v4
         with:

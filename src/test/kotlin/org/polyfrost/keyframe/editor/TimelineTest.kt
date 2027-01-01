@@ -76,13 +76,15 @@ class TimelineTest {
 		)
 		val range = { clip: TimelineClip -> listOf(Clip(clip.start, clip.end)) }
 		val pick = { wanted: TimelineClip, others: List<TimelineClip> ->
-			projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue, range(wanted), others.flatMap(range)).first
+			projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue) { it.isOnly(first.file, range(wanted), others.flatMap(range)) }.first
 		}
 		assertEquals("Clip 4", pick(first, listOf(second)))
 		assertEquals("Clip 5", pick(first, listOf(second, TimelineClip(first.file, 600, 800))))
 		assertEquals("Clip 2", pick(second, listOf(first)))
 		assertEquals("Clip 3", pick(first, emptyList()))
 		assertEquals("Clip", projectNameFor("Clip", first.file, projects.keys.toList(), projects::getValue).first)
+		assertEquals(listOf("Clip", "Clip 3"), projects.filterValues { it.covers(listOf(listOf(Clip(100, 400)), listOf(Clip(1400, 2300)))) }.keys.toList())
+		assertEquals(false, Project(listOf(first.copy(start = 220, end = 240), second)).covers(listOf(listOf(Clip(100, 200), Clip(300, 400)), listOf(Clip(1400, 2300)))))
 	}
 
 	@Test

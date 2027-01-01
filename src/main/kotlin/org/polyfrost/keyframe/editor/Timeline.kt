@@ -97,6 +97,8 @@ data class Project(val clips: List<TimelineClip> = emptyList(), val titles: List
 			fun shows(range: Clip) = clip.start < range.end && range.start < clip.end
 			clip.file == file && (within == null || within.any(::shows)) && others.none(::shows)
 		}
+
+	internal fun covers(takes: List<List<Clip>>): Boolean = takes.all { take -> take.any { range -> clips.any { it.start < range.end && range.start < it.end } } }
 }
 
 internal fun timelineClips(info: RecordingInfo): List<TimelineClip> =
@@ -105,13 +107,13 @@ internal fun timelineClips(info: RecordingInfo): List<TimelineClip> =
 private fun sameProjectName(a: String, b: String): Boolean =
 	Normalizer.normalize(a, Normalizer.Form.NFC).equals(Normalizer.normalize(b, Normalizer.Form.NFC), ignoreCase = true)
 
-/** Picks the project to watch [file], or only its [within] ranges, in: one in [saved] that holds nothing else, with its contents, or a name no saved project uses. */
-internal fun projectNameFor(label: String, file: String, saved: List<String>, read: (String) -> Project, within: List<Clip>? = null, others: List<Clip> = emptyList()): Pair<String, Project?> {
+/** Picks the project to watch [file] in: one in [saved] that [fits], with its contents, or a name no saved project uses. */
+internal fun projectNameFor(label: String, file: String, saved: List<String>, read: (String) -> Project, fits: (Project) -> Boolean = { it.isOnly(file) }): Pair<String, Project?> {
 	val base = label.filterNot { it.isISOControl() }.map { if (it in NAME_UNSAFE) '-' else it }.joinToString("")
 		.take(MAX_PROJECT_NAME).trim().trimEnd('.').ifEmpty { DEFAULT_PROJECT }
 	return generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base $it" }.firstNotNullOf { name ->
 		val taken = saved.find { sameProjectName(it, name) } ?: return@firstNotNullOf name to null
-		read(taken).takeIf { it.isOnly(file, within, others) }?.let { taken to it }
+		read(taken).takeIf(fits)?.let { taken to it }
 	}
 }
 

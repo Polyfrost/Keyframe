@@ -257,39 +257,36 @@ object Editor {
 
 	fun open(recording: Path) {
 		open()
-		val file = recording.fileName.toString()
-		val alone = project.isOnly(file) && (projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(file))
-		if (!alone) {
-			val info = cachedScan(recording) ?: scan(recording, protocol())
-			if (!info.playable) return
-			watch(info)
-		}
-		selected = 0
-		seek(0)
+		val info = cachedScan(recording) ?: scan(recording, protocol())
+		val parts = info.splitClips().mapNotNull { part -> part.clip?.let { part.clips } }
+		openIn(info) { it.isOnly(info.fileName) && it.covers(parts) }
 	}
 
 	fun open(recording: Path, startTick: Int) {
 		if (startTick < 0) return open(recording)
 		open()
 		val parts = (cachedScan(recording) ?: scan(recording, protocol())).splitClips()
-		val info = parts.find { it.playable && it.startTick == startTick }
+		val info = parts.find { part -> part.playable && (part.startTick == startTick || part.clips.any { startTick in it.start..<it.end }) }
 		if (info == null) {
 			Notifications.error("Keyframe", "This clip is gone or can't be played on this version")
 			return
 		}
 		val within = info.clip?.let { info.clips }
 		val others = (parts - info).flatMap { it.clips }
-		val alone = project.isOnly(info.fileName, within, others) &&
-			(projectName !in projects || readProject(projectFile, dropMissing = false).isOnly(info.fileName, within, others))
-		if (!alone) watch(info, within, others)
-		selected = 0
-		seek(0)
+		val merged = info.startTick != startTick
+		openIn(info) { !merged && it.isOnly(info.fileName, within, others) }
 	}
 
-	private fun watch(info: RecordingInfo, within: List<Clip>? = null, others: List<Clip> = emptyList()) {
-		val (name, saved) = projectNameFor(label(info), info.fileName, projects, { readProject(projectFileOf(it), dropMissing = false) }, within, others)
-		showProject(name, saved ?: Project(timelineClips(info)))
-		if (saved != null) savePrefs()
+	private fun openIn(info: RecordingInfo, fits: (Project) -> Boolean) {
+		val alone = fits(project) && (projectName !in projects || fits(readProject(projectFile, dropMissing = false)))
+		if (!alone) {
+			if (!info.playable) return
+			val (name, saved) = projectNameFor(label(info), info.fileName, projects, { readProject(projectFileOf(it), dropMissing = false) }, fits)
+			showProject(name, saved ?: Project(timelineClips(info)))
+			if (saved != null) savePrefs()
+		}
+		selected = 0
+		seek(0)
 	}
 
 	private fun leaveWorld() {

@@ -159,6 +159,9 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 	@Text(title = "Clips folder", description = "Empty saves to keyframe/clips", category = "Shadow Replay")
 	var clipsFolder = ""
 
+	@Switch(title = "Save highlights automatically", description = "Saves highlight clips without asking first", category = "Shadow Replay", subcategory = "Highlights")
+	var autoSaveHighlights = false
+
 	@Keybind(title = "Save highlight", description = "Keeps the highlight clip Keyframe just offered", category = "Shadow Replay", subcategory = "Highlights")
 	var acceptHighlightKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_Y).name("Save highlight").category("Keyframe").inScreens()
 		.action(unlessTyping(ShadowReplay::acceptOffer)).register()

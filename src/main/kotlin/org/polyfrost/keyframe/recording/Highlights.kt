@@ -117,7 +117,7 @@ internal class HighlightDetector(
 }
 
 internal fun record(kind: HighlightKind, now: Int) {
-	Recorder.writeHighlight(kind.colour, kind.label)
+	if (!Recorder.writeHighlight(kind.colour, kind.label)) return
 	val wanted = when (kind) {
 		HighlightKind.COMBO -> KeyframeConfig.clipCombos
 		HighlightKind.BED -> KeyframeConfig.clipBeds

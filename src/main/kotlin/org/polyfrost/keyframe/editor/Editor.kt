@@ -293,7 +293,6 @@ object Editor {
 		previewFile = null
 		detour = null
 		frozen = false
-		Notifications.error("Keyframe", "The replay stopped because a recorded packet could not be played back")
 	}
 
 	fun close() {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A replay that fails to load now closes. Before, it kept running in the background and could move you around in the next world you joined.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

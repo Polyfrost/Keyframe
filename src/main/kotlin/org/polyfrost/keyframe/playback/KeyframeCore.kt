@@ -47,6 +47,7 @@ import org.polyfrost.keyframe.recording.ReplayReader
 import org.polyfrost.keyframe.recording.ReplayRecord
 import org.polyfrost.keyframe.recording.ServerPacks
 import org.polyfrost.keyframe.recording.readSetup
+import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Path
@@ -229,6 +230,9 @@ abstract class KeyframeCore {
 	protected open val terrainArrived: Boolean
 		get() = false
 
+	protected open val joined: Boolean
+		get() = Minecraft.getInstance().player != null
+
 	protected abstract fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection>
 
 	protected abstract fun frame(payload: ByteArray, skips: (Int) -> Boolean): Any?
@@ -296,7 +300,7 @@ abstract class KeyframeCore {
 		null
 	}
 
-	private var session: Session? = null
+	internal var session: Session? = null
 	private var tickEnded = 0L
 	private var burst = 0
 
@@ -677,12 +681,11 @@ abstract class KeyframeCore {
 	fun pump() {
 		burst = if (System.nanoTime() - tickEnded < CATCH_UP_GAP_NANOS) burst + 1 else 0
 		val session = session ?: return
-		if (!session.channel.isOpen) {
-			stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
-			if (session.preview) Editor.replayFailed()
-			return
-		}
-		LocalEvents.muted { pump(session) }
+		if (session.channel.isOpen) LocalEvents.muted { pump(session) }
+		if (session.channel.isOpen || this.session !== session) return
+		stop(Minecraft.getInstance().gui.screen() ?: TitleScreen())
+		if (session.preview) Editor.replayFailed()
+		Notifications.error("Keyframe", "The replay stopped because a recorded packet could not be played back")
 	}
 
 	private fun pump(session: Session) {
@@ -694,7 +697,7 @@ abstract class KeyframeCore {
 		if (session.tick < session.rollTo) {
 			if (session.preview && loaded && jumpAhead(session)) return
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
-			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
+			do advance(session) while (session.channel.isOpen && session.tick < session.rollTo && System.nanoTime() < deadline)
 			// Screen changes wait for the roll to end, and a scrub can start the next roll before the next pump.
 			if (session.scrubbing) ScreenReplay.flush()
 			return
@@ -746,7 +749,7 @@ abstract class KeyframeCore {
 		if (session.preview) checkpoint(session)
 	}
 
-	private fun advanceRecords(session: Session) {
+	internal fun advanceRecords(session: Session) {
 		session.tick++
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
@@ -771,6 +774,10 @@ abstract class KeyframeCore {
 						session.latest[id] = record.payload
 					}
 					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
+					if (id >= 0 && loginPlay[id] && !joined) {
+						session.channel.close()
+						return
+					}
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)

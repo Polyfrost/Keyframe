@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Crosshair mods that center on the window, like Redy Crosshair with True Center, no longer draw the crosshair off-center in the replay editor.
+- Crosshair mods that center on the window, like PolyCrosshair or Redy Crosshair with True Center, no longer draw the crosshair off-center in the replay editor.
 
 ## [1.1.0] - 2026-12-31
 

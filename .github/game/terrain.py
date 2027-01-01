@@ -5,20 +5,23 @@ from kf import *
 
 SIDE = os.environ.get('SIDE', 'new')
 SODIUM = bool(glob.glob('mods-extra/sodium*'))
+Y = 19 if OLD else -45
+WHO = '@p' if OLD else '@s'
 C = 'org.polyfrost.keyframe.KeyframeConfig.INSTANCE'
 FF = 'net.caffeinemc.mods.sodium.client.util.FlawlessFrames.ACTIVE'
 wait_up()
 wt(60)
 print(call('world_create', name='terrain'))
 wt(100)
-cmd('/gamemode spectator')
-cmd('/tp @s 0 -45 0')
+cmd('/gamemode 3' if OLD else '/gamemode spectator')
+cmd(f'/tp {WHO} 0 {Y} 0')
 time.sleep(30)
 ev(RC + '.toggle()')
 for x in range(0, 640, 8):
-    cmd(f'/tp @s {x} -45 0 -90 20')
+    cmd(f'/tp {WHO} {x} {Y} 0 -90 20')
     time.sleep(0.5)
-cmd('/tick freeze')
+if not OLD:
+    cmd('/tick freeze')
 time.sleep(4)
 ev(RC + '.toggle()')
 time.sleep(3)
@@ -35,6 +38,8 @@ def num(code):
 
 
 def built():
+    if OLD:
+        return num('mc.levelRenderer.argentum$getWorldRenderer().getRenderSectionManager().getVisibleChunkCount()')
     return num('net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer.instance().getVisibleChunkCount()') if SODIUM else -1
 
 

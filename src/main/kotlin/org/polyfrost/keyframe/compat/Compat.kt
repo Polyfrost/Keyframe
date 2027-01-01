@@ -1099,7 +1099,12 @@ object ArgentumCompat {
 	}
 
 	fun terrainComplete(renderer: LevelRenderer): Boolean? =
-		linked { runCatching { worldRenderer(renderer).isTerrainRenderComplete }.getOrNull() }
+		linked {
+			runCatching {
+				val world = worldRenderer(renderer)
+				world.isTerrainRenderComplete && world.renderSectionManager.builder.busyThreadCount == 0
+			}.getOrNull()
+		}
 
 	@JvmStatic
 	fun finishCulling(renderer: LevelRenderer) {

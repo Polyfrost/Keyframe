@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The editor preview no longer shows holes in the terrain after a jump. It keeps the last picture until the terrain is loaded.
-- With Sodium, exports and timeline pictures no longer start with terrain missing.
+- With Sodium or Argentum, exports and timeline pictures no longer start with terrain missing.
 
 ## [1.1.0] - 2026-12-31
 

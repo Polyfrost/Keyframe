@@ -1,6 +1,6 @@
 package org.polyfrost.keyframe.export
 
-/** Sodium hands out a few section builds per frame, so its build queue can be empty while sections are still missing. */
+/** Sodium and Argentum hand out a few section builds per frame, so their build queue can be empty while sections are still missing. */
 object TerrainBuilds {
 	internal var scheduled = 0
 		private set

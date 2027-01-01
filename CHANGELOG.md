@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- New recordings on 1.21.1 to 26.2 now have the hit sound while you mine a block.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

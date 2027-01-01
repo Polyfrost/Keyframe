@@ -758,7 +758,7 @@ object Export {
 
 	private class Session(val settings: ExportSettings, val totalFrames: Int, preRollTicks: Int, val ffmpeg: Path, val nv12: Nv12Converter?) {
 		private val stem = settings.outputDir.resolve("keyframe-${Util.getFilenameFormattedDateTime()}").toString()
-		val video: Path = Path.of("$stem.tmp.mkv")
+		val video: Path = Path.of("$stem.tmp.video")
 		val pcm: Path = Path.of("$stem.tmp.pcm")
 		val muxed: Path = Path.of("$stem.muxed.tmp")
 		val log: Path = Path.of("$stem.log")

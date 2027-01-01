@@ -184,7 +184,13 @@ object Ffmpeg {
 		}
 		if (blur.isNotEmpty()) addAll(listOf("-r", "${settings.fps}"))
 		addAll(encodeArgs(settings))
-		addAll(listOf("-f", "matroska", output.toString()))
+		addAll(listOf("-f", intermediate(settings.container).muxer, output.toString()))
+	}
+
+	// Matroska rounds frame times to 1 ms, which MP4 and MOV would then keep
+	private fun intermediate(container: Container): Container = when (container) {
+		Container.MP4, Container.MOV -> container
+		else -> Container.MKV
 	}
 
 	internal fun blurFilters(settings: ExportSettings): List<String> {

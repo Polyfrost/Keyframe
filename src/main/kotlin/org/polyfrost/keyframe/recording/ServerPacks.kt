@@ -51,9 +51,20 @@ object ServerPacks {
 
 	private var replayed = emptyList<Pair<UUID, Path>>()
 
+	@Volatile
+	private var active = emptyMap<UUID, Path>()
+
 	@JvmStatic
 	fun record(packs: Map<UUID, Path>) {
-		if (!Recorder.writing) return
+		active = packs
+		if (Recorder.writing) write(packs)
+	}
+
+	internal fun recordActive() {
+		if (active.isNotEmpty()) write(active)
+	}
+
+	private fun write(packs: Map<UUID, Path>) {
 		val saved = packs.mapNotNull { (id, path) ->
 			try {
 				id to save(path)

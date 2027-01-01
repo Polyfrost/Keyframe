@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Recordings of a singleplayer world that comes with its own resource pack now show that pack in replays and exports. Recordings made before this update do not contain it.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

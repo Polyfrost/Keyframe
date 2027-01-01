@@ -133,6 +133,11 @@ object Ffmpeg {
 	}
 
 	fun resolve(ffmpegPath: String, installRoot: Path, progress: (Float) -> Unit = {}): Path {
+		if (embedded) {
+			val library = System.getProperty("oneclient.ffmpeg.library")?.let { Path.of(it) }
+			if (library == null || !Files.isRegularFile(library)) throw IOException("The iOS launcher is missing its FFmpeg framework")
+			return library
+		}
 		if (ffmpegPath.isNotBlank()) return system(ffmpegPath.trim())
 		systemWithHardware?.let { return it }
 
@@ -145,10 +150,44 @@ object Ffmpeg {
 		}
 	}
 
+	// This is ONLY inside IOS Oneclient. since Ios Oneclient idntifies itself as MacOS doing os.name would be pointless -.-
+	internal val embedded: Boolean get() = !System.getProperty("oneclient.ios.nativesDir").isNullOrBlank()
+	internal val mobileEncoders = listOf(VideoEncoder.VIDEOTOOLBOX_H264, VideoEncoder.VIDEOTOOLBOX_HEVC)
+
+	//        /\       /\
+	//       /  \_____/  \
+	//      /             \
+	//     |    O     O    |
+	//     |       Y       |
+	//      \    \___/    /
+	//       '._________.'
+	//       /           \     __
+	//      /   |     |   \   /  \
+	//     |    |     |    |  \__/
+	//     |    |     |    |   ||
+	//     (____|_____|____)___/
+	// ImSound1's cat. dont touch it :)
+	internal fun launch(command: List<String>, log: Path, append: Boolean = true): Process {
+		if (!embedded) {
+			val redirect = if (append) ProcessBuilder.Redirect.appendTo(log.toFile()) else ProcessBuilder.Redirect.to(log.toFile())
+			return ProcessBuilder(command).redirectErrorStream(true).redirectOutput(redirect).start()
+		}
+		if (!append) Files.deleteIfExists(log)
+		try {
+			val runner = Class.forName("dev.oneclient.media.FfmpegProcess", true, null)
+			return runner.getConstructor(Array<String>::class.java, String::class.java)
+				.newInstance(command.toTypedArray(), log.toString()) as Process
+		} catch (e: ReflectiveOperationException) {
+			throw IOException("Cannot start iOS FFmpeg: ${e.cause?.message ?: e.message}", e)
+		} catch (e: LinkageError) {
+			throw IOException("Cannot load iOS FFmpeg: ${e.message}", e)
+		}
+	}
+
 	private val supported = ConcurrentHashMap<Path, List<VideoEncoder>>()
 
 	fun supportedEncoders(ffmpeg: Path): List<VideoEncoder> =
-		supported.computeIfAbsent(ffmpeg) { VideoEncoder.entries.filter { encoder -> succeeds(probeCommand(ffmpeg, encoder)) } }
+		if (embedded) mobileEncoders else supported.computeIfAbsent(ffmpeg) { VideoEncoder.entries.filter { encoder -> succeeds(probeCommand(ffmpeg, encoder)) } }
 
 	fun encodes(ffmpeg: Path, encoder: VideoEncoder, settings: ExportSettings): Boolean =
 		succeeds(probeCommand(ffmpeg, encoder, settings.width, settings.height, settings.fps, settings.colorFormat))
@@ -199,8 +238,12 @@ object Ffmpeg {
 
 	private fun encodeArgs(settings: ExportSettings): List<String> = buildList {
 		addAll(listOf("-c:v", settings.encoder.ffmpegName, "-g", "${keyframeGap(settings.keyframeInterval, settings.fps)}"))
-		val rate = if (settings.videoBitrate > 0) {
-			settings.encoder.bitrateArgs.replace("{b2}", "${settings.videoBitrate * 2}").replace("{b}", "${settings.videoBitrate}")
+		val bitrate = if (embedded && settings.videoBitrate <= 0) {
+			val bpp = 0.1 * Math.pow(2.0, (18 - settings.quality) / 12.0)
+			(settings.width.toDouble() * settings.height * settings.fps * bpp).toLong().coerceIn(100_000L, 200_000_000L)
+		} else settings.videoBitrate
+		val rate = if (bitrate > 0) {
+			settings.encoder.bitrateArgs.replace("{b2}", "${bitrate * 2}").replace("{b}", "$bitrate")
 		} else {
 			settings.encoder.qualityArgs.replace("{q}", "${settings.quality}").replace("{qindex}", "${settings.quality * 4}").replace("{vtq}", "${Math.clamp(100L - settings.quality * 2, 1, 100)}")
 		}

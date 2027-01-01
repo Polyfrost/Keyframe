@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- MP4 and MOV exports at frame rates like 144, 360 or 480 fps no longer report a wrong frame rate, like 960 for 480, and their frames are evenly spaced.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

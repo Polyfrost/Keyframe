@@ -86,9 +86,25 @@ time.sleep(10)
 for p in glob.glob(REC + '/*.thumbs'):
     os.remove(p)
 ev(ED + '.add(new java.util.ArrayList(' + ED + '.getLibrary()).get(0))')
-time.sleep(5)
+
+
+def wait_frozen(limit=180):
+    end = time.time() + limit
+    while time.time() < end:
+        if truth(ED + '.getFrozen()'):
+            return
+        time.sleep(0.05)
+    print('NOT FROZEN')
+
+
+for i, part in enumerate((2, 5, 3, 7, 4)):
+    wait_frozen()
+    time.sleep(3 + i * 0.7)
+    print('during sweep frozen', ev(ED + '.getFrozen()'), 'tick', ev(KF + '.tick'), 'reading', ev(KF + '.session.reading'))
+    step(f'sweep click {i}', f'{ED}.seek({total // part})', 12)
+wait_frozen()
+time.sleep(3)
 print('during sweep frozen', ev(ED + '.getFrozen()'))
-step('sweep click', f'{ED}.seek({total // 2})')
 for t in range(total // 2, total // 2 - 600, -60):
     ev(f'{ED}.seek({t})')
 step('sweep scrub', f'{ED}.seek({total // 3})')
@@ -96,4 +112,15 @@ ev(ED + '.togglePlaying()')
 time.sleep(5)
 print('CHECK play from', total // 3, 'playhead', ev(ED + '.playhead'), 'tick', ev(KF + '.tick'), 'playing', ev(ED + '.playing'))
 shot(LABEL + '-playing')
+ev(ED + '.togglePlaying()')
+wait_frozen()
+time.sleep(3)
+print('CHECK close while frozen', ev(ED + '.getFrozen()'), flush=True)
+ev(ED + '.close()')
+time.sleep(5)
+print('CHECK closed: active', ev(KF + '.active'), 'frozen', ev(ED + '.getFrozen()'))
+ev(ED + '.open()')
+time.sleep(15)
+wait_settled()
+step('reopened', f'{ED}.seek({total // 3})')
 call('game_quit')

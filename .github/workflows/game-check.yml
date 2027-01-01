@@ -1,0 +1,50 @@
+name: Game check
+on:
+  push:
+    branches: ['support/board-0101-r3-check']
+permissions:
+  contents: read
+jobs:
+  game:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {node: 1.8.9-ornithe, scenario: connect, side: old, extra: '', mods: ''}
+          - {node: 1.8.9-ornithe, scenario: connect, side: new, extra: '', mods: ''}
+          - {node: 1.8.9-ornithe, scenario: paused, side: old, extra: '', mods: ''}
+          - {node: 1.8.9-ornithe, scenario: paused, side: new, extra: '', mods: ''}
+          - {node: 1.8.9-ornithe, scenario: paused, side: old, extra: '-soundfix', mods: 'https://cdn.modrinth.com/data/h2NAXCR5/versions/HZ3MW8tG/soundfix-1.1.0%2Bmc1.8.9.jar'}
+          - {node: 1.8.9-ornithe, scenario: paused, side: new, extra: '-soundfix', mods: 'https://cdn.modrinth.com/data/h2NAXCR5/versions/HZ3MW8tG/soundfix-1.1.0%2Bmc1.8.9.jar'}
+          - {node: 1.21.1-fabric, scenario: paused, side: new, extra: '', mods: ''}
+          - {node: 26.2-fabric, scenario: paused, side: old, extra: '', mods: ''}
+          - {node: 26.2-fabric, scenario: paused, side: new, extra: '', mods: ''}
+          - {node: 26.4-fabric, scenario: paused, side: new, extra: '', mods: ''}
+          - {node: 1.21.1-fabric, scenario: mining, side: new, extra: '', mods: ''}
+          - {node: 26.2-fabric, scenario: mining, side: old, extra: '', mods: ''}
+          - {node: 26.2-fabric, scenario: mining, side: new, extra: '', mods: ''}
+          - {node: 26.2-fabric, scenario: frames, side: new, extra: '', mods: ''}
+          - {node: 1.8.9-ornithe, scenario: frames, side: new, extra: '', mods: ''}
+    name: ${{ matrix.scenario }} ${{ matrix.node }} ${{ matrix.side }}${{ matrix.extra }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 libopenal1 libegl1 libgles2 libegl-mesa0 ffmpeg
+      - if: matrix.side == 'old'
+        run: rm -rf src && git checkout 1e38340 -- src
+      - env:
+          SIDE: ${{ matrix.side }}
+        run: bash .github/game/run.sh ${{ matrix.node }} ${{ matrix.scenario }} ${{ matrix.mods }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.scenario }}-${{ matrix.node }}-${{ matrix.side }}${{ matrix.extra }}
+          path: shots

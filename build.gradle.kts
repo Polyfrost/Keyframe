@@ -17,6 +17,7 @@ polyfrost {
         onlyOn("fabric") {
             if (!isOrnithe) depends("fabric-api", ">=${polyfrost.prop("deps.fabric_api")}")
             entrypoint("voicechat", "org.polyfrost.keyframe.recording.SimpleVoiceChat")
+            entrypoint("frex_flawless_frames", "org.polyfrost.keyframe.export.FlawlessFrames::INSTANCE")
         }
     }
 }

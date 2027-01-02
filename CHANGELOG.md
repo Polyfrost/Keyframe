@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Placed and broken blocks no longer show up late in exports with Sodium or Argentum.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

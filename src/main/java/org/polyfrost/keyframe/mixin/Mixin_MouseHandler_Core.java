@@ -25,7 +25,6 @@ abstract class Mixin_MouseHandler_Core {
 		if (Keyframe.INSTANCE.getActive()) ci.cancel();
 	}
 
-	// The game drops clicks while resources reload, and a timeline drag would never see its release
 	@ModifyExpressionValue(
 		method = "onButton",
 		//? if >=26.2 {

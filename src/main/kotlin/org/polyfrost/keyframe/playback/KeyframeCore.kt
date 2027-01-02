@@ -10,6 +10,8 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.client.gui.screens.LevelLoadingScreen
 //?}
+//? if >=1.21.1 && <1.21.11
+//import net.minecraft.client.gui.screens.ReceivingLevelScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.Connection
@@ -220,6 +222,9 @@ abstract class KeyframeCore {
 	protected abstract val chatPlay: BitSet
 	internal open val latestPlay = BitSet()
 	internal open val bundlePlay = BitSet()
+
+	//? if >=1.21.1 && <1.21.11
+	//protected var levelWaitStarted = 0L
 
 	protected abstract val levelReady: Boolean
 
@@ -634,8 +639,9 @@ abstract class KeyframeCore {
 	internal fun editorScreen(): EditorScreen = Minecraft.getInstance().gui.screen() as? EditorScreen ?: EditorScreen()
 
 	fun allowsScreen(screen: Screen?): Boolean {
+		//? if >=1.21.1 && <1.21.11
+		//if (screen is ReceivingLevelScreen) levelWaitStarted = System.currentTimeMillis()
 		if (ScreenReplay.clicking) return false
-		// Opening the current editor again would rebuild its UI and end a running timeline drag
 		if (screen is EditorScreen && screen === Minecraft.getInstance().gui.screen()) return false
 		val failed = session?.channel?.isOpen == false
 		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()

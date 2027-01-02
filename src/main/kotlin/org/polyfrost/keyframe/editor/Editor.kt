@@ -446,7 +446,6 @@ object Editor {
 			val reloads = file != previewFile || tick < Keyframe.tick
 			if (reloads && Keyframe.loaded && !Keyframe.held && !Keyframe.shown) return
 		} else if (previewFile == null || file == previewFile) {
-			// This recording failed, so only another one is worth loading during the drag
 			return
 		}
 		playingIndex = index

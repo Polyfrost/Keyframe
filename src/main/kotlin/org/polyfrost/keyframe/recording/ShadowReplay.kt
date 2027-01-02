@@ -13,11 +13,13 @@ import org.polyfrost.keyframe.compat.tick
 *///?}
 import org.polyfrost.keyframe.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.export.MAX_PRE_ROLL_TICKS
+import org.polyfrost.keyframe.playback.ScreenReplay
 import org.polyfrost.keyframe.playback.packetId
 import org.polyfrost.oneconfig.api.notifications.v1.Notification
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationAction
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
+import org.polyfrost.oneconfig.api.notifications.v1.NotificationsManager
 import org.polyfrost.oneconfig.utils.v1.NetworkUtils
 import java.nio.file.Files
 import java.nio.file.Path
@@ -182,7 +184,7 @@ private const val DOUBLE_TAP_TICKS = 8
 private const val MARKER_COLOUR = 0xFFFFFF
 
 object ShadowReplay {
-	private class Offer(val label: String, val clip: Clip) {
+	private class Offer(val label: String, val clip: Clip, val recording: Path) {
 		lateinit var notification: Notification
 	}
 
@@ -221,10 +223,11 @@ object ShadowReplay {
 			Recorder.requestClip(clip.start, clip.end)
 			return
 		}
+		val recording = Recorder.file ?: return
 		val label = kind.label.lowercase()
 		val merged = offer?.let { Clip(minOf(it.clip.start, clip.start), maxOf(it.clip.end, clip.end)) } ?: clip
-		val next = Offer(label, merged)
-		offer?.notification?.dismiss()
+		val next = Offer(label, merged, recording)
+		declineOffer()
 		offer = next
 		val keys = listOf(KeyframeConfig.acceptHighlightKey to "save", KeyframeConfig.declineHighlightKey to "skip")
 			.filter { (key) -> key.isBound }
@@ -232,7 +235,7 @@ object ShadowReplay {
 		// Expired popups stay clickable in OneConfig's notification history, so the buttons must not touch a newer offer.
 		next.notification = Notifications.builder("Keyframe", if (keys.isEmpty()) "Save the $label?" else "Save the $label? ($keys)")
 			.duration(OFFER_MILLIS)
-			.action(NotificationAction("Save", primary = true) { if (offer === next) acceptOffer() })
+			.action(NotificationAction("Save", primary = true) { accept(next) })
 			.action("No") { if (offer === next) declineOffer() }
 			.action("Don't show again") {
 				if (offer === next) declineOffer()
@@ -243,16 +246,24 @@ object ShadowReplay {
 	}
 
 	fun acceptOffer() {
-		val accepted = offer ?: return
-		offer = null
-		accepted.notification.dismiss()
-		if (Recorder.requestClip(accepted.clip.start, accepted.clip.end)) {
+		accept(offer ?: return)
+	}
+
+	private fun accept(accepted: Offer) {
+		if (ScreenReplay.clicking) return
+		if (offer === accepted) offer = null
+		NotificationsManager.remove(accepted.notification)
+		if (Recorder.requestClip(accepted.clip.start, accepted.clip.end, accepted.recording)) {
 			Minecraft.getInstance().player?.sendOverlayMessage("Saving the ${accepted.label}")
+		} else {
+			Notifications.builder("Keyframe", "Can't save the ${accepted.label}, its recording has ended")
+				.type(NotificationType.WARNING)
+				.send()
 		}
 	}
 
 	fun declineOffer() {
-		offer?.notification?.dismiss()
+		offer?.let { NotificationsManager.remove(it.notification) }
 		offer = null
 	}
 

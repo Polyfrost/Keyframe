@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The export preview on 1.8.9 is no longer the wrong size when the export resolution differs from the window.
 - On 1.21.11 to 26.3, sounds that only follow the master volume no longer stop when the preview moves on to the next clip.
 - Recordings no longer save the Simple Voice Chat connection secret.
+- Clip popups like "Save the kill?" now close when the recording ends, so saving one can no longer clip the wrong moment in the next world.
+- Save on an expired clip popup in the notification list now saves the clip instead of doing nothing, or tells you if the recording has ended.
 - Turning the HUD off for an export now also hides OneConfig HUDs.
 - The hotbar, hearts and food are at the bottom of the replay editor and export previews again with OneConfig 1.13.0 and newer.
 - Opening the editor while in a world now leaves the world first.

@@ -17,6 +17,7 @@ import org.polyfrost.keyframe.recording.HighlightKind
 import org.polyfrost.keyframe.recording.Recorder
 import org.polyfrost.keyframe.recording.ShadowReplay
 import org.polyfrost.oneconfig.api.config.v1.Config
+import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.annotations.Dropdown
 import org.polyfrost.oneconfig.api.config.v1.annotations.Keybind
 import org.polyfrost.oneconfig.api.config.v1.annotations.MasterToggle
@@ -205,7 +206,23 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 			"extraArgs", "ffmpegPath",
 			"freeCameraCollision",
 		).forEach { hideIf(it) { true } }
+		listOf(
+			"saveKey", "save15Key", "save30Key", "clipLength", "clipNotifications", "autoSaveHighlights", "acceptHighlightKey", "declineHighlightKey",
+			"afterHighlight", "clipCombos", "clipKills", "clipBeds",
+		).forEach { addDependency(it, "shadowReplay") }
+		highlightOptions.forEach {
+			addDependency(it, "Clip combos, kills or bed breaks") {
+				if (clipCombos || clipKills || clipBeds) Property.Display.SHOWN else Property.Display.DISABLED
+			}
+		}
+		listOf("acceptHighlightKey", "declineHighlightKey").forEach {
+			addDependency(it, "Save highlights automatically") {
+				if (autoSaveHighlights) Property.Display.DISABLED else Property.Display.SHOWN
+			}
+		}
 	}
+
+	private val highlightOptions get() = listOf("autoSaveHighlights", "acceptHighlightKey", "declineHighlightKey", "afterHighlight")
 
 	@OptIn(ExperimentalOneConfigUiApi::class)
 	private fun setOption(name: String, set: () -> Unit) {
@@ -222,6 +239,7 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 			HighlightKind.BED -> setOption("clipBeds") { clipBeds = false }
 			HighlightKind.KILL, HighlightKind.FINAL_KILL -> setOption("clipKills") { clipKills = false }
 		}
+		highlightOptions.forEach { getProperty(it).revaluateDisplay() }
 		save()
 	}
 

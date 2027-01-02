@@ -16,6 +16,7 @@ import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.hud.v1.HudViewport
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 private const val BLACK = 0xFF000000.toInt()
 
@@ -28,8 +29,12 @@ object PreviewFrame {
 
 	private var windowGuiWidth = 0
 	private var windowGuiHeight = 0
+	private var windowWidth = 0
+	private var windowHeight = 0
 	private var fitGuiWidth = 0
 	private var fitGuiHeight = 0
+	private var fitWindowWidth = 0
+	private var fitWindowHeight = 0
 	private var unfitActive = false
 
 	fun draw(graphics: GuiGraphicsExtractor) {
@@ -49,7 +54,7 @@ object PreviewFrame {
 	}
 
 	@JvmOverloads
-	fun fitGui(graphics: GuiGraphicsExtractor, screenScale: Int? = null, extract: Runnable) {
+	fun fitGui(graphics: GuiGraphicsExtractor, screenScale: Int? = null, fitWindow: Boolean = false, extract: Runnable) {
 		if (!Keyframe.previewing || Editor.away || PreviewTexture.bounds == null) {
 			HudManager.viewport = null
 			return extract.run()
@@ -68,6 +73,12 @@ object PreviewFrame {
 		fitScale = area.scale
 		windowGuiWidth = guiWidth
 		windowGuiHeight = guiHeight
+		windowWidth = window.width
+		windowHeight = window.height
+		if (fitWindow) {
+			window.width = ((PreviewTexture.crop.u1 - PreviewTexture.crop.u0) * windowWidth / area.scale).roundToInt()
+			window.height = (windowHeight / area.scale).roundToInt()
+		}
 		try {
 			extract.run()
 		} finally {
@@ -75,9 +86,16 @@ object PreviewFrame {
 			unfitActive = false
 			window.guiScaledWidth = guiWidth
 			window.guiScaledHeight = guiHeight
+			window.width = windowWidth
+			window.height = windowHeight
 			graphics.pose().popMatrix()
 		}
 	}
+
+	fun fitHud(graphics: GuiGraphicsExtractor, extract: Runnable) = fitGui(graphics, null, true, extract)
+
+	@JvmStatic
+	fun scissorHeight(height: Int): Int = if (fitScale == 0f) height else windowHeight
 
 	fun unfit() {
 		if (fitScale == 0f || unfitActive) return
@@ -85,8 +103,12 @@ object PreviewFrame {
 		val window = Minecraft.getInstance().window
 		fitGuiWidth = window.guiScaledWidth
 		fitGuiHeight = window.guiScaledHeight
+		fitWindowWidth = window.width
+		fitWindowHeight = window.height
 		window.guiScaledWidth = windowGuiWidth
 		window.guiScaledHeight = windowGuiHeight
+		window.width = windowWidth
+		window.height = windowHeight
 	}
 
 	fun refit() {
@@ -95,6 +117,8 @@ object PreviewFrame {
 		val window = Minecraft.getInstance().window
 		window.guiScaledWidth = fitGuiWidth
 		window.guiScaledHeight = fitGuiHeight
+		window.width = fitWindowWidth
+		window.height = fitWindowHeight
 	}
 
 	private fun exportGuiHeight(guiScale: Int): Int {

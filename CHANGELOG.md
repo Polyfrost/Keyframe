@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Crosshair mods that center on the window, like PolyCrosshair or Redy Crosshair with True Center, no longer draw the crosshair off-center in the replay editor.
+- With a smaller Debug GUI Scale on 26.3 and newer, the F3 screen now fits the preview in the replay editor.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

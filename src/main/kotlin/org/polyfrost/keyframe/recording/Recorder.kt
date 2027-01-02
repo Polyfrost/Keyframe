@@ -291,7 +291,8 @@ object Recorder {
 
 	private fun sort(session: ClosedSession) {
 		try {
-			session.sort(clipFile(session.path), trimmed == session.path to session.clips, Keyframe.clipBoot)
+			val target = clipFile(session.path)
+			session.sort(target, trimmed == target to session.clips, Keyframe.clipBoot)
 		} catch (e: IOException) {
 			LOGGER.warn("Could not sort {} into clips and recordings", session.path, e)
 		}
@@ -450,7 +451,7 @@ object Recorder {
 			Files.createDirectories(target.parent)
 			if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(target), StandardCopyOption.REPLACE_EXISTING)
 			trimClips(path, target, protocol, clips, tick, Keyframe.clipBoot)
-			trimmed = path to clips
+			trimmed = target to clips
 			ShadowReplay.announceSaved()
 		} catch (e: IOException) {
 			LOGGER.warn("Could not save clip from {}", path, e)
@@ -502,13 +503,6 @@ object Recorder {
 		recording = false
 		paused = false
 		writeHeldClips()
-		val session = ClosedSession(path!!, protocol, savedClips, lastClipTick, hasRecording).takeUnless { hasRecording && lastClipTick < 0 }
-		try {
-			session?.remember()
-			if (hasRecording && session != null) marker(ReplayFile.MARKER_CLIPS_MOVED)
-		} catch (e: IOException) {
-			LOGGER.warn("Could not note that {} has unsaved clips", path, e)
-		}
 		ExternalAudio.stop()
 		this.writer = null
 		this.connection = null
@@ -519,7 +513,12 @@ object Recorder {
 		pendingWorld?.complete(null)
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
-		session ?: return
+		val session = ClosedSession(path!!, protocol, savedClips, lastClipTick, hasRecording, currentTick).takeUnless { hasRecording && lastClipTick < 0 } ?: return
+		try {
+			session.remember()
+		} catch (e: IOException) {
+			LOGGER.warn("Could not note that {} has unsaved clips", path, e)
+		}
 		val saving = saver.submit { sort(session) }
 		if (wait) saving.get()
 	}

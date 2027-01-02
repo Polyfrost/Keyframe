@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.recording
 
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.BitSet
@@ -13,6 +14,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class ClosedSessionTest {
 	private val header = ReplayHeader(47, "1.8.9", UUID(1, 2), "Alex", false)
@@ -32,18 +34,22 @@ class ClosedSessionTest {
 			for (tick in 0..400) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(1))
 			writer.write(ReplayFile.CLIP, 400, encodeClip(Clip(100, 200)))
 		}
-		return ClosedSession(source, header.protocol, listOf(Clip(100, 200)), 400, hasRecording)
+		return ClosedSession(source, header.protocol, listOf(Clip(100, 200)), 400, hasRecording, 400)
 	}
 
 	private fun files(path: Path) = path.listDirectoryEntries().map { it.name }.sorted()
 
 	@Test
-	fun recordingStaysUntouchedWhenItsClipsAreSorted() {
+	fun recordingOnlyHidesItsClipsOnceTheyAreSorted() {
 		val session = session(hasRecording = true)
 		val before = Files.readAllBytes(source)
 		session.remember()
+		assertEquals(listOf(Clip(100, 200)), scanRecording(source, header.protocol).clips)
 		session.sort(target, clipsSaved = false, boot)
-		assertContentEquals(before, Files.readAllBytes(source))
+		assertContentEquals(before, Files.readAllBytes(source).copyOf(before.size))
+		val sorted = scanRecording(source, header.protocol)
+		assertEquals(emptyList(), sorted.clips)
+		assertEquals(false, sorted.damaged)
 		assertEquals(listOf(Clip(100, 200)), scanRecording(target, header.protocol).clips)
 		assertEquals(listOf("clips", "session.pbrm"), files(dir))
 	}
@@ -70,6 +76,16 @@ class ClosedSessionTest {
 		unsortedSessions(dir, header.protocol).single().sort(target, clipsSaved = false, boot)
 		assertContentEquals(clip, Files.readAllBytes(target))
 		assertEquals(listOf("clips"), files(dir))
+	}
+
+	@Test
+	fun clipsStayInTheRecordingWhenTheyCannotBeSaved() {
+		val session = session(hasRecording = true)
+		session.remember()
+		Files.write(target.parent, byteArrayOf(1))
+		assertFailsWith<IOException> { session.sort(target, clipsSaved = false, boot) }
+		assertEquals(listOf(Clip(100, 200)), scanRecording(source, header.protocol).clips)
+		assertEquals(source, unsortedSessions(dir, header.protocol).single().path)
 	}
 
 	@Test

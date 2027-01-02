@@ -254,22 +254,35 @@ class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VAL
 
 	private fun flushChunk() {
 		if (raw.size() == 0) return
-		val compressed = ByteArrayOutputStream()
-		DeflaterOutputStream(compressed).use(raw::writeTo)
-		val crc = CRC32().apply { update(compressed.toByteArray()) }.value.toInt()
-		val chunk = ByteBuffer.allocate(CHUNK_HEADER_LEN + compressed.size())
-			.putInt(compressed.size())
-			.putInt(crc)
-			.putInt(firstTick)
-			.putInt(raw.size())
-			.put(compressed.toByteArray())
-		output.write(chunk.array())
+		output.write(encodeChunk(firstTick, raw))
 		raw.reset()
 	}
 
 	private companion object {
 		val END = ReplayRecord(-1, 0, ByteArray(0))
 	}
+}
+
+private fun encodeChunk(tick: Int, raw: ByteArrayOutputStream): ByteArray {
+	val compressed = ByteArrayOutputStream()
+	DeflaterOutputStream(compressed).use(raw::writeTo)
+	val crc = CRC32().apply { update(compressed.toByteArray()) }.value.toInt()
+	return ByteBuffer.allocate(CHUNK_HEADER_LEN + compressed.size())
+		.putInt(compressed.size())
+		.putInt(crc)
+		.putInt(tick)
+		.putInt(raw.size())
+		.put(compressed.toByteArray())
+		.array()
+}
+
+internal fun appendMarker(path: Path, tick: Int, kind: Byte) {
+	val raw = ByteArrayOutputStream()
+	raw.write(ReplayFile.MARKER)
+	raw.writeVarInt(0)
+	raw.writeVarInt(1)
+	raw.write(kind.toInt())
+	Files.write(path, encodeChunk(tick, raw), StandardOpenOption.APPEND)
 }
 
 internal class EntryTracker {

@@ -130,6 +130,9 @@ object Keyframe : KeyframeCore() {
 			),
 		)
 	}
+	override val titlePlay by lazy {
+		playIds(setOf(GamePacketTypes.CLIENTBOUND_SET_TITLE_TEXT, GamePacketTypes.CLIENTBOUND_SET_SUBTITLE_TEXT, GamePacketTypes.CLIENTBOUND_SET_ACTION_BAR_TEXT))
+	}
 	override val positionPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_PLAYER_POSITION)) }
 	override val worldChangePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_RESPAWN, GamePacketTypes.CLIENTBOUND_START_CONFIGURATION)) }
 	override val noisyPlay by lazy {

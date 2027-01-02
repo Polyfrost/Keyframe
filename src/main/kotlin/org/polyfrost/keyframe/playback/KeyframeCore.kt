@@ -275,11 +275,13 @@ abstract class KeyframeCore {
 
 	internal open val scoreboardPlay = BitSet()
 
+	internal open val titlePlay = BitSet()
+
 	internal open val positionPlay = BitSet()
 
 	internal open fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld>? = null
 
-	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, BitSet().apply { or(spawnPlay); or(scoreboardPlay) }, positionPlay, ::expandWorld) }
+	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, BitSet().apply { or(spawnPlay); or(scoreboardPlay); or(titlePlay) }, positionPlay, ::expandWorld) }
 
 	private fun expandWorld(payload: ByteArray, tick: Int): List<ReplayRecord>? = try {
 		val record = WorldRecord.decode(payload)

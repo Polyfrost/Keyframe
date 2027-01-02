@@ -47,6 +47,7 @@ import org.polyfrost.keyframe.camera.ViewCapture
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
+import org.polyfrost.keyframe.Channels
 import org.polyfrost.keyframe.KeyframeMod
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.open
@@ -414,9 +415,11 @@ abstract class PuppetCore {
 
 	fun applyCamera(deltaTracker: DeltaTracker) {
 		if (Keyframe.rolling) return
+		val time = Keyframe.tick + deltaTracker.getGameTimeDeltaPartialTick(true).toDouble()
+		Channels.frameTime = time
 		val camera = camera ?: return
 		val player = Minecraft.getInstance().player ?: return
-		val sample = camera.at(Keyframe.tick + deltaTracker.getGameTimeDeltaPartialTick(true).toDouble()) ?: return
+		val sample = camera.at(time) ?: return
 		applySample(player, sample)
 	}
 

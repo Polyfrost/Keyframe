@@ -94,6 +94,7 @@ object Recorder {
 	private var windowSize: Pair<Int, Int>? = null
 	private val screenStates = ChangedPayload()
 	private var lastWorldTick = 0
+	private var framePartial = Float.NaN
 	@Volatile
 	private var lastWorld: CapturedWorld? = null
 	private var lastTransition: ByteArray? = null
@@ -279,6 +280,7 @@ object Recorder {
 		if (writer == null) return
 		LocalEvents.pollLoops()
 		currentTick++
+		framePartial = Float.NaN
 		if (recording && !paused) recordedTicks++
 		if (pendingClips.isNotEmpty()) writeDueClips()
 		if (connection != null && pendingWorld == null && currentTick - lastWorldTick >= WORLD_TICKS) {
@@ -304,12 +306,20 @@ object Recorder {
 		Channels.sample { writer.write(ReplayFile.CHANNEL, currentTick, it) }
 	}
 
+	/** Writes a channel on the current frame instead of at the end of the tick. Client thread only. */
+	fun writeChannel(id: String) {
+		val writer = writer ?: return
+		// the clock stands still while the game is paused, so a frame time would not match any frame of an export
+		Channels.sample(id, framePartial.takeUnless { it.isNaN() || Minecraft.getInstance().isPaused }) { writer.write(ReplayFile.CHANNEL, currentTick, it) }
+	}
+
 	fun writeEvent(payload: ByteArray) {
 		writer?.write(ReplayFile.EVENT, currentTick, payload)
 	}
 
 	fun writeCamera(deltaTracker: DeltaTracker) {
 		val writer = writer ?: return
+		framePartial = deltaTracker.getGameTimeDeltaPartialTick(true)
 		Puppet.sampleCamera(deltaTracker)?.let { writer.write(ReplayFile.CAMERA, currentTick, it) }
 	}
 

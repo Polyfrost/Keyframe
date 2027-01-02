@@ -179,7 +179,11 @@ object Keyframe : KeyframeCore() {
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = WorldCapture.restore(channel, world as SavedWorld)
 
-	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as SavedWorld)
+	override fun restored(world: CapturedWorld) {
+		world as SavedWorld
+		if (world.titleTime > 0) Minecraft.getInstance().gui.hud.overlayMessageTime = 0 else clearTitles()
+		WorldCapture.restored(world)
+	}
 
 	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.captureLive(previous as SavedWorld?)
 
@@ -490,7 +494,10 @@ object Keyframe : KeyframeCore() {
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }
 
-	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as LegacyWorld)
+	override fun restored(world: CapturedWorld) {
+		Minecraft.getInstance().gui.overlayMessageCooldown = 0
+		WorldCapture.restored(world as LegacyWorld)
+	}
 
 	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
 

@@ -643,7 +643,7 @@ abstract class KeyframeCore {
 		val session = session ?: return
 		this.session = null
 		FreeCamera.reset()
-		if (Export.active) Export.cancel()
+		if (Export.starting || Export.active) Export.cancel()
 		LocalEvents.clearLoops()
 		session.reader.close()
 		Puppet.end()

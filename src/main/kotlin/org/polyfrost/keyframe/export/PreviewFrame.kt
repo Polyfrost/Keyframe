@@ -16,6 +16,7 @@ import org.polyfrost.keyframe.playback.Keyframe
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.hud.v1.HudViewport
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 private const val BLACK = 0xFF000000.toInt()
 
@@ -75,12 +76,8 @@ object PreviewFrame {
 		windowWidth = window.width
 		windowHeight = window.height
 		if (fitWindow) {
-			//? if >=1.21.11 {
-			val scale = window.guiScale
-			//?} else
-			//val scale = window.guiScale.toInt()
-			window.width = area.width * scale
-			window.height = area.height * scale
+			window.width = ((PreviewTexture.crop.u1 - PreviewTexture.crop.u0) * windowWidth / area.scale).roundToInt()
+			window.height = (windowHeight / area.scale).roundToInt()
 		}
 		try {
 			extract.run()

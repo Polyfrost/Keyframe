@@ -165,6 +165,7 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 #accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scrollX D
 #accessible field net/minecraft/client/gui/screen/menu/AchievementsScreen scrollY D
 #accessible field net/minecraft/client/gui/screen/menu/StatsScreen selectedStatsList Lnet/minecraft/client/gui/widget/ListWidget;
+#accessible field net/minecraft/client/multiplayer/ClientPacketListener started Z
 #accessible field net/minecraft/client/Minecraft cameraEntity Lnet/minecraft/world/entity/Entity;
 #accessible field net/minecraft/world/entity/player/Player itemInUse Lnet/minecraft/world/item/ItemStack;
 #accessible field net/minecraft/world/entity/player/Player itemUseTimer I
@@ -191,6 +192,7 @@ accessible field net/minecraft/client/gui/components/ChatComponent chatScrollbar
 
 #? if >=1.21.1 && <1.21.11 {
 #accessible method net/minecraft/world/effect/MobEffectInstance tickDownDuration ()I
+#accessible field net/minecraft/client/multiplayer/ClientPacketListener levelLoadStatusManager Lnet/minecraft/client/multiplayer/LevelLoadStatusManager;
 #?}
 
 #? if >=1.21.11 && <26.3 {

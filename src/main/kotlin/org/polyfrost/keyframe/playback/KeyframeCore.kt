@@ -10,6 +10,8 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.client.gui.screens.LevelLoadingScreen
 //?}
+//? if >=1.21.1 && <1.21.11
+//import net.minecraft.client.gui.screens.ReceivingLevelScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.Connection
@@ -221,10 +223,10 @@ abstract class KeyframeCore {
 	internal open val latestPlay = BitSet()
 	internal open val bundlePlay = BitSet()
 
-	protected open val hidesLoadingScreen = false
+	//? if >=1.21.1 && <1.21.11
+	//protected var levelWaitStarted = 0L
 
-	protected open val levelReady: Boolean
-		get() = true
+	protected abstract val levelReady: Boolean
 
 	protected open val terrainArrived: Boolean
 		get() = false
@@ -634,12 +636,17 @@ abstract class KeyframeCore {
 		}
 	}
 
+	internal fun editorScreen(): EditorScreen = Minecraft.getInstance().gui.screen() as? EditorScreen ?: EditorScreen()
+
 	fun allowsScreen(screen: Screen?): Boolean {
+		//? if >=1.21.1 && <1.21.11
+		//if (screen is ReceivingLevelScreen) levelWaitStarted = System.currentTimeMillis()
 		if (ScreenReplay.clicking) return false
+		if (screen is EditorScreen && screen === Minecraft.getInstance().gui.screen()) return false
 		val failed = session?.channel?.isOpen == false
 		if (screen is ComposeScreen && screen !is EditorScreen && !failed) Editor.stepAside()
 		if (!previewing || Editor.away || screen is EditorScreen) return true
-		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
+		if (screen is LevelLoadingScreen) return false
 		if (!failed) ScreenReplay.adopt(screen)
 		if (Minecraft.getInstance().gui.screen() !is EditorScreen) Minecraft.getInstance().gui.setScreen(EditorScreen())
 		return false
@@ -804,7 +811,7 @@ abstract class KeyframeCore {
 		Puppet.clearSnapshot()
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
-		leaveReplay(EditorScreen())
+		leaveReplay(editorScreen())
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection

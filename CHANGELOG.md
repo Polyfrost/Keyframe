@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Dragging the timeline now continues into clips from other recordings. Before, the preview froze until you let go.
 - Zooming now shows in replays and exports on 1.8.9. Recordings made before this update do not contain the zoom.
 - Playing back a recording where you searched in Key Binds no longer crashes the game when Controlling is installed.
 - A server's resource pack no longer stays on after you close a replay of that server.

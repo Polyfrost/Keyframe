@@ -151,7 +151,7 @@ object FreeCamera {
 		if (steering) CursorLock.motion(::look)
 		this.time = time
 		val pose = fly?.let(::move) ?: cameraPose(keys, ease, time, view)
-		current = pose.takeIf { Keyframe.active }
+		current = pose.takeIf { Keyframe.active && (Keyframe.loaded || !Keyframe.previewing) }
 		return current
 	}
 

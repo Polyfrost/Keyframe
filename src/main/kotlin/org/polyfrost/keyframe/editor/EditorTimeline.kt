@@ -519,12 +519,16 @@ private suspend fun AwaitPointerEventScope.pan() {
 
 private suspend fun AwaitPointerEventScope.scrub(x: Float, layout: () -> Layout) {
 	var last = x
-	Editor.scrub(layout().timeAt(last))
-	while (true) {
-		val change = awaitPointerEvent().changes.first()
-		last = change.position.x
-		if (change.changedToUp()) break
+	try {
 		Editor.scrub(layout().timeAt(last))
+		while (true) {
+			val change = awaitPointerEvent().changes.first()
+			last = change.position.x
+			if (change.changedToUp()) break
+			Editor.scrub(layout().timeAt(last))
+		}
+	} finally {
+		Editor.endScrub()
 	}
 	Editor.seek(layout().timeAt(last))
 }

@@ -15,7 +15,7 @@ import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.Connection
 import org.polyfrost.compose.minecraft.screen.ComposeScreen
 import org.polyfrost.keyframe.Channels
-import org.polyfrost.keyframe.decodeChannel
+import org.polyfrost.keyframe.ChannelState
 import org.polyfrost.keyframe.KeyframeMod
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.Component
@@ -199,13 +199,13 @@ internal class Checkpoint(
 	val carried: Map<String, ReplayRecord>,
 	val slots: Map<Int, ByteArray>,
 	val chat: ByteArray?,
+	val channels: ChannelState,
 )
 
 private fun carryKey(record: ReplayRecord): String? = when (record.type) {
 	ReplayFile.SNAPSHOT -> "snapshot"
 	ReplayFile.SCREEN_TRANSITION -> "transition"
 	ReplayFile.SCREEN_STATE -> "state"
-	ReplayFile.CHANNEL -> decodeChannel(record.payload)?.let { "channel:${it.first}" }
 	else -> null
 }
 
@@ -498,7 +498,7 @@ abstract class KeyframeCore {
 		restored(checkpoint.world.join())
 		checkpoint.chat?.let(::onChatHistory)
 		for (key in listOf("transition", "state")) checkpoint.carried[key]?.let { carry(session, it) }
-		checkpoint.carried.filterKeys { it.startsWith("channel:") }.values.forEach { carry(session, it) }
+		Channels.restore(checkpoint.channels)
 		checkpoint.carried["snapshot"]?.let { carry(session, it) }
 		Puppet.restoreSlots(checkpoint.slots)
 		session.pending = generateSequence { session.reader.next { _, recordTick -> recordTick > checkpoint.tick } }.firstOrNull { it.tick > checkpoint.tick }
@@ -594,7 +594,7 @@ abstract class KeyframeCore {
 		} ?: return
 		val checkpoint = Checkpoint(session.tick, CompletableFuture.supplyAsync(pack).whenComplete { _, e ->
 			e?.let { logger.warn("Could not pack a checkpoint at tick {}", session.tick, it) }
-		}, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory())
+		}, LinkedHashMap(session.latest), HashMap(session.carried), HashMap(Puppet.knownSlots), sampleChatHistory(), Channels.save())
 		val index = session.checkpoints.indexOfFirst { it.tick > session.tick }
 		if (index < 0) session.checkpoints += checkpoint else session.checkpoints.add(index, checkpoint)
 		if (session.checkpoints.size > MAX_CHECKPOINTS) session.checkpoints.removeAll(session.checkpoints.filterIndexed { i, _ -> i % 2 == 1 }.toSet())
@@ -747,7 +747,6 @@ abstract class KeyframeCore {
 	}
 
 	private fun advanceRecords(session: Session) {
-		Channels.settle()
 		session.tick++
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
@@ -774,7 +773,6 @@ abstract class KeyframeCore {
 					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)
-				ReplayFile.CAMERA -> Channels.onFrame(record)
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)
 				ReplayFile.CHAT_LINE -> onChatLine(record.payload)
 				ReplayFile.SESSION_BREAK -> crossBreak(session)

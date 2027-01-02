@@ -3,6 +3,7 @@ package org.polyfrost.keyframe.recording
 import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.KeyframeConfig
 import org.polyfrost.keyframe.decodeChannel
+import org.polyfrost.keyframe.encodeChannel
 import org.polyfrost.keyframe.compat.sendOverlayMessage
 //? if <1.21.1 {
 /*import org.polyfrost.keyframe.compat.execute
@@ -102,6 +103,13 @@ private fun clipWindows(from: Path, protocol: Int, clips: List<Clip>, boot: Clip
 	}
 }
 
+/** A frame time from an earlier tick would put the value after newer changes at the start of the clip. */
+private fun withoutFrameTime(record: ReplayRecord): ReplayRecord {
+	if (record.type != ReplayFile.CHANNEL) return record
+	val (id, value) = decodeChannel(record.payload) ?: return record
+	return ReplayRecord(record.type, record.tick, encodeChannel(id, value))
+}
+
 internal fun trimClips(from: Path, to: Path, protocol: Int, clips: List<Clip>, lastTick: Int, boot: ClipBoot) {
 	val windows = clipWindows(from, protocol, clips, boot)
 	val temp = to.resolveSibling("${to.fileName}.tmp")
@@ -134,7 +142,7 @@ internal fun trimClips(from: Path, to: Path, protocol: Int, clips: List<Clip>, l
 					writeAt(record.tick, respawn)
 					position?.let { writeAt(record.tick, listOf(it)) }
 				}
-				writeAt(record.tick, latest.values)
+				writeAt(record.tick, latest.values.map(::withoutFrameTime))
 				window.world?.let { writeAt(record.tick, it) }
 			}
 			if (entries.isEntry(record) || record.type == ReplayFile.SESSION_BREAK) {

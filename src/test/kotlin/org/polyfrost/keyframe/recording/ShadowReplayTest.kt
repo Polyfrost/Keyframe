@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.recording
 
+import org.polyfrost.keyframe.encodeChannel
 import java.util.BitSet
 import java.util.UUID
 import kotlin.io.path.ExperimentalPathApi
@@ -35,7 +36,9 @@ class ShadowReplayTest {
 			writer.write(ReplayFile.SNAPSHOT, 50, byteArrayOf(50))
 			writer.write(ReplayFile.PLAY_FRAME, 500, play(7))
 			writer.write(ReplayFile.SNAPSHOT, 900, byteArrayOf(90))
+			writer.write(ReplayFile.CHANNEL, 999, encodeChannel("keys", "down", 0.75f))
 			writer.write(ReplayFile.WORLD, 1000, byteArrayOf(99))
+			writer.write(ReplayFile.CHANNEL, 1000, encodeChannel("keys", "up", 0.25f))
 			writer.write(ReplayFile.PLAY_FRAME, 1100, play(8))
 			writer.write(ReplayFile.PLAY_FRAME, 1280, play(9))
 			writer.write(ReplayFile.PLAY_FRAME, 1300, play(4))
@@ -63,8 +66,10 @@ class ShadowReplayTest {
 				Triple(ReplayFile.PLAY_FRAME, 1000, listOf<Byte>(5)),
 				Triple(ReplayFile.PLAY_FRAME, 1000, listOf<Byte>(11)),
 				Triple(ReplayFile.SNAPSHOT, 1000, listOf<Byte>(90)),
+				Triple(ReplayFile.CHANNEL, 1000, encodeChannel("keys", "down").toList()),
 				Triple(ReplayFile.PLAY_FRAME, 1000, listOf<Byte>(10, 99)),
 				Triple(ReplayFile.WORLD, 1000, listOf<Byte>(99)),
+				Triple(ReplayFile.CHANNEL, 1000, encodeChannel("keys", "up", 0.25f).toList()),
 				Triple(ReplayFile.PLAY_FRAME, 1100, listOf<Byte>(8)),
 				Triple(ReplayFile.PLAY_FRAME, 1280, listOf<Byte>(9)),
 				Triple(ReplayFile.CLIP, 1400, listOf<Byte>(0, 0, 4, -30, 0, 0, 4, -10)),

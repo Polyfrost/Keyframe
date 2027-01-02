@@ -1,6 +1,5 @@
 package org.polyfrost.keyframe
 
-import org.polyfrost.keyframe.playback.encodeCamera
 import org.polyfrost.keyframe.recording.ReplayFile
 import org.polyfrost.keyframe.recording.ReplayRecord
 import kotlin.test.Test
@@ -38,27 +37,51 @@ class ChannelsTest {
 		}
 	}
 
+	private fun replay(tick: Int, value: String?, partial: Float? = null, id: String = "keys") =
+		Channels.onRecord(ReplayRecord(ReplayFile.CHANNEL, tick, encodeChannel(id, value, partial)))
+
+	private fun shownAt(time: Double): String? {
+		Channels.frameTime = time
+		return Channels.replayed("keys")
+	}
+
 	@Test
-	fun changeWithinATickWaitsForTheFrameItWasMadeOn() {
-		fun channel(tick: Int, value: String) = Channels.onRecord(ReplayRecord(ReplayFile.CHANNEL, tick, encodeChannel("keys", value)))
-		fun frame(tick: Int, partial: Float) = Channels.onFrame(ReplayRecord(ReplayFile.CAMERA, tick, encodeCamera(partial, 0f, 0f)))
+	fun showsTheLastChangeUpToEachFrame() {
 		Channels.clearReplayed()
 		try {
-			frame(7, 0f)
-			channel(7, "up")
-			assertEquals("up", Channels.replayed("keys"), "first value must not wait")
-			frame(7, 0.25f)
-			channel(7, "down")
-			frame(7, 0.5f)
-			channel(7, "up again")
-			Channels.showUntil(7.0)
-			assertEquals("up", Channels.replayed("keys"))
-			Channels.showUntil(7.25)
-			assertEquals("down", Channels.replayed("keys"))
-			Channels.settle()
-			assertEquals("up again", Channels.replayed("keys"))
-			channel(8, "next tick")
-			assertEquals("next tick", Channels.replayed("keys"))
+			replay(7, "up")
+			assertEquals("up", Channels.replayed("keys"), "a value sampled per tick must not wait")
+			replay(7, "down", 0.25f)
+			replay(7, null, 0.5f)
+			replay(7, "down again", 0.75f)
+			assertEquals("up", shownAt(7.0))
+			assertEquals("down", shownAt(7.25))
+			assertNull(shownAt(7.5))
+			assertEquals("down", shownAt(7.25), "a slowed export can step back within a tick")
+			replay(7, "sampled by a world snapshot")
+			assertEquals("down", shownAt(7.25))
+			assertEquals("sampled by a world snapshot", shownAt(7.75))
+			replay(8, "1", id = "clock")
+			assertEquals("sampled by a world snapshot", shownAt(8.0), "another channel must not drop it")
+			replay(9, "sampled")
+			assertEquals("sampled", shownAt(9.0), "changes of an earlier tick must not come after")
+		} finally {
+			Channels.clearReplayed()
+		}
+	}
+
+	@Test
+	fun restoresChangesThatWereStillWaiting() {
+		Channels.clearReplayed()
+		try {
+			replay(7, "up")
+			replay(7, "down", 0.75f)
+			val saved = Channels.save()
+			replay(8, "later")
+			assertEquals("later", shownAt(8.0))
+			Channels.restore(saved)
+			assertEquals("up", shownAt(7.5))
+			assertEquals("down", shownAt(7.75))
 		} finally {
 			Channels.clearReplayed()
 		}

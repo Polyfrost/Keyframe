@@ -415,10 +415,11 @@ abstract class PuppetCore {
 
 	fun applyCamera(deltaTracker: DeltaTracker) {
 		if (Keyframe.rolling) return
-		Channels.showUntil(Keyframe.time(deltaTracker.getGameTimeDeltaPartialTick(true)))
+		val time = Keyframe.tick + deltaTracker.getGameTimeDeltaPartialTick(true).toDouble()
+		Channels.frameTime = time
 		val camera = camera ?: return
 		val player = Minecraft.getInstance().player ?: return
-		val sample = camera.at(Keyframe.tick + deltaTracker.getGameTimeDeltaPartialTick(true).toDouble()) ?: return
+		val sample = camera.at(time) ?: return
 		applySample(player, sample)
 	}
 

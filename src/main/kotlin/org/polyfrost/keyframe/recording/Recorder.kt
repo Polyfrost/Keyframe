@@ -304,6 +304,11 @@ object Recorder {
 		Channels.sample { writer.write(ReplayFile.CHANNEL, currentTick, it) }
 	}
 
+	fun writeChannel(id: String) {
+		val writer = writer ?: return
+		Channels.sample(id) { writer.write(ReplayFile.CHANNEL, currentTick, it) }
+	}
+
 	fun writeEvent(payload: ByteArray) {
 		writer?.write(ReplayFile.EVENT, currentTick, payload)
 	}

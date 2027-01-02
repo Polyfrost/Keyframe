@@ -747,6 +747,7 @@ abstract class KeyframeCore {
 	}
 
 	private fun advanceRecords(session: Session) {
+		Channels.settle()
 		session.tick++
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
@@ -773,6 +774,7 @@ abstract class KeyframeCore {
 					feed(record, chatPlay) { skipsPlay(session, it) || skipsFrame(record.payload, it) }
 				}
 				ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY -> carry(session, record)
+				ReplayFile.CAMERA -> Channels.onFrame(record)
 				ReplayFile.EVENT -> LocalEvents.replay(record, session.tick >= session.rollTo)
 				ReplayFile.CHAT_LINE -> onChatLine(record.payload)
 				ReplayFile.SESSION_BREAK -> crossBreak(session)

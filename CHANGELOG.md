@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Key presses in the EvergreenHUD Keystrokes HUD no longer show up to a tick late in replays and exports. This needs the next EvergreenHUD update and a new recording.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

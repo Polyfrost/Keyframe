@@ -207,8 +207,8 @@ object KeyframeConfig : Config("keyframe-standalone.json", "assets/keyframe/icon
 			"freeCameraCollision",
 		).forEach { hideIf(it) { true } }
 		listOf(
-			"saveKey", "save15Key", "save30Key", "clipLength", "clipNotifications", "autoSaveHighlights", "acceptHighlightKey", "declineHighlightKey",
-			"afterHighlight", "clipCombos", "clipKills", "clipBeds",
+			"pauseKey", "saveKey", "save15Key", "save30Key", "clipLength", "clipNotifications", "autoSaveHighlights", "acceptHighlightKey",
+			"declineHighlightKey", "afterHighlight", "clipCombos", "clipKills", "clipBeds",
 		).forEach { addDependency(it, "shadowReplay") }
 		highlightOptions.forEach {
 			addDependency(it, "Clip combos, kills or bed breaks") {

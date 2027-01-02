@@ -136,7 +136,7 @@ object WorldCapture {
 		val entries = players.mapNotNull { uuid ->
 			val info = connection.getPlayerInfo(uuid) ?: return@mapNotNull null
 			//? if >=1.21.11 {
-			ClientboundPlayerInfoUpdatePacket.Entry(uuid, info.profile, info in listed, info.latency, info.gameMode, info.tabListDisplayName, info.showHat(), info.tabListOrder, null)
+			ClientboundPlayerInfoUpdatePacket.Entry(uuid, info.profile, info in listed, info.latency, info.gameMode, info.tabListDisplayName?.let(::restoreSprites), info.showHat(), info.tabListOrder, null)
 			//?} else
 			//ClientboundPlayerInfoUpdatePacket.Entry(uuid, info.profile, info in listed, info.latency, info.gameMode, info.tabListDisplayName, null)
 		}

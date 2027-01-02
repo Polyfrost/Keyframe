@@ -26,6 +26,9 @@ import net.minecraft.client.renderer.LevelRenderer
 import net.minecraft.client.resource.manager.ResourceManager
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.network.Connection
+import org.embeddedt.embeddium.impl.gl.device.RenderDevice
+import org.embeddedt.embeddium.impl.render.chunk.RenderSectionManager
+import org.polyfrost.keyframe.export.Export
 *///?}
 import net.minecraft.resources.Identifier
 //? if >1.8.9 {
@@ -1099,11 +1102,31 @@ object ArgentumCompat {
 	}
 
 	fun terrainComplete(renderer: LevelRenderer): Boolean? =
-		linked { runCatching { worldRenderer(renderer).isTerrainRenderComplete }.getOrNull() }
+		linked {
+			runCatching {
+				val world = worldRenderer(renderer)
+				world.isTerrainRenderComplete && world.renderSectionManager?.needsUpdate() != true
+			}.getOrNull()
+		}
 
 	@JvmStatic
 	fun finishCulling(renderer: LevelRenderer) {
-		linked { worldRenderer(renderer).renderSectionManager?.finishAllGraphUpdates() }
+		linked {
+			val sections = worldRenderer(renderer).renderSectionManager ?: return
+			sections.finishAllGraphUpdates()
+			if (Export.active) finishRebuilds(sections)
+		}
+	}
+
+	/** Argentum builds chunks before it looks for changed ones, so without this a replayed block change shows a frame late. */
+	private fun finishRebuilds(sections: RenderSectionManager) {
+		RenderDevice.enterManagedCode()
+		try {
+			sections.updateChunks(true)
+			sections.uploadChunks()
+		} finally {
+			RenderDevice.exitManagedCode()
+		}
 	}
 
 	fun forceUnbatchedFont(force: Boolean) {

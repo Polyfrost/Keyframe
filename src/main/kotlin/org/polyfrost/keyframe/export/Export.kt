@@ -424,6 +424,7 @@ object Export {
 		session.preview.draw(session.pixels, settings.width, settings.height, false, session.nv12 != null, listOfNotNull(settings.part) + "Preparing")
 		session.previewDirty = session.preview.view != null
 		this.session = session
+		FlawlessFrames.request(true)
 	}
 
 	private fun refreshStatus(session: Session) {
@@ -683,6 +684,7 @@ object Export {
 
 	private fun restore(session: Session) {
 		this.session = null
+		FlawlessFrames.request(false)
 		val ahead = maxOf(session.now - realNanos(), 0L)
 		setTimeSource(TimeSource.NanoTimeSource { realNanos() + ahead })
 		//? if >=1.21.11

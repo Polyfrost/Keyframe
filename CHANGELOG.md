@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Exports on 1.8.9 with some shader packs no longer show only sky instead of the world when the export is the same size as the game window.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

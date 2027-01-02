@@ -788,7 +788,9 @@ internal fun GameRenderer.mainRenderTarget(): RenderTarget = Minecraft.getInstan
 
 internal fun resizeRenderTargets(width: Int, height: Int) {
 	val mc = Minecraft.getInstance()
-	mc.mainRenderTarget.resize(width, height)
+	val target = mc.mainRenderTarget
+	if (target.viewWidth == width && target.viewHeight == height) return
+	target.resize(width, height)
 	mc.gameRenderer.onResolutionChanged(width, height)
 }
 

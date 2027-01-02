@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Previews and exports no longer start with an old title or action bar message from earlier in the recording.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

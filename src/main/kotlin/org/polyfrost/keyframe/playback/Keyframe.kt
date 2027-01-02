@@ -130,6 +130,9 @@ object Keyframe : KeyframeCore() {
 			),
 		)
 	}
+	override val titlePlay by lazy {
+		playIds(setOf(GamePacketTypes.CLIENTBOUND_SET_TITLE_TEXT, GamePacketTypes.CLIENTBOUND_SET_SUBTITLE_TEXT, GamePacketTypes.CLIENTBOUND_SET_ACTION_BAR_TEXT))
+	}
 	override val positionPlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_PLAYER_POSITION)) }
 	override val worldChangePlay by lazy { playIds(setOf(GamePacketTypes.CLIENTBOUND_RESPAWN, GamePacketTypes.CLIENTBOUND_START_CONFIGURATION)) }
 	override val noisyPlay by lazy {
@@ -176,7 +179,11 @@ object Keyframe : KeyframeCore() {
 
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? = WorldCapture.restore(channel, world as SavedWorld)
 
-	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as SavedWorld)
+	override fun restored(world: CapturedWorld) {
+		world as SavedWorld
+		if (world.titleTime > 0) Minecraft.getInstance().gui.hud.overlayMessageTime = 0 else clearTitles()
+		WorldCapture.restored(world)
+	}
 
 	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.captureLive(previous as SavedWorld?)
 
@@ -242,6 +249,16 @@ object Keyframe : KeyframeCore() {
 		player.activeEffectsMap.clear()
 		level.getBlockStatePredictionHandler().serverVerifiedStates.clear()
 		Minecraft.getInstance().gui.hud.onDisconnected()
+		clearTitles()
+	}
+
+	override fun clearTitles() {
+		val hud = Minecraft.getInstance().gui.hud
+		//? if >=1.21.11
+		hud.clearTitles()
+		//? if <1.21.11
+		/*hud.clear()*/
+		hud.overlayMessageTime = 0
 	}
 
 	override fun scaleTicks(session: KeyframeCore.Session, rate: Float) {
@@ -477,7 +494,10 @@ object Keyframe : KeyframeCore() {
 	override fun restoreWorld(channel: EmbeddedChannel, world: CapturedWorld): List<ByteArray>? =
 		WorldCapture.restore(world as LegacyWorld)?.also { keepChunks = true }
 
-	override fun restored(world: CapturedWorld) = WorldCapture.restored(world as LegacyWorld)
+	override fun restored(world: CapturedWorld) {
+		Minecraft.getInstance().gui.overlayMessageCooldown = 0
+		WorldCapture.restored(world as LegacyWorld)
+	}
 
 	override fun captureLive(previous: CapturedWorld?): (() -> CapturedWorld)? = WorldCapture.capture(previous as LegacyWorld?)
 
@@ -488,11 +508,6 @@ object Keyframe : KeyframeCore() {
 	override fun decodeWorld(bytes: ByteArray): CapturedWorld = WorldCapture.decode(bytes)
 
 	override fun seedWorld(world: CapturedWorld) = WorldCapture.seed(world as LegacyWorld)
-
-	override fun seeded(world: CapturedWorld) {
-		WorldCapture.applyHud(world as LegacyWorld)
-		restored(world)
-	}
 
 	override fun observeRecorded(payload: ByteArray, id: Int) {
 		if (spawnPlay[id]) WorldCapture.onSpawn(payload)
@@ -541,6 +556,13 @@ object Keyframe : KeyframeCore() {
 		val gui = Minecraft.getInstance().gui
 		gui.resetPlayerTabOverlay()
 		gui.chat.clearMessages()
+		clearTitles()
+	}
+
+	override fun clearTitles() {
+		val gui = Minecraft.getInstance().gui
+		gui.setTitles(null, null, -1, -1, -1)
+		gui.overlayMessageCooldown = 0
 	}
 
 	var tickScale = 1f

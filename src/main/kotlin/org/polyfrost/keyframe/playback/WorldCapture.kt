@@ -475,7 +475,6 @@ object WorldCapture {
 		}
 		for ((pos, saved) in world.chunks) if (pos !in loaded) frames += loadable(saved.inflate())
 		frames += world.frames
-		applyHud(legacy)
 		return frames
 	}
 
@@ -484,7 +483,7 @@ object WorldCapture {
 			LegacyWorld(SavedWorld(world.players, emptyMap(), emptyList()), bossHealth, bossTimer, bossName, bossSky, titles)
 	}
 
-	internal fun applyHud(legacy: LegacyWorld) {
+	private fun applyHud(legacy: LegacyWorld) {
 		BossBar.health = legacy.bossHealth
 		BossBar.timer = legacy.bossTimer
 		BossBar.name = legacy.bossName
@@ -501,6 +500,7 @@ object WorldCapture {
 	}
 
 	internal fun restored(legacy: LegacyWorld) {
+		applyHud(legacy)
 		val mc = Minecraft.getInstance()
 		val handler = mc.connection ?: return
 		val npcs = mc.level?.players?.filterIsInstance<AbstractClientPlayer>()?.filter { it.gameProfile.id !in legacy.world.players }.orEmpty()

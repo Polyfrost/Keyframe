@@ -235,6 +235,8 @@ abstract class KeyframeCore {
 
 	internal abstract fun clearWorld(level: ClientLevel, player: LocalPlayer)
 
+	protected abstract fun clearTitles()
+
 	internal abstract fun scaleTicks(session: Session, rate: Float)
 
 	protected open fun started() {}
@@ -273,13 +275,13 @@ abstract class KeyframeCore {
 
 	internal open val scoreboardPlay = BitSet()
 
+	internal open val titlePlay = BitSet()
+
 	internal open val positionPlay = BitSet()
 
 	internal open fun seedWorld(world: CapturedWorld): Pair<List<ByteArray>, CapturedWorld>? = null
 
-	internal open fun seeded(world: CapturedWorld) = restored(world)
-
-	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, BitSet().apply { or(spawnPlay); or(scoreboardPlay) }, positionPlay, ::expandWorld) }
+	internal val clipBoot by lazy { ClipBoot(loginPlay, worldChangePlay, chunkPlay, BitSet().apply { or(spawnPlay); or(scoreboardPlay); or(titlePlay) }, positionPlay, ::expandWorld) }
 
 	private fun expandWorld(payload: ByteArray, tick: Int): List<ReplayRecord>? = try {
 		val record = WorldRecord.decode(payload)
@@ -418,6 +420,7 @@ abstract class KeyframeCore {
 		val session = Session(file, reader, channel, connection, clip, export, preview, entries, worlds)
 		session.origin = entryBefore(entries, session.rollTo)
 		this.session = session
+		clearTitles()
 		FreeCamera.reset()
 		export?.let { FreeCamera.load(it.camera, it.cameraEase) }
 		Puppet.begin(sideReader(session))
@@ -751,7 +754,7 @@ abstract class KeyframeCore {
 		ticked(session.tick)
 		ConfigReplay.at(session.tick)
 		Voice.advance(session.tick, session.tick >= session.rollTo)
-		if (session.tick < session.rollTo && loaded) {
+		if (session.tick < session.rollTo && Minecraft.getInstance().level != null) {
 			Minecraft.getInstance().gui.hud.tick(false)
 			Puppet.ageWhileRolling()
 		}
@@ -783,7 +786,7 @@ abstract class KeyframeCore {
 
 	private fun seedState(record: ReplayRecord) {
 		try {
-			decodeWorld(record.payload)?.let(::seeded)
+			decodeWorld(record.payload)?.let(::restored)
 		} catch (e: Exception) {
 			logger.warn("Could not apply the clip's world state at tick {}", record.tick, e)
 		}
@@ -798,6 +801,7 @@ abstract class KeyframeCore {
 		ScreenReplay.adopt(null)
 		session.connection.disconnect(Component.literal("Keyframe session ended"))
 		leaveReplay(EditorScreen())
+		clearTitles()
 		val (channel, connection) = openChannel(session.reader.header)
 		session.channel = channel
 		session.connection = connection

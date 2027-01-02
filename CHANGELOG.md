@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On 1.21.11 and newer, item and player icons in tab list names no longer stop the world from being saved in a recording when another mod has changed the names.
+- On 1.21.11 and newer, older chat messages with those icons keep their colors and icons in replays.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

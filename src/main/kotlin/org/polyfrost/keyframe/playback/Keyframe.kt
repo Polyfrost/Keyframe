@@ -340,7 +340,10 @@ object Keyframe : KeyframeCore() {
 			.createSerializationContext(JsonOps.INSTANCE)
 
 	private fun encodeChat(ops: DynamicOps<JsonElement>, content: Component): String =
-		ComponentSerialization.CODEC.encodeStart(ops, content).result()
+		//? if >=1.21.11 {
+		ComponentSerialization.CODEC.encodeStart(ops, restoreSprites(content)).result()
+		//?} else
+		//ComponentSerialization.CODEC.encodeStart(ops, content).result()
 			.orElseGet { ComponentSerialization.CODEC.encodeStart(ops, Component.literal(content.string)).getOrThrow() }
 			.toString()
 

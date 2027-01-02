@@ -152,7 +152,7 @@ abstract class Mixin_Minecraft_Core {
 
 	@Inject(method = "shutdown", at = @At("HEAD"))
 	private void keyframe$finish(CallbackInfo ci) {
-		Recorder.INSTANCE.finish();
+		Recorder.INSTANCE.finish(false);
 		Thumbnails.INSTANCE.stop();
 		Export.INSTANCE.cancel();
 	}

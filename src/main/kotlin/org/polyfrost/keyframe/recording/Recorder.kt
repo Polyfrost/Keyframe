@@ -75,6 +75,10 @@ object Recorder {
 
 	private val saver = Executors.newSingleThreadExecutor { Thread(it, "Keyframe Clip Saver").apply { isDaemon = true } }
 
+	private var trimmed: Pair<Path, List<Clip>>? = null
+
+	private var resumed = false
+
 	@Volatile
 	private var writer: ReplayWriter? = null
 
@@ -275,7 +279,34 @@ object Recorder {
 		}
 	}
 
+	private fun sortUnfinished() {
+		val sessions = try {
+			unsortedSessions(directory, SharedConstants.getCurrentVersion().protocolVersion())
+		} catch (e: IOException) {
+			LOGGER.warn("Could not look for recordings with unsaved clips", e)
+			return
+		}
+		sessions.forEach(::sort)
+	}
+
+	private fun sort(session: ClosedSession) {
+		try {
+			val target = clipFile(session.path)
+			session.sort(target, trimmed == target to session.clips, Keyframe.clipBoot)
+		} catch (e: IOException) {
+			LOGGER.warn("Could not sort {} into clips and recordings", session.path, e)
+		}
+	}
+
+	internal fun awaitSaves() {
+		saver.submit {}.get()
+	}
+
 	fun tick() {
+		if (!resumed) {
+			resumed = true
+			saver.execute(::sortUnfinished)
+		}
 		if (writer == null) return
 		LocalEvents.pollLoops()
 		currentTick++
@@ -420,6 +451,7 @@ object Recorder {
 			Files.createDirectories(target.parent)
 			if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(target), StandardCopyOption.REPLACE_EXISTING)
 			trimClips(path, target, protocol, clips, tick, Keyframe.clipBoot)
+			trimmed = target to clips
 			ShadowReplay.announceSaved()
 		} catch (e: IOException) {
 			LOGGER.warn("Could not save clip from {}", path, e)
@@ -481,41 +513,13 @@ object Recorder {
 		pendingWorld?.complete(null)
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
-		val path = path!!
-		val lastClipTick = lastClipTick
-		val clips = savedClips
-		val hasRecording = hasRecording
-		val protocol = protocol
-		val saving = saver.submit {
-			try {
-				split(path, clips, lastClipTick, hasRecording, protocol)
-			} catch (e: IOException) {
-				LOGGER.warn("Could not sort {} into clips and recordings", path, e)
-			}
+		val session = ClosedSession(path!!, protocol, savedClips, lastClipTick, hasRecording, currentTick).takeUnless { hasRecording && lastClipTick < 0 } ?: return
+		try {
+			session.remember()
+		} catch (e: IOException) {
+			LOGGER.warn("Could not note that {} has unsaved clips", path, e)
 		}
+		val saving = saver.submit { sort(session) }
 		if (wait) saving.get()
-	}
-
-	private fun split(path: Path, savedClips: List<Clip>, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
-		val clips = clipFile(path)
-		when {
-			lastClipTick < 0 && !hasRecording -> {
-				Files.deleteIfExists(path)
-				Files.deleteIfExists(thumbnailFile(path))
-			}
-			lastClipTick < 0 -> {}
-			!hasRecording -> {
-				Files.createDirectories(clipsDirectory)
-				trimClips(path, clips, protocol, savedClips, lastClipTick, Keyframe.clipBoot)
-				Files.delete(path)
-				if (Files.exists(thumbnailFile(path))) Files.move(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
-			}
-			else -> {
-				Files.createDirectories(clipsDirectory)
-				if (Files.exists(thumbnailFile(path))) Files.copy(thumbnailFile(path), thumbnailFile(clips), StandardCopyOption.REPLACE_EXISTING)
-				trimClips(path, clips, protocol, savedClips, lastClipTick, Keyframe.clipBoot)
-				copyRecords(path, path, protocol) { it.type != ReplayFile.CLIP }
-			}
-		}
 	}
 }

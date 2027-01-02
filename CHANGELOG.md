@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Closing the game after a long recording no longer freezes the window. Clips that are still being saved are finished the next time you start the game.
+- Opening the editor right after leaving a server no longer lists a recording that then can't be loaded.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

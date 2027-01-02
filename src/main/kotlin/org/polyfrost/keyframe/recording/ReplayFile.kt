@@ -55,6 +55,9 @@ object ReplayFile {
 	const val MARKER_RESUME: Byte = 3
 	const val MARKER_CANCEL: Byte = 4
 
+	/** The [CLIP] records before this one were saved to a file of their own and are not part of this recording. */
+	const val MARKER_CLIPS_MOVED: Byte = 5
+
 	const val EXTENSION = "pbrm"
 }
 
@@ -251,22 +254,35 @@ class ReplayWriter(path: Path, header: ReplayHeader, capacity: Int = Int.MAX_VAL
 
 	private fun flushChunk() {
 		if (raw.size() == 0) return
-		val compressed = ByteArrayOutputStream()
-		DeflaterOutputStream(compressed).use(raw::writeTo)
-		val crc = CRC32().apply { update(compressed.toByteArray()) }.value.toInt()
-		val chunk = ByteBuffer.allocate(CHUNK_HEADER_LEN + compressed.size())
-			.putInt(compressed.size())
-			.putInt(crc)
-			.putInt(firstTick)
-			.putInt(raw.size())
-			.put(compressed.toByteArray())
-		output.write(chunk.array())
+		output.write(encodeChunk(firstTick, raw))
 		raw.reset()
 	}
 
 	private companion object {
 		val END = ReplayRecord(-1, 0, ByteArray(0))
 	}
+}
+
+private fun encodeChunk(tick: Int, raw: ByteArrayOutputStream): ByteArray {
+	val compressed = ByteArrayOutputStream()
+	DeflaterOutputStream(compressed).use(raw::writeTo)
+	val crc = CRC32().apply { update(compressed.toByteArray()) }.value.toInt()
+	return ByteBuffer.allocate(CHUNK_HEADER_LEN + compressed.size())
+		.putInt(compressed.size())
+		.putInt(crc)
+		.putInt(tick)
+		.putInt(raw.size())
+		.put(compressed.toByteArray())
+		.array()
+}
+
+internal fun appendMarker(path: Path, tick: Int, kind: Byte) {
+	val raw = ByteArrayOutputStream()
+	raw.write(ReplayFile.MARKER)
+	raw.writeVarInt(0)
+	raw.writeVarInt(1)
+	raw.write(kind.toInt())
+	Files.write(path, encodeChunk(tick, raw), StandardOpenOption.APPEND)
 }
 
 internal class EntryTracker {
@@ -385,6 +401,7 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 	fun lastClip(): Clip? {
 		var start = -1
 		var clip: Clip? = null
+		var take: Clip? = null
 		var last = 0
 		while (true) {
 			val record = next() ?: break
@@ -394,8 +411,10 @@ class ReplayReader(path: Path, protocol: Int) : Closeable {
 			when (record.payload[0]) {
 				ReplayFile.MARKER_START, ReplayFile.MARKER_RESUME -> start = record.tick
 				ReplayFile.MARKER_CANCEL -> start = -1
+				ReplayFile.MARKER_CLIPS_MOVED -> clip = take
 				else -> if (start >= 0) {
-					clip = Clip(start, record.tick)
+					take = Clip(start, record.tick)
+					clip = take
 					start = -1
 				}
 			}

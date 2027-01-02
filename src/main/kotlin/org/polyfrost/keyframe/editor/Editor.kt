@@ -1011,7 +1011,7 @@ object Editor {
 		copyRecords(path, path, protocol()) {
 			isUnlisted(it, file.firstTick) || when (it.type) {
 				ReplayFile.CLIP -> decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
-				ReplayFile.MARKER -> maxOf(it.tick, file.firstTick) !in span
+				ReplayFile.MARKER -> it.payload[0] == ReplayFile.MARKER_CLIPS_MOVED || maxOf(it.tick, file.firstTick) !in span
 				else -> true
 			}
 		}
@@ -1168,6 +1168,7 @@ object Editor {
 		val mc = Minecraft.getInstance()
 		val protocol = protocol()
 		thread(name = "Keyframe Library", isDaemon = true) {
+			Recorder.awaitSaves()
 			val found = try {
 				listOf(recordings, Recorder.clipsDirectory).flatMap { dir ->
 					Files.createDirectories(dir)

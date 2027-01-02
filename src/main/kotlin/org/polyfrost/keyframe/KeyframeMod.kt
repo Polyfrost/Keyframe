@@ -43,7 +43,7 @@ object KeyframeMod : ClientModInitializer {
 		//? if >=1.21.1 {
 		Highlights.register()
 		ClientLifecycleEvents.CLIENT_STOPPING.register {
-			Recorder.finish()
+			Recorder.finish(wait = false)
 			Thumbnails.stop()
 		}
 		ClientTickEvents.END_CLIENT_TICK.register {

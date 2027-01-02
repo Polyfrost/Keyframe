@@ -121,6 +121,10 @@ object Export {
 	var busy = false
 		private set
 
+	/** Set by [start] until [begin] runs. [cancel] clears it early, which makes [begin] drop that start. */
+	var starting = false
+		private set
+
 	@Volatile
 	private var child: Process? = null
 
@@ -151,6 +155,7 @@ object Export {
 			return
 		}
 		busy = true
+		starting = true
 
 		val mc = Minecraft.getInstance()
 		screenWidth = mc.window.width
@@ -180,6 +185,7 @@ object Export {
 	fun cancel() {
 		val session = session
 		if (session == null) {
+			starting = false
 			child?.destroyForcibly()
 			return
 		}
@@ -377,6 +383,13 @@ object Export {
 	private fun heapNeeded(settings: ExportSettings): Long = settings.width.toLong() * settings.height * 4 * 2 + HEAP_HEADROOM
 
 	private fun begin(session: Session) {
+		if (!starting) {
+			discard(session)
+			done("Export cancelled")
+			return
+		}
+		starting = false
+
 		val mc = Minecraft.getInstance()
 		if (mc.level == null && !Keyframe.inMenu) {
 			discard(session)
@@ -421,7 +434,12 @@ object Export {
 		session.statusTime = session.lastReady
 		session.startTime = session.lastReady
 		session.writer.start()
-		session.preview.draw(session.pixels, settings.width, settings.height, false, session.nv12 != null, listOfNotNull(settings.part) + "Preparing")
+		try {
+			session.preview.draw(session.pixels, settings.width, settings.height, false, session.nv12 != null, listOfNotNull(settings.part) + "Preparing")
+		} catch (e: RuntimeException) {
+			abort(session, e.message ?: e.toString())
+			return
+		}
 		session.previewDirty = session.preview.view != null
 		this.session = session
 	}

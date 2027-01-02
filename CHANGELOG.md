@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Leaving a replay while its export is still being prepared now cancels the export. Before, it could start later in the world you had joined.
+
 ## [1.1.0] - 2026-12-31
 
 ### Added
